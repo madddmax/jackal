@@ -82,6 +82,7 @@ public class Board
 
         var ourTeamId = task.TeamId;
         var ourTeam = Teams[ourTeamId];
+        var isFriday = task.PirateType == PirateType.Friday;
 
         if (sourceTile.Type is TileType.Arrow or TileType.Horse or TileType.Ice or TileType.Crocodile)
         {
@@ -95,8 +96,9 @@ public class Board
 
         var goodTargets = new List<AvailableMove>();
             
-        // доступно воскрешение
-        if (sourceTile.Type == TileType.RespawnFort && 
+        // доступно воскрешение - нового пирата на деревне может выставить только обычный пират
+        if (task.PirateType == PirateType.Usual &&
+            sourceTile.Type == TileType.RespawnFort &&
             sourceTile.Pirates.Any(p => p.Type == PirateType.Usual) &&
             ourTeam.Pirates.Count(p => p.Type == PirateType.Usual) < 3)
         {
@@ -107,7 +109,7 @@ public class Board
         
         // места всех возможных ходов
         IEnumerable<TilePosition> positionsForCheck = GetAllTargetsForSubTurn(
-            source, prev, ourTeam, subTurn, allyShips
+            source, prev, ourTeam, subTurn, allyShips, isFriday
         );
 
         foreach (var newPosition in positionsForCheck)
@@ -138,7 +140,14 @@ public class Board
             
             // проверяем, что на этой клетке
             var newPositionTile = Map[newPosition.Position];
-                
+
+            // Пятница не атакует, не ходит за ромом и не управляет кораблём
+            // (нырок со стрелки или льда в воду рядом с кораблём двигает корабль)
+            if (isFriday &&
+                (!CanFridayEnter(newPositionTile, Map[newPosition], ourTeam.EnemyTeamIds) ||
+                 IsShipMove(ourTeam, task.Source, newPosition)))
+                continue;
+
             switch (newPositionTile.Type)
             {
                 case TileType.Unknown:
@@ -236,11 +245,12 @@ public class Board
     /// (не проверяется, допустим ли такой ход)
     /// </summary>
     private List<TilePosition> GetAllTargetsForSubTurn(
-        TilePosition source, 
-        TilePosition prev, 
-        Team ourTeam, 
+        TilePosition source,
+        TilePosition prev,
+        Team ourTeam,
         SubTurnState subTurn,
-        Position[] allyShips)
+        Position[] allyShips,
+        bool isFriday)
     {
         var rez = GetNearDeltas(source.Position)
             .Where(IsValidMapPosition)
@@ -310,7 +320,7 @@ public class Board
                 rez = new[] { IncomeTilePosition(target) };
                 break;
             case TileType.Spinning:
-                if (source.Level > 0 && !subTurn.DrinkRumBottle)
+                if (source.Level > 0 && !subTurn.DrinkRumBottle && !isFriday)
                 {
                     rez = new[] { new TilePosition(source.Position, source.Level - 1) };
                 }
@@ -318,10 +328,12 @@ public class Board
             case TileType.Water:
                 if (allyShips.Contains(source.Position))
                 {
-                    // со своего корабля
-                    rez = GetPossibleShipMoves(source.Position, MapSize)
-                        .Concat(new[] {GetShipLanding(source.Position)})
-                        .Select(IncomeTilePosition);
+                    // со своего корабля, Пятница кораблём не управляет - ему доступна только высадка
+                    IEnumerable<Position> shipTargets = isFriday
+                        ? new[] { GetShipLanding(source.Position) }
+                        : GetPossibleShipMoves(source.Position, MapSize)
+                            .Append(GetShipLanding(source.Position));
+                    rez = shipTargets.Select(IncomeTilePosition);
                 }
                 else
                 {
@@ -353,6 +365,88 @@ public class Board
         }
             
         return rez.Where(x => IsValidMapPosition(x.Position)).ToList();
+    }
+
+    /// <summary>
+    /// Может ли Пятница зайти на клетку:
+    /// не атакует чужих пиратов и не ходит за ромом
+    /// </summary>
+    private static bool CanFridayEnter(Tile tile, TileLevel level, int[] enemyTeamIds) =>
+        tile.Type != TileType.RumBarrel &&
+        tile is not { Type: TileType.RumBottle, Used: false } &&
+        level.HasNoEnemy(enemyTeamIds);
+
+    /// <summary>
+    /// Ход является сдвигом своего или союзного корабля
+    /// </summary>
+    public bool IsShipMove(Team ourTeam, TilePosition from, TilePosition to)
+    {
+        return IsShipMove(ourTeam.ShipPosition, from, to) ||
+               (ourTeam.AllyTeamId.HasValue &&
+                IsShipMove(Teams[ourTeam.AllyTeamId.Value].ShipPosition, from, to));
+    }
+
+    private bool IsShipMove(Position shipPosition, TilePosition from, TilePosition to) =>
+        from.Position == shipPosition &&
+        Map[to.Position].Type == TileType.Water &&
+        GetPossibleShipMoves(shipPosition, MapSize).Contains(to.Position);
+
+    /// <summary>
+    /// Пираты команды, которыми можно сделать ход
+    /// </summary>
+    public List<Pirate> GetMoveActors(int teamId, Move move)
+    {
+        var pirates = Teams[teamId].Pirates
+            .Where(pirate => CanMakeMove(pirate, move))
+            .ToList();
+        if (pirates.Count > 0)
+            return pirates;
+
+        // список ходов и проверки всегда согласованы, но если это не так,
+        // ход делает любой пират в клетке - лишь бы игра не остановилась
+        return Teams[teamId].Pirates
+            .Where(pirate => !pirate.IsDrunk && !pirate.IsInHole && pirate.Position == move.From)
+            .ToList();
+    }
+
+    /// <summary>
+    /// Может ли пират выполнить ход
+    /// </summary>
+    public bool CanMakeMove(Pirate pirate, Move move)
+    {
+        if (pirate.IsDrunk || pirate.IsInHole || pirate.Position != move.From)
+            return false;
+
+        // нового пирата на деревне может выставить только обычный пират
+        if (move.WithRespawn && pirate.Type != PirateType.Usual)
+            return false;
+
+        bool isFriday = pirate.Type == PirateType.Friday;
+
+        // за бутылку с ромом Пятница не платит - он уходит и так бесплатно
+        if (isFriday && move.WithRumBottle)
+            return false;
+
+        // обычный пират из ловушки и с задерживающей клетки уходит только за бутылку
+        bool isStepDown = move.To.Position == move.From.Position &&
+                          move.To.Level == move.From.Level - 1;
+        if (!isFriday &&
+            (pirate.IsInTrap || pirate.Position.Level > 0) &&
+            !move.WithRumBottle &&
+            !isStepDown)
+            return false;
+
+        if (!isFriday)
+            return true;
+
+        // клетки для разлома выбираются на расстоянии - Пятница на них не заходит
+        if (move.WithQuakeFirst || move.WithQuakeLast)
+            return true;
+
+        // Пятница не управляет кораблём, не атакует и не ходит за ромом
+        var ourTeam = Teams[pirate.TeamId];
+        return !IsShipMove(ourTeam, move.From, move.To) &&
+               CanFridayEnter(Map[move.To.Position], Map[move.To], ourTeam.EnemyTeamIds);
     }
 
     public void ShowUnknownTiles()

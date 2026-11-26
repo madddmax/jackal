@@ -87,11 +87,35 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
             game.AddPirate(pirate.TeamId, To, PirateType.BenGunn);
             targetTile.Used = true;
         }
+
+        // нашли Пятницу не маяком
+        if (targetTile is { Type: TileType.Friday, Used: false } &&
+            game.SubTurn.LighthouseViewCount == 0)
+        {
+            game.AddPirate(pirate.TeamId, To, PirateType.Friday);
+            targetTile.Used = true;
+        }
         
         // нашли бутылки с ромом не маяком
         if (targetTile is { Type: TileType.RumBottle, Used: false } && 
             game.SubTurn.LighthouseViewCount == 0)
         {
+            if (pirate.Type == PirateType.Friday)
+            {
+                // Пятница выпивает одну бутылку и гибнет, остальные бутылки остаются на клетке
+                if (targetTile.Code > 1)
+                {
+                    targetTile.Code--;
+                }
+                else
+                {
+                    targetTile.Used = true;
+                }
+
+                game.KillPirate(pirate);
+                return;
+            }
+
             board.Teams[pirate.TeamId].RumBottles += targetTile.Code;
             if (allyTeam != null)
             {
@@ -140,6 +164,11 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
         targetTile = map[To.Position];
         TileLevel targetTileLevel = map[To];
         TileLevel fromTileLevel = map[from];
+
+        // корабль, наехавший на пловца, убивает его, а не переманивает,
+        // проверяем пока корабль ещё не сдвинулся
+        bool isShipMove = targetTile.Type == TileType.Water &&
+                          game.Board.IsShipMove(ourTeam, from, To);
             
         if (from.Position == ourTeam.ShipPosition &&
             targetTile.Type == TileType.Water &&
@@ -223,7 +252,7 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
                                  (prevTile is { Type: TileType.Airplane, Used: false } ||
                                   game.SubTurn.AirplaneFlying);
 
-            AvailableMovesTask task = new AvailableMovesTask(pirate.TeamId, To, prev);
+            AvailableMovesTask task = new AvailableMovesTask(pirate.TeamId, To, prev, pirate.Type);
             
             Position[] allyShips = allyTeam != null
                 ? [ourTeam.ShipPosition, allyTeam.ShipPosition]
@@ -281,10 +310,30 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
                 .Where(x => ourTeam.EnemyTeamIds.Contains(x.TeamId))
                 .ToList();
 
+            // Пятница не умеет атаковать - оказавшись на клетке с врагами, он гибнет
+            if (pirate.Type == PirateType.Friday &&
+                enemyPirates.Count > 0 &&
+                targetTile.Type != TileType.Jungle)
+            {
+                game.KillPirate(pirate);
+                return;
+            }
+
             foreach (var enemyPirate in enemyPirates)
             {
                 if (targetTile.Type == TileType.Jungle)
                     continue;
+
+                if (enemyPirate.Type == PirateType.Friday && !isShipMove)
+                {
+                    // людоед съедает нападающего раньше, чем тот успеет перетащить Пятницу,
+                    // в остальных случаях Пятница безропотно переходит на сторону атакующего
+                    // и остаётся на той же клетке
+                    if (targetTile.Type != TileType.Cannibal)
+                        game.ChangePirateTeam(enemyPirate, pirate.TeamId);
+
+                    continue;
+                }
 
                 if (targetTile.Type == TileType.Water)
                     game.KillPirate(enemyPirate);
@@ -296,6 +345,13 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
         switch (targetTile.Type)
         {
             case TileType.RumBarrel:
+                if (pirate.Type == PirateType.Friday)
+                {
+                    // Пятница не переносит ром
+                    game.KillPirate(pirate);
+                    return;
+                }
+
                 // проводим пьянку для пирата
                 pirate.DrunkSinceTurnNumber = game.TurnNumber;
                 pirate.IsDrunk = true;
@@ -308,12 +364,14 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
                         pirateOnTile.IsInTrap = false;
                     }
                 }
-                else
+                else if (pirate.Type != PirateType.Friday)
                 {
+                    // Пятница сам выбирается из ловушки
                     pirate.IsInTrap = true;
                 }
                 break;
-            case TileType.Cannibal:
+            case TileType.Cannibal when pirate.Type != PirateType.Friday:
+                // Пятница не боится папу-людоеда
                 game.KillPirate(pirate);
                 return;
         }

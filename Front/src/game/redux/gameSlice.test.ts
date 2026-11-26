@@ -655,6 +655,100 @@ describe('redux logic tests', () => {
         );
     });
 
+    test('Находим Пятницу', () => {
+        const result = reducer(
+            previousState,
+            applyPirateChanges({
+                changes: [
+                    {
+                        id: '200',
+                        type: Constants.pirateTypes.Usual,
+                        teamId: testTeamId,
+                        position: {
+                            level: 0,
+                            x: 2,
+                            y: 3,
+                        },
+                    },
+                    {
+                        id: '500',
+                        type: Constants.pirateTypes.Friday,
+                        teamId: testTeamId,
+                        position: {
+                            level: 0,
+                            x: 2,
+                            y: 3,
+                        },
+                        isAlive: true,
+                    },
+                ],
+                moves: [],
+            }),
+        );
+
+        expect(result.pirates).toHaveLength(4);
+        const friday = result.pirates?.find((it) => it.id == '500');
+        expect(friday?.type).toEqual(Constants.pirateTypes.Friday);
+        expect(friday?.photo).toEqual('commonfridays/friday_1.jpg');
+        expect(friday?.name).toEqual('Крысобелка');
+        expect(friday?.backgroundColor).toEqual('DarkBlue');
+        expect(friday?.position).toEqual({ level: 0, x: 2, y: 3 });
+    });
+
+    test('Пятница переходит на сторону врага', () => {
+        const withFriday = reducer(
+            previousState,
+            applyPirateChanges({
+                changes: [
+                    {
+                        id: '500',
+                        type: Constants.pirateTypes.Friday,
+                        teamId: testTeamId,
+                        position: {
+                            level: 0,
+                            x: 2,
+                            y: 4,
+                        },
+                        isAlive: true,
+                    },
+                ],
+                moves: [],
+            }),
+        );
+
+        const result = reducer(
+            withFriday,
+            applyPirateChanges({
+                changes: [
+                    {
+                        id: '500',
+                        type: Constants.pirateTypes.Friday,
+                        teamId: 5,
+                        position: {
+                            level: 0,
+                            x: 2,
+                            y: 3,
+                        },
+                    },
+                ],
+                moves: [],
+            }),
+        );
+
+        expect(result.pirates).toHaveLength(4);
+        const friday = result.pirates?.find((it) => it.id == '500');
+        expect(friday?.teamId).toEqual(5);
+        expect(friday?.backgroundColor).toEqual('DarkRed');
+        expect(friday?.position).toEqual({ level: 0, x: 2, y: 3 });
+
+        expect(girlsMap.Map['3020'].girls).toEqual(
+            expect.arrayContaining([expect.objectContaining({ id: '500', teamId: 5 })]),
+        );
+        expect(girlsMap.Map['4020'].girls).not.toEqual(
+            expect.arrayContaining([expect.objectContaining({ id: '500', teamId: testTeamId })]),
+        );
+    });
+
     test('Открываем людоеда', () => {
         const result = reducer(
             previousState,

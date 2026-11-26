@@ -12,7 +12,7 @@ public class BasicTilesPack : ITilesPack
     /// </summary>
     public TileParams[] AllTiles { get; } =
     [
-        // 77 значимых клеток
+        // 78 значимых клеток
         TileParams.Coin(), // 1 монета - первый сундук берем всегда
         TileParams.Coin(), // 2
         TileParams.Coin(), // 3
@@ -90,8 +90,8 @@ public class BasicTilesPack : ITilesPack
         TileParams.SpinningSwamp(),
         TileParams.SpinningSwamp(),
         TileParams.SpinningMount(),
-        // 40 пустых клеток
-        TileParams.Empty(),
+        // Пятница и 39 пустых клеток
+        TileParams.Friday(),
         TileParams.Empty(),
         TileParams.Empty(),
         TileParams.Empty(),

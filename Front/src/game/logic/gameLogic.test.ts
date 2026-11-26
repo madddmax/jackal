@@ -311,4 +311,20 @@ describe('InitPirates tests', () => {
                 old = it!;
             });
     });
+
+    test('пятница получает фото крысобелки', () => {
+        const initPhoto = InitPirate({
+            girlType: Constants.pirateTypes.Friday,
+            teamId: 1,
+            imageGroupId: ImageGroupsIds.anime,
+            teamGroup: {
+                photos: [{ subTypeCount: 1 }],
+                extension: '.jpg',
+            },
+        });
+
+        expect(initPhoto.photo).toEqual('commonfridays/friday_1.jpg');
+        expect(initPhoto.photoId).toEqual(1);
+        expect(initPhoto.name).toEqual('Крысобелка');
+    });
 });

@@ -11,8 +11,11 @@ public record Pirate(int TeamId, TilePosition Position, PirateType Type)
     [JsonProperty]
     public PirateType Type = Type;
 
+    /// <summary>
+    /// ИД команды, меняется когда Пятница переходит на сторону атакующего
+    /// </summary>
     [JsonProperty]
-    public readonly int TeamId = TeamId;
+    public int TeamId = TeamId;
 
     [JsonProperty]
     public TilePosition Position = Position;

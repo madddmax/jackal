@@ -27,6 +27,8 @@ const TileTypes = [
     'fort',
     'four_arrows_diagonal',
     'four_arrows_perpendicular',
+    'friday',
+    'friday_used',
     'hole',
     'horse',
     'ice',

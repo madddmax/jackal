@@ -75,7 +75,8 @@ public class TestGame
     /// </summary>
     /// <param name="piratePosition">Позиция пирата противника</param>
     /// <param name="coins">Количество затащенных монет</param>
-    public void AddEnemyTeamAndPirate(TilePosition piratePosition, int coins = 0)
+    /// <param name="type">Тип пирата</param>
+    public void AddEnemyTeamAndPirate(TilePosition piratePosition, int coins = 0, PirateType type = PirateType.Usual)
     {
         const int enemyTeamId = 1;
         
@@ -89,7 +90,19 @@ public class TestGame
 
         Board.Teams[0].EnemyTeamIds = [1];
         Board.Teams = [Board.Teams[0], enemyTeam];
-        _testGame.AddPirate(enemyTeamId, piratePosition, PirateType.Usual);
+        _testGame.AddPirate(enemyTeamId, piratePosition, type);
+    }
+
+    /// <summary>
+    /// Добавить ещё одного пирата противника, после AddEnemyTeamAndPirate
+    /// </summary>
+    /// <param name="piratePosition">Позиция пирата противника</param>
+    /// <param name="type">Тип пирата</param>
+    public void AddEnemyPirate(TilePosition piratePosition, PirateType type = PirateType.Usual)
+    {
+        const int enemyTeamId = 1;
+
+        _testGame.AddPirate(enemyTeamId, piratePosition, type);
     }
 
     /// <summary>
@@ -123,11 +136,13 @@ public class TestGame
     /// выбирает первый доступный ход,
     /// если ход всего один то сделает его
     /// </summary>
-    public void Turn(int moveNum = 0)
+    /// <param name="moveNum">Номер хода</param>
+    /// <param name="pirateId">ИД пирата, которым делаем ход, по умолчанию первый доступный пират</param>
+    public void Turn(int moveNum = 0, Guid? pirateId = null)
     {
         if (_testGame.CurrentPlayer is IHumanPlayer humanPlayer)
         {
-            humanPlayer.SetMove(moveNum, null);
+            humanPlayer.SetMove(moveNum, pirateId);
         }
         
         _testGame.Turn();
@@ -162,5 +177,24 @@ public class TestGame
         var moves = _testGame.GetAvailableMoves();
         var moveNum = moves.FindIndex(a => a.From == from && a.To == to);
         Turn(moveNum);
+    }
+
+    /// <summary>
+    /// Сделать ход конкретным пиратом по позициям клеток,
+    /// используется если на одной клетке несколько пиратов
+    /// и ход доступен не всем
+    /// </summary>
+    /// <param name="from">Позиция откуда делаем ход</param>
+    /// <param name="to">Позиция куда делаем ход</param>
+    /// <param name="pirate">Пират, которым делаем ход</param>
+    /// <param name="withCoin">С монетой</param>
+    public void SetMoveAndTurn(TilePosition from, TilePosition to, Pirate pirate, bool withCoin = false)
+    {
+        var moves = _testGame.GetAvailableMoves();
+        var moveNum = moves.FindIndex(a =>
+            a.From == from && a.To == to &&
+            !a.WithRumBottle && a.WithCoin == withCoin && a.WithBigCoin == false
+        );
+        Turn(moveNum, pirate.Id);
     }
 }

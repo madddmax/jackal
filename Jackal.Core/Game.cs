@@ -37,6 +37,23 @@ public class Game : ICompletable
     public int LostCoins;
 
     /// <summary>
+    /// Есть ли на карте клетка с Пятницей,
+    /// секретные данные о карте, поэтому не сериализуем
+    /// </summary>
+    [JsonIgnore]
+    public readonly bool FridayTileExists;
+
+    /// <summary>
+    /// Найден ли Пятница (пират присоединился к команде)
+    /// </summary>
+    public bool FridayWasFound;
+
+    /// <summary>
+    /// Погиб ли Пятница
+    /// </summary>
+    public bool FridayWasKilled;
+
+    /// <summary>
     /// Режим игры
     /// </summary>
     public readonly GameModeType GameMode;
@@ -71,6 +88,7 @@ public class Game : ICompletable
         }
 
         Board = new Board(request);
+        FridayTileExists = HasFridayTileOnMap();
         GameMessage = GameMessages.Kit[MessagesKitIndex][0];
         LastTurnTime = DateTime.Now;
     }
@@ -96,10 +114,7 @@ public class Game : ICompletable
             var (moveNum, pirateId) = CurrentPlayer.OnMove(gameState);
 
             var move = result.AvailableMoves[moveNum];
-            var currentTeamPirates = Board.Teams[CurrentTeamId].Pirates
-                .Where(x => !x.IsDrunk && !x.IsInHole && x.Position == move.From)
-                .Where(x => (!x.IsInTrap && !move.WithRumBottle) || move.WithRumBottle)
-                .ToList();
+            var currentTeamPirates = Board.GetMoveActors(CurrentTeamId, move);
 
             var pirate = currentTeamPirates.FirstOrDefault(x => x.Id == pirateId) ?? currentTeamPirates.First();
             IGameAction action = result.Actions[moveNum];
@@ -179,7 +194,10 @@ public class Game : ICompletable
             ourTeam.RumBottles > 0 && 
             NeedSubTurnPirate == null)
         {
-            IEnumerable<Pirate> piratesWithRumBottles = ourTeam.Pirates.Where(x => x.IsInTrap || x.Position.Level > 0);
+            // Пятница выходит из ловушки и с задерживающей клетки сам, бутылка ему не нужна
+            IEnumerable<Pirate> piratesWithRumBottles = ourTeam.Pirates
+                .Where(x => x.Type != PirateType.Friday)
+                .Where(x => x.IsInTrap || x.Position.Level > 0);
             foreach (var pirate in piratesWithRumBottles)
             {
                 AvailableMovesTask task = new AvailableMovesTask(teamId, pirate.Position, pirate.Position);
@@ -218,7 +236,7 @@ public class Game : ICompletable
         foreach (var pirate in activePirates)
         {
             TilePosition prev = PrevSubTurnPosition ?? pirate.Position;
-            AvailableMovesTask task = new AvailableMovesTask(teamId, pirate.Position, prev);
+            AvailableMovesTask task = new AvailableMovesTask(teamId, pirate.Position, prev, pirate.Type);
             
             Position[] allyShips = allyTeam != null
                 ? [ourTeam.ShipPosition, allyTeam.ShipPosition]
@@ -286,6 +304,12 @@ public class Game : ICompletable
     /// </summary>
     public void KillPirate(Pirate pirate)
     {
+        if (pirate.Type == PirateType.Friday)
+        {
+            // Пятница погиб
+            FridayWasKilled = true;
+        }
+
         int teamId = pirate.TeamId;
         Board.Teams[teamId].Pirates = Board.Teams[teamId].Pirates.Where(x => x != pirate).ToArray();
         var tile = Board.Map[pirate.Position];
@@ -304,7 +328,13 @@ public class Game : ICompletable
         {
             throw new Exception("Tile must not be Unknown");
         }
-            
+
+        if (type == PirateType.Friday)
+        {
+            // Пятница найден - присоединился к команде
+            FridayWasFound = true;
+        }
+
         var newPirate = new Pirate(teamId, position, type);
         Board.Teams[teamId].Pirates = Board.Teams[teamId].Pirates.Concat(new[] { newPirate }).ToArray();
             
@@ -325,6 +355,22 @@ public class Game : ICompletable
         pirateTileLevel.Pirates.Remove(pirate);
             
         pirate.ResetEffects();
+    }
+
+    /// <summary>
+    /// Переманить пирата в другую команду,
+    /// Пятница переходит на сторону атакующего и остаётся на той же клетке
+    /// </summary>
+    public void ChangePirateTeam(Pirate pirate, int newTeamId)
+    {
+        Board.Teams[pirate.TeamId].Pirates = Board.Teams[pirate.TeamId].Pirates
+            .Where(x => x != pirate)
+            .ToArray();
+        Board.Teams[newTeamId].Pirates = Board.Teams[newTeamId].Pirates
+            .Concat(new[] { pirate })
+            .ToArray();
+
+        pirate.TeamId = newTeamId;
     }
 
     private void MovePirateToPosition(Pirate pirate, Position position)
@@ -354,6 +400,10 @@ public class Game : ICompletable
 
     private (bool GameOver, string Message) CheckGameOver()
     {
+        // золото на клетках с людоедом доступно только живому Пятнице,
+        // без него оно не учитывается при подсчете окончания игры
+        int inaccessibleCoins = GetInaccessibleCannibalCoins();
+
         var orderedTeamByCoins = Board.Teams
             .OrderByDescending(x => x.Coins)
             .ToList();
@@ -363,7 +413,7 @@ public class Game : ICompletable
             GameMode == GameModeType.TwoPlayersInTeam)
         {
             // свободное золото
-            int freeCoins = Board.Generator.TotalCoins - LostCoins - orderedTeamByCoins.Sum(x => x.Coins) / 2;
+            int freeCoins = Board.Generator.TotalCoins - LostCoins - inaccessibleCoins - orderedTeamByCoins.Sum(x => x.Coins) / 2;
             
             // игрок затащил большую часть монет
             int firstTeamCoins = orderedTeamByCoins[0].Coins;
@@ -379,7 +429,7 @@ public class Game : ICompletable
         else if (orderedTeamByCoins.Count > 1)
         {
             // свободное золото
-            int freeCoins = Board.Generator.TotalCoins - LostCoins - orderedTeamByCoins.Sum(x => x.Coins);
+            int freeCoins = Board.Generator.TotalCoins - LostCoins - inaccessibleCoins - orderedTeamByCoins.Sum(x => x.Coins);
             
             // игрок затащил большую часть монет
             int firstTeamCoins = orderedTeamByCoins[0].Coins;
@@ -398,7 +448,7 @@ public class Game : ICompletable
 
         // все клетки открыты и нет золота на карте
         var allTilesOpen = !Board.AllTiles(x => x.Type == TileType.Unknown).Any();
-        if (allTilesOpen && CoinsOnMap == 0)
+        if (allTilesOpen && CoinsOnMap - inaccessibleCoins == 0)
         {
             return (true, "исследования карты");
         }
@@ -416,5 +466,47 @@ public class Game : ICompletable
         }
 
         return (false, "");
+    }
+
+    /// <summary>
+    /// Недоступное золото на клетках с людоедом:
+    /// на карте нет клетки Пятницы, либо Пятница уже погиб
+    /// </summary>
+    private int GetInaccessibleCannibalCoins()
+    {
+        if (FridayTileExists == false || FridayWasKilled)
+        {
+            return Board.AllTiles(x => x.Type == TileType.Cannibal)
+                .Sum(x => x.Coins + x.BigCoins * Constants.BigCoinValue);
+        }
+
+        return 0;
+    }
+
+    /// <summary>
+    /// Есть ли клетка Пятницы на карте,
+    /// проверяем по генератору, так как неоткрытые клетки имеют тип Unknown
+    /// </summary>
+    private bool HasFridayTileOnMap()
+    {
+        for (var x = 1; x <= Board.MapSize - 2; x++)
+        {
+            for (var y = 1; y <= Board.MapSize - 2; y++)
+            {
+                var position = new Position(x, y);
+                if (Utils.InCorners(position, 1, Board.MapSize - 2))
+                {
+                    // углы карты - вода
+                    continue;
+                }
+
+                if (Board.Generator.GetNext(position).Type == TileType.Friday)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 }

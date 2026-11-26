@@ -241,7 +241,8 @@ public class ImbalanceTilesPack : ITilesPack
         TileParams.Cannabis(),
         TileParams.Cannabis(),
 
-        TileParams.Empty(),
+        // Пятница и 4 пустые клетки
+        TileParams.Friday(),
         TileParams.Empty(),
         TileParams.Empty(),
         TileParams.Empty(),

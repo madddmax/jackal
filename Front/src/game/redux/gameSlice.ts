@@ -407,6 +407,12 @@ export const gameSlice = createSlice({
                     pirate.isInHole = it.isInHole;
                     pirate.isActive = it.id === team.activePirate;
 
+                    // Пятница может перейти на сторону врага - меняем команду и цвет рамки
+                    if (pirate.teamId !== it.teamId) {
+                        pirate.teamId = it.teamId;
+                        pirate.backgroundColor = team.backColor;
+                    }
+
                     girlsMap.AddPosition(pirate, state.fields[it.position.y][it.position.x].levels.length);
                     gameSlice.caseReducers.updateLevelCoinsData(state, updateLevelCoinsData(pirate));
 

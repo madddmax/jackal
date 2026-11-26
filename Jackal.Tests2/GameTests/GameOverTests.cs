@@ -1,3 +1,4 @@
+using System.Linq;
 using Jackal.Core.Domain;
 using Jackal.Core.MapGenerator;
 using Xunit;
@@ -164,5 +165,99 @@ public class GameOverTests
         Assert.True(game.IsGameOver);
         Assert.Equal("Победа HumanPlayer путём доминирования по золоту!", game.GameMessage);
         Assert.Equal(7, game.TurnNumber);
+    }
+
+    [Fact]
+    public void OnePlayerCoinOnCannibalNoFridayTile_AllTilesOpen_ReturnGameOverByMapExploration()
+    {
+        // Arrange - людоед на карте, клетки Пятницы нет
+        var game = new TestGame(new ThreeTileMapGenerator(
+            TileParams.Empty(),
+            TileParams.Cannibal(),
+            TileParams.Empty()
+        ));
+        game.Turn();
+
+        // Act - открываем всю карту, монета остается лежать на людоеде
+        game.Board.ShowUnknownTiles();
+        game.AddCoin(new TilePosition(2, 2));
+        game.SetMoveAndTurn(2, 0);
+
+        // Assert - один игрок, вся карта открыта, золото на людоеде недоступно = конец игры
+        Assert.True(game.IsGameOver);
+        Assert.Equal("Победа HumanPlayer путём исследования карты!", game.GameMessage);
+        Assert.Equal(2, game.TurnNumber);
+    }
+
+    [Fact]
+    public void OnePlayerCoinOnCannibalFridayAlive_AllTilesOpen_ReturnNoGameOver()
+    {
+        // Arrange - людоед на карте, живой Пятница стоит у людоеда
+        var game = new TestGame(new ThreeTileMapGenerator(
+            TileParams.Empty(),
+            TileParams.Cannibal(),
+            TileParams.Friday()
+        ));
+        game.Turn();
+
+        // Act - открываем всю карту, монета остается лежать на людоеде у Пятницы
+        game.Board.ShowUnknownTiles();
+        game.AddOwnTeamPirate(new TilePosition(2, 2), PirateType.Friday);
+        game.AddCoin(new TilePosition(2, 2));
+        game.SetMoveAndTurn(2, 0);
+
+        // Assert - один игрок, золото на людоеде может забрать живой Пятница <> конец игры
+        Assert.False(game.IsGameOver);
+        Assert.Equal(2, game.TurnNumber);
+    }
+
+    [Fact]
+    public void OnePlayerCoinOnCannibalFridayDead_AllTilesOpen_ReturnGameOverByMapExploration()
+    {
+        // Arrange - людоед на карте, Пятница погиб
+        var game = new TestGame(new ThreeTileMapGenerator(
+            TileParams.Empty(),
+            TileParams.Cannibal(),
+            TileParams.Friday()
+        ));
+        game.Turn();
+
+        // Act - открываем всю карту, Пятница погибает, монета остается лежать на людоеде
+        game.Board.ShowUnknownTiles();
+        game.AddOwnTeamPirate(new TilePosition(2, 2), PirateType.Friday);
+        var friday = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Friday);
+        game.KillPirate(friday);
+        game.AddCoin(new TilePosition(2, 2));
+        game.SetMoveAndTurn(2, 0);
+
+        // Assert - один игрок, вся карта открыта, золото на людоеде недоступно = конец игры
+        Assert.True(game.IsGameOver);
+        Assert.Equal("Победа HumanPlayer путём исследования карты!", game.GameMessage);
+        Assert.Equal(2, game.TurnNumber);
+    }
+
+    [Fact]
+    public void TwoPlayersCoinOnCannibalNoFridayTile_ReturnGameOverByGoldDomination()
+    {
+        // Arrange - людоед на карте, клетки Пятницы нет
+        var totalCoins = 1;
+        var game = new TestGame(new ThreeTileMapGenerator(
+            TileParams.Empty(),
+            TileParams.Cannibal(),
+            TileParams.Empty(),
+            totalCoins
+        ));
+        game.AddEnemyTeamAndPirate(new TilePosition(2, 4));
+        game.Turn();
+
+        // Act - монета остается лежать на людоеде, забрать её некому
+        game.Board.ShowUnknownTiles();
+        game.AddCoin(new TilePosition(2, 2));
+        game.SetMoveAndTurn(2, 0);
+
+        // Assert - два игрока, недоступное золото на людоеде не считаем = конец игры
+        Assert.True(game.IsGameOver);
+        Assert.Equal("Победа дружбы путём доминирования по золоту!", game.GameMessage);
+        Assert.Equal(2, game.TurnNumber);
     }
 }

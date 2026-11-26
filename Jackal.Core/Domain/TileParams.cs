@@ -215,6 +215,11 @@ public class TileParams : IClonable<TileParams>
     /// Бен Ганн
     /// </summary>
     public static TileParams BenGunn() => new(TileType.BenGunn);
+
+    /// <summary>
+    /// Пятница
+    /// </summary>
+    public static TileParams Friday() => new(TileType.Friday);
     
     /// <summary>
     /// Карамба
