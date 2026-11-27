@@ -50,7 +50,7 @@ Local environment (this machine):
 
 - `dotnet` prints Russian ("Сборка успешно завершена", "Пройден!"), so check exit codes rather than English output strings.
 - The build warns `NU1903` about `Microsoft.AspNetCore.SignalR.Common` 8.0.11. That warning is pre-existing; a package upgrade is a deliberate change, not a side effect.
-- `global.json` rolls forward to the newest installed SDK (11.0.100) although every project targets `net8.0`, and `LangVersion` is `latest`. Code that compiles here may fail in the Docker image (`sdk:8.0`, C# 12).
+- `global.json` rolls forward to the newest installed SDK (11.0.100); every project targets `net11.0`, and `LangVersion` is `latest`. Code that compiles here may fail in older-Docker images, so keep the Dockerfile base tags (`aspnet:11.0`, `sdk:11.0`) in sync with the target framework.
 - Global `vite` 8.0.1 and `tsc` 7.0.2 are on PATH, but the project pins Vite 5.4.21 and TypeScript 5.9.3 in `Front/node_modules`. A bare `vite build` or `tsc` uses the global ones and produces different bundles — use the `npm run …` scripts.
 
 ## Backend (`JackalWebHost2`)
