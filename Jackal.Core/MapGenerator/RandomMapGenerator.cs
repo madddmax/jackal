@@ -10,24 +10,29 @@ public class RandomMapGenerator : IMapGenerator
 {
     private readonly Random _rand;
     private readonly Dictionary<Position,Tile> _tiles;
+    private readonly List<TileParams> _unassignedTiles;
 
     public int MapId { get; }
-    
+
     public string TilesPackName { get; }
-    
+
     public int TotalCoins { get; private set; }
-    
+
     public RandomMapGenerator(int mapId, int mapSize, string? tilesPackName = null)
     {
         MapId = mapId;
         _rand = new Random(mapId + 5000000);
-        
+
         TilesPackName = TilesPackFactory.CheckName(tilesPackName);
         var pack = TilesPackFactory.Create(tilesPackName);
-        
-        var selectedTiles = PullOut(_rand, mapSize, pack);
+
+        // колода нераспределенных клеток - остаток набора после раздачи на карту
+        var deck = pack.AllTiles.ToList();
+        var selectedTiles = PullOut(_rand, mapSize, pack, deck);
+        _unassignedTiles = deck;
+
         var shuffledTiles = Shuffle(selectedTiles);
-        
+
         var positions = GetAllEarth(mapSize).ToList();
 
         if (shuffledTiles.Count != positions.Count)
@@ -36,22 +41,24 @@ public class RandomMapGenerator : IMapGenerator
         _tiles = InitTiles(shuffledTiles, positions);
     }
 
-    private List<TileParams> PullOut(Random rand, int mapSize, ITilesPack pack)
+    private List<TileParams> PullOut(Random rand, int mapSize, ITilesPack pack, List<TileParams> deck)
     {
         var landSize = mapSize - 2;
         var totalTiles = landSize * landSize - 4;
         var list = new List<TileParams>(totalTiles);
 
         // выбираем обязательный сундук с 1 монетой
-        list.Add(pack.AllTiles[0]);
+        var chest = pack.AllTiles[0];
+        list.Add(chest);
+        deck.Remove(chest);
         TotalCoins += 1;
-        
+
         for (var i = 1; i < totalTiles; i++)
         {
             var index = rand.Next(1, pack.AllTiles.Length - i);
-            list.Add(pack.AllTiles[index]);
-
             var tileParam = pack.AllTiles[index];
+            list.Add(tileParam);
+            deck.Remove(tileParam);
             TotalCoins += tileParam.Type == TileType.Coin ? tileParam.Code : 0;
             TotalCoins += tileParam.Type == TileType.BigCoin ? tileParam.Code * Constants.BigCoinValue : 0;
 
@@ -101,55 +108,84 @@ public class RandomMapGenerator : IMapGenerator
 
         foreach (var info in pack.Zip(positions, (def, position) => new {Def = def, Position = position}))
         {
-            var tempDef = info.Def.Clone();
-            if (tempDef.Type != TileType.Spinning && 
-                tempDef.Type != TileType.Caramba &&
-                tempDef.Type != TileType.Coin &&
-                tempDef.Type != TileType.BigCoin &&
-                tempDef.Type != TileType.Ice &&
-                tempDef.Type != TileType.Hole &&
-                tempDef.Type != TileType.RumBarrel &&
-                tempDef.Type != TileType.Friday &&
-                tempDef.Type != TileType.Missioner)
-            {
-                // клетки не указанные в условии - вращаем при отображении на карте
-                tempDef.Direction = (DirectionType)_rand.Next(4);
-            }
-                
-            if (tempDef.Type is TileType.Arrow)
-            {
-                for (var j = 1; j <= (int)tempDef.Direction; j++)
-                {
-                    tempDef.Code = ArrowsCodesHelper.DoRotate(tempDef.Code);
-                }
-            }
-
-            tempDef.Position = info.Position;
-                
-            var tile = new Tile(tempDef);
-            tile.Levels[0].Coins = tile.CoinsCount();
-            tile.Levels[0].BigCoins = tile.BigCoinsCount();
-                
-            tiles.Add(info.Position, tile);
+            tiles.Add(info.Position, CreateTile(info.Def, info.Position));
         }
 
         return tiles;
     }
-        
+
+    private Tile CreateTile(TileParams def, Position position)
+    {
+        var tempDef = def.Clone();
+        if (tempDef.Type != TileType.Spinning &&
+            tempDef.Type != TileType.Caramba &&
+            tempDef.Type != TileType.Coin &&
+            tempDef.Type != TileType.BigCoin &&
+            tempDef.Type != TileType.Ice &&
+            tempDef.Type != TileType.Hole &&
+            tempDef.Type != TileType.RumBarrel &&
+            tempDef.Type != TileType.Friday &&
+            tempDef.Type != TileType.Missioner)
+        {
+            // клетки не указанные в условии - вращаем при отображении на карте
+            tempDef.Direction = (DirectionType)_rand.Next(4);
+        }
+
+        if (tempDef.Type is TileType.Arrow)
+        {
+            for (var j = 1; j <= (int)tempDef.Direction; j++)
+            {
+                tempDef.Code = ArrowsCodesHelper.DoRotate(tempDef.Code);
+            }
+        }
+
+        tempDef.Position = position;
+
+        var tile = new Tile(tempDef);
+        tile.Levels[0].Coins = tile.CoinsCount();
+        tile.Levels[0].BigCoins = tile.BigCoinsCount();
+
+        return tile;
+    }
+
     public Tile GetNext(Position position) => _tiles[position];
 
     public void Swap(Position from, Position to)
     {
-        // меняем сгенеренные клетки местами
+        // меняем сгенерированные клетки местами
         var fromTile = _tiles[from];
         var toTile = _tiles[to];
-        
+
         _tiles[from] = new Tile(from, toTile);
         _tiles[from].Levels[0].Coins = toTile.Coins;
         _tiles[from].Levels[0].BigCoins = toTile.BigCoins;
-        
+
         _tiles[to] = new Tile(to, fromTile);
         _tiles[to].Levels[0].Coins = fromTile.Coins;
         _tiles[to].Levels[0].BigCoins = fromTile.BigCoins;
+    }
+
+    /// <summary>
+    /// Остались ли нераспределенные клетки в колоде
+    /// </summary>
+    public bool HasUnassignedTiles => _unassignedTiles.Count > 0;
+
+    /// <summary>
+    /// Взять следующую нераспределенную клетку колоды
+    /// и привязать её к позиции на карте
+    /// </summary>
+    public Tile TakeNextUnassignedTile(Position position)
+    {
+        if (_unassignedTiles.Count == 0)
+            throw new Exception("No unassigned tiles");
+
+        var def = _unassignedTiles[0];
+        _unassignedTiles.RemoveAt(0);
+
+        var tile = CreateTile(def, position);
+        _tiles[position] = tile;
+        TotalCoins += tile.CoinsCount() + tile.BigCoinsCount() * Constants.BigCoinValue;
+
+        return tile;
     }
 }

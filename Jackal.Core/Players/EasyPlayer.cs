@@ -22,6 +22,11 @@ public class EasyPlayer : IPlayer
     {
         int teamId = gameState.TeamId;
         Board board = gameState.Board;
+
+        // клетку за монету бот не покупает
+        var availableMoves = gameState.AvailableMoves
+            .Where(m => m.WithBuyTile == false)
+            .ToArray();
         var shipPosition = board.Teams[teamId].ShipPosition;
 
         var enemyTeamIds = board.Teams[teamId].EnemyTeamIds;
@@ -84,7 +89,7 @@ public class EasyPlayer : IPlayer
         if (board.Teams[teamId].PlayerName != gameState.PlayerName)
         {
             // идем к людоеду
-            var cannibalMoves = gameState.AvailableMoves
+            var cannibalMoves = availableMoves
                 .Where(x => cannibalPositions.Contains(x.To.Position))
                 .ToList();
             
@@ -92,7 +97,7 @@ public class EasyPlayer : IPlayer
                 return (badMoveNum, null);
             
             // бьемся об чужой корабль
-            var enemyShipMoves = gameState.AvailableMoves
+            var enemyShipMoves = availableMoves
                 .Where(x => enemyShipPositions.Contains(x.To.Position))
                 .ToList();
             
@@ -100,7 +105,7 @@ public class EasyPlayer : IPlayer
                 return (badMoveNum, null);   
             
             // топим монету
-            var waterMoves = gameState.AvailableMoves
+            var waterMoves = availableMoves
                 .Where(x => x.WithCoin || x.WithBigCoin)
                 .Where(x => waterPositions.Contains(x.To.Position))
                 .ToList();
@@ -108,7 +113,7 @@ public class EasyPlayer : IPlayer
             if (CheckGoodMove(waterMoves, gameState.AvailableMoves, out badMoveNum))
                 return (badMoveNum, null);
 
-            var badMoves = gameState.AvailableMoves
+            var badMoves = availableMoves
                 .Where(x => waterPositions.Contains(x.To.Position) ||
                             cannonPositions.Contains(x.To.Position) ||
                             trapPositions.Contains(x.To.Position))
@@ -117,7 +122,10 @@ public class EasyPlayer : IPlayer
             if (CheckGoodMove(badMoves, gameState.AvailableMoves, out badMoveNum))
                 return (badMoveNum, null);
             
-            return (_rnd.Next(gameState.AvailableMoves.Length), null);
+            if (availableMoves.Length == 0)
+                return (0, null);
+
+            return (Array.IndexOf(gameState.AvailableMoves, availableMoves[_rnd.Next(availableMoves.Length)]), null);
         }
 
         // разыгрываем землятресение
@@ -125,12 +133,12 @@ public class EasyPlayer : IPlayer
             .Where(t => enemyTeamIds.Contains(t.Id))
             .MaxBy(t => t.Coins);
         
-        if (richestEnemyTeam != null && gameState.AvailableMoves.Any(m => m.WithQuakeFirst))
+        if (richestEnemyTeam != null && availableMoves.Any(m => m.WithQuakeFirst))
         {
             var takeGoodMoves = new List<Move>();
 
             var shipLanding = board.GetShipLanding(richestEnemyTeam.ShipPosition);
-            var shipLandingMove = gameState.AvailableMoves.FirstOrDefault(m => m.To.Position == shipLanding);
+            var shipLandingMove = availableMoves.FirstOrDefault(m => m.To.Position == shipLanding);
             if (shipLandingMove != null)
             {
                 takeGoodMoves.Add(shipLandingMove);
@@ -138,9 +146,9 @@ public class EasyPlayer : IPlayer
             else
             {
                 int totalMinDistance = int.MaxValue;
-                Move withQuakeMove = gameState.AvailableMoves[0];
+                Move withQuakeMove = availableMoves[0];
 
-                foreach (var move in gameState.AvailableMoves)
+                foreach (var move in availableMoves)
                 {
                     int currentMinDistance = Board.Distance(richestEnemyTeam.ShipPosition, move.To.Position);
                     if (currentMinDistance < totalMinDistance)
@@ -156,9 +164,9 @@ public class EasyPlayer : IPlayer
             if (CheckGoodMove(takeGoodMoves, gameState.AvailableMoves, out var takeGoodMoveNum)) 
                 return (takeGoodMoveNum, null);
         }
-        else if(gameState.AvailableMoves.Any(m => m.WithQuakeLast))
+        else if(availableMoves.Any(m => m.WithQuakeLast))
         {
-            var takeVeryBadMoves = gameState.AvailableMoves
+            var takeVeryBadMoves = availableMoves
                 .Where(move => board.Map[move.To.Position].Type == TileType.Cannibal ||
                                board.Map[move.To.Position].Type == TileType.Cannon ||
                                board.Map[move.To.Position].Type == TileType.Crocodile)
@@ -167,7 +175,7 @@ public class EasyPlayer : IPlayer
             if (CheckGoodMove(takeVeryBadMoves, gameState.AvailableMoves, out var takeBadMoveNum)) 
                 return (takeBadMoveNum, null);
             
-            var takeBadMoves = gameState.AvailableMoves
+            var takeBadMoves = availableMoves
                 .Where(move => board.Map[move.To.Position].Type != TileType.Unknown)
                 .Where(move => board.Map[move.To.Position].Type != TileType.Ice)
                 .Where(move => board.Map[move.To.Position].Type != TileType.Arrow)
@@ -181,12 +189,12 @@ public class EasyPlayer : IPlayer
         }
         
         // разыгрываем маяк рядом со своим кораблем
-        if (gameState.AvailableMoves.Any(m => m.WithLighthouse))
+        if (availableMoves.Any(m => m.WithLighthouse))
         {
             int totalMinDistance = Int32.MaxValue;
-            Move withLighthouseMove = gameState.AvailableMoves[0];
+            Move withLighthouseMove = availableMoves[0];
 
-            foreach (var move in gameState.AvailableMoves)
+            foreach (var move in availableMoves)
             {
                 int currentMinDistance = Board.Distance(shipPosition, move.To.Position);
                 if (currentMinDistance < totalMinDistance)
@@ -199,24 +207,27 @@ public class EasyPlayer : IPlayer
             if (CheckGoodMove([withLighthouseMove], gameState.AvailableMoves, out var withLighthouseMoveNum))
                 return (withLighthouseMoveNum, null);
             
-            return (_rnd.Next(gameState.AvailableMoves.Length), null);
+            if (availableMoves.Length == 0)
+                return (0, null);
+
+            return (Array.IndexOf(gameState.AvailableMoves, availableMoves[_rnd.Next(availableMoves.Length)]), null);
         }
         
         // воскрешаемся если можем
-        List<Move> goodMoves = gameState.AvailableMoves.Where(m => m.Type == MoveType.WithRespawn).ToList();
+        List<Move> goodMoves = availableMoves.Where(m => m.Type == MoveType.WithRespawn).ToList();
         if (CheckGoodMove(goodMoves, gameState.AvailableMoves, out var goodMoveNum))
             return (goodMoveNum, null);
         
         // освобождаем пирата из ловушек
         foreach (var trapPosition in trapPositions)
         {
-            if (gameState.AvailableMoves.Any(m => m.From.Position == trapPosition))
+            if (availableMoves.Any(m => m.From.Position == trapPosition))
             {
                 continue;
             }
 
             var piratesPosition = board.Teams[teamId].Pirates.Select(p => p.Position.Position);
-            goodMoves = gameState.AvailableMoves
+            goodMoves = availableMoves
                 .Where(m => trapPosition == m.To.Position && piratesPosition.Contains(trapPosition))
                 .ToList();
                 
@@ -225,7 +236,7 @@ public class EasyPlayer : IPlayer
         }
 
         // заносим золото на корабль
-        goodMoves = gameState.AvailableMoves.Where(move => move.WithCoin && escapePositions.Contains(move.To.Position)).ToList();
+        goodMoves = availableMoves.Where(move => move.WithCoin && escapePositions.Contains(move.To.Position)).ToList();
         if (CheckGoodMove(goodMoves, gameState.AvailableMoves, out goodMoveNum))
             return (goodMoveNum, null);
             
@@ -235,7 +246,7 @@ public class EasyPlayer : IPlayer
         // не ходим по не открытым дырам,
         // не ходим по пушкам,
         // держим бабу
-        Move[] safeAvailableMoves = gameState.AvailableMoves
+        Move[] safeAvailableMoves = availableMoves
             .Where(x => x.To != x.From)
             .Where(x => !enemyShipPositions.Contains(x.To.Position))
             .Where(x => !cannibalPositions.Contains(x.To.Position))
@@ -288,7 +299,7 @@ public class EasyPlayer : IPlayer
         if (goodMoves.Count == 0)
         {
             // уничтожаем врага, если он рядом
-            goodMoves = gameState.AvailableMoves.Where(move => IsEnemyPositionAttack(move, board, teamId)).ToList();
+            goodMoves = availableMoves.Where(move => IsEnemyPositionAttack(move, board, teamId)).ToList();
             if (CheckGoodMove(goodMoves, gameState.AvailableMoves, out goodMoveNum))
                 return (goodMoveNum, null);
         }
@@ -358,7 +369,7 @@ public class EasyPlayer : IPlayer
         {
             // залазим на свой корабль или бьемся об чужой
             List<Tuple<int, Move>> list = [];
-            foreach (Move move in gameState.AvailableMoves.Where(x => waterPositions.Contains(x.From.Position)))
+            foreach (Move move in availableMoves.Where(x => waterPositions.Contains(x.From.Position)))
             {
                 int distance = WaterDistance(shipPosition, move.To.Position);
                 list.Add(new Tuple<int, Move>(distance, move));
@@ -376,7 +387,7 @@ public class EasyPlayer : IPlayer
         if (goodMoves.Count == 0)
         {
             // выбираем любой доступный ход
-            goodMoves.AddRange(gameState.AvailableMoves);
+            goodMoves.AddRange(availableMoves);
         }
 
         if (CheckGoodMove(goodMoves, gameState.AvailableMoves, out goodMoveNum)) 

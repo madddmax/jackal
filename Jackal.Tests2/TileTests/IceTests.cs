@@ -164,5 +164,10 @@ public class IceTests
             else
                 tiles.Remove(to);
         }
+
+        public bool HasUnassignedTiles => false;
+
+        public Tile TakeNextUnassignedTile(Position position) =>
+            throw new System.NotSupportedException("No unassigned tiles");
     }
 }

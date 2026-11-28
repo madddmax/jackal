@@ -59,4 +59,9 @@ public enum MoveType
     /// Использование бутылки с ромом на миссионере
     /// </summary>
     WithRumOnMissioner = 10,
+
+    /// <summary>
+    /// Покупка новой клетки за монету
+    /// </summary>
+    WithBuyTile = 11,
 };

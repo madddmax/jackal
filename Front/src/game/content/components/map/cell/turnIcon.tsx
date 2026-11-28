@@ -1,4 +1,4 @@
-import { FaArrowAltCircleDown, FaArrowAltCircleUp, FaRegEye, FaWineBottle } from 'react-icons/fa';
+import { FaArrowAltCircleDown, FaArrowAltCircleUp, FaCoins, FaRegEye, FaWineBottle } from 'react-icons/fa';
 import { GiFootprint } from 'react-icons/gi';
 
 import { AvailableMove } from '/game/types';
@@ -12,6 +12,7 @@ const TurnIcon = ({ moves }: { moves: AvailableMove[] }) => {
         if (moves[0].isLighthouse) return <FaRegEye size={20} style={{ position: 'absolute', color: 'dimGray' }} />;
         if (moves[0].isRumOnMissioner)
             return <FaWineBottle size={20} style={{ position: 'absolute', color: 'dimGray' }} />;
+        if (moves[0].isBuyTile) return <FaCoins size={20} style={{ position: 'absolute', color: 'goldenrod' }} />;
     }
     return <GiFootprint size={20} style={{ position: 'absolute', color: 'dimGray' }} />;
 };

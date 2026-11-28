@@ -169,6 +169,7 @@ const getState = (pirates: GamePirate[]): GameState => ({
     highlight_y: 0,
     hasPirateAutoChange: true,
     includeMovesWithRum: false,
+    buyTileForCoin: false,
 });
 
 describe('redux init tests', () => {
@@ -323,6 +324,7 @@ describe('redux basic tests', () => {
                         withQuakeFirst: false,
                         withQuakeLast: false,
                         withCannabis: false,
+                        withBuyTile: false,
                     },
                 ],
             }),
@@ -356,6 +358,7 @@ describe('redux basic tests', () => {
                         withQuakeFirst: false,
                         withQuakeLast: false,
                         withCannabis: false,
+                        withBuyTile: false,
                     },
                 ],
             }),
@@ -460,6 +463,7 @@ describe('redux money actions tests', () => {
                         withQuakeFirst: false,
                         withQuakeLast: false,
                         withCannabis: false,
+                        withBuyTile: false,
                     },
                     {
                         moveNum: 2,
@@ -474,6 +478,7 @@ describe('redux money actions tests', () => {
                         withQuakeFirst: false,
                         withQuakeLast: false,
                         withCannabis: false,
+                        withBuyTile: false,
                     },
                 ],
             }),

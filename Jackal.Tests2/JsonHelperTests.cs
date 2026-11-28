@@ -88,6 +88,42 @@ public class JsonHelperTests
     }
 
     [Fact]
+    public void BoardWithBuyTileUsed_SerializeAndDeserialize_Correct()
+    {
+        // Arrange - команда уже покупала клетку за монету
+        const int mapSize = 5;
+        IPlayer[] players = [new HumanPlayer(1, "HumanPlayer"), new HumanPlayer(2, "HumanPlayer2")];
+        var emptyMap = new OneTileMapGenerator(TileParams.Empty(), [TileParams.Coin(5)]);
+        var gameRequest = new GameRequest(mapSize, emptyMap, players, GameModeType.FreeForAll, 1);
+        var game = new Game(gameRequest);
+
+        game.Turn();
+
+        // ход второй команды, чтобы очередь вернулась к первой
+        game.Turn();
+
+        // пираты стоят на открытых клетках, открываем свободную клетку отдельно
+        var boughtPosition = new Position(1, 2);
+        game.Board.OpenTile(boughtPosition);
+        game.Board.Teams[0].Coins = 1;
+
+        var buyMoveNum = game.GetAvailableMoves().FindIndex(m => m.WithBuyTile);
+        var humanPlayer = (IHumanPlayer)game.CurrentPlayer;
+        humanPlayer.SetMove(buyMoveNum, null);
+        game.Turn();
+
+        // Act
+        var json = JsonHelper.SerializeWithType(game.Board, Formatting.Indented);
+        var board2 = JsonHelper.DeserializeWithType<Board>(json);
+        var json2 = JsonHelper.SerializeWithType(board2, Formatting.Indented);
+
+        // Assert
+        Assert.True(json == json2);
+        Assert.True(board2.Teams[0].BuyTileUsed);
+        Assert.Equal(TileType.Unknown, board2.Map[boughtPosition].Type);
+    }
+
+    [Fact]
     public void TilePosition_SerializeAndDeserialize_Correct()
     {
         // Arrange

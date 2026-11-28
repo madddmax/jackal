@@ -7,6 +7,7 @@ export interface GameState {
     mapForecasts?: string[];
     hasPirateAutoChange: boolean;
     includeMovesWithRum: boolean;
+    buyTileForCoin: boolean;
 
     gameSettings: GameStateSettings;
     userSettings: BrowserStorage;
@@ -76,6 +77,7 @@ export interface AvailableMove {
     isLighthouse: boolean;
     isRumBottle?: boolean;
     isRumOnMissioner?: boolean;
+    isBuyTile?: boolean;
     pirateId: string;
     prev?: {
         x: number;

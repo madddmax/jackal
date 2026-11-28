@@ -91,6 +91,7 @@ const getState = (pirates: GamePirate[]): GameState => ({
     highlight_y: 0,
     hasPirateAutoChange: true,
     includeMovesWithRum: false,
+    buyTileForCoin: false,
 });
 
 describe('CalcTooltipType tests', () => {
@@ -119,6 +120,7 @@ describe('CalcTooltipType tests', () => {
                         withQuakeFirst: false,
                         withQuakeLast: false,
                         withCannabis: false,
+                        withBuyTile: false,
                     },
                     {
                         moveNum: 2,
@@ -133,6 +135,7 @@ describe('CalcTooltipType tests', () => {
                         withQuakeFirst: false,
                         withQuakeLast: false,
                         withCannabis: false,
+                        withBuyTile: false,
                     },
                     {
                         moveNum: 3,
@@ -147,6 +150,7 @@ describe('CalcTooltipType tests', () => {
                         withQuakeFirst: true,
                         withQuakeLast: false,
                         withCannabis: false,
+                        withBuyTile: false,
                     },
                 ],
             }),

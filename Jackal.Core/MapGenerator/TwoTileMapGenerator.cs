@@ -24,4 +24,8 @@ public class TwoTileMapGenerator(
     public Tile GetNext(Position position) => _mapGenerator.GetNext(position);
 
     public void Swap(Position from, Position to) => _mapGenerator.Swap(from, to);
+
+    public bool HasUnassignedTiles => _mapGenerator.HasUnassignedTiles;
+
+    public Tile TakeNextUnassignedTile(Position position) => _mapGenerator.TakeNextUnassignedTile(position);
 }

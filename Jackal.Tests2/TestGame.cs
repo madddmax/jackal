@@ -161,7 +161,7 @@ public class TestGame
         var moves = _testGame.GetAvailableMoves();
         var moveNum = moves.FindIndex(a =>
             a.To == position && a.WithCoin == withCoin && a.WithBigCoin == withBigCoin &&
-            a.WithRumOnMissioner == false
+            a.WithRumOnMissioner == false && a.WithBuyTile == false
         );
         Turn(moveNum);
     }
@@ -177,7 +177,7 @@ public class TestGame
     {
         var moves = _testGame.GetAvailableMoves();
         var moveNum = moves.FindIndex(a =>
-            a.From == from && a.To == to && a.WithRumOnMissioner == false
+            a.From == from && a.To == to && a.WithRumOnMissioner == false && a.WithBuyTile == false
         );
         Turn(moveNum);
     }
@@ -196,9 +196,22 @@ public class TestGame
         var moves = _testGame.GetAvailableMoves();
         var moveNum = moves.FindIndex(a =>
             a.From == from && a.To == to &&
-            !a.WithRumBottle && a.WithRumOnMissioner == false &&
+            !a.WithRumBottle && a.WithRumOnMissioner == false && a.WithBuyTile == false &&
             a.WithCoin == withCoin && a.WithBigCoin == false
         );
         Turn(moveNum, pirate.Id);
+    }
+
+    /// <summary>
+    /// Сделать ход покупкой клетки за монету по координатам клетки
+    /// </summary>
+    /// <param name="x">X координата покупаемой клетки</param>
+    /// <param name="y">Y координата покупаемой клетки</param>
+    public void BuyTileAndTurn(int x, int y)
+    {
+        var position = new TilePosition(x, y);
+        var moves = _testGame.GetAvailableMoves();
+        var moveNum = moves.FindIndex(a => a.To == position && a.WithBuyTile);
+        Turn(moveNum);
     }
 }

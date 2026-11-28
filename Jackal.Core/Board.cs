@@ -506,6 +506,10 @@ public class Board
             return pirate.IsInTrap == false &&
                    pirate.Type is PirateType.Usual or PirateType.BenGunn;
 
+        // клетку за монету покупает любой пират команды, сама покупка его не перемещает
+        if (move.WithBuyTile)
+            return true;
+
         bool isFriday = pirate.Type == PirateType.Friday;
 
         // за бутылку с ромом Пятница не платит - он уходит и так бесплатно

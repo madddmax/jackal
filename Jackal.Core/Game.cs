@@ -41,7 +41,7 @@ public class Game : ICompletable
     /// секретные данные о карте, поэтому не сериализуем
     /// </summary>
     [JsonIgnore]
-    public readonly bool FridayTileExists;
+    public bool FridayTileExists { get; internal set; }
 
     /// <summary>
     /// Найден ли Пятница (пират присоединился к команде)
@@ -68,6 +68,12 @@ public class Game : ICompletable
     /// после использования рома на миссионере очередь хода не меняется
     /// </summary>
     public bool ExtraTurnPending;
+
+    /// <summary>
+    /// Сколько раз за игру покупали клетку за монету
+    /// (любыми командами)
+    /// </summary>
+    public int BuyTileTurnCount;
 
     /// <summary>
     /// Режим игры
@@ -293,11 +299,11 @@ public class Game : ICompletable
         {
             TilePosition prev = PrevSubTurnPosition ?? pirate.Position;
             AvailableMovesTask task = new AvailableMovesTask(teamId, pirate.Position, prev, pirate.Type, pirate.IsFallen);
-            
+
             Position[] allyShips = allyTeam != null
                 ? [ourTeam.ShipPosition, allyTeam.ShipPosition]
                 : [ourTeam.ShipPosition];
-            
+
             List<AvailableMove> moves = Board.GetAllAvailableMoves(
                 task,
                 task.Source,
@@ -306,6 +312,43 @@ public class Game : ICompletable
                 allyShips
             );
             targets.AddRange(moves);
+        }
+
+        // покупка новой клетки за монету:
+        // ход доступен в начале хода (не сабтёрн, не трава и не ход после рома на миссионере),
+        // только если у команды есть другие ходы, не более одного раза за игру,
+        // у команды (или команды-союзника) есть монета на счету
+        // и в колоде остались нераспределенные клетки
+        if (SubTurn.CannabisTurnCount == 0 &&
+            SubTurn.RumBottleUsed == false &&
+            NeedSubTurnPirate == null &&
+            targets.Count > 0 &&
+            BuyTileTurnCount < 1 &&
+            ourTeam.BuyTileUsed == false &&
+            (allyTeam == null || allyTeam.BuyTileUsed == false) &&
+            (ourTeam.Coins > 0 || (allyTeam != null && allyTeam.Coins > 0)) &&
+            Board.Generator.HasUnassignedTiles)
+        {
+            // ход делает любой активный пират команды, сама покупка его не перемещает
+            var actor = ourTeam.Pirates.FirstOrDefault(x => x.IsActive);
+            if (actor != null)
+            {
+                // открытые клетки, на которых ничего не лежит и никто не стоит,
+                // неиспользованные клетки с ромом, Бен Ганном, Пятницей и миссионером,
+                // открытые с маяка, купить нельзя
+                IEnumerable<Tile> buyTiles = Board.AllTiles(x =>
+                    x.Type != TileType.Unknown &&
+                    x.Type != TileType.Water &&
+                    x.Coins == 0 &&
+                    x.BigCoins == 0 &&
+                    x.Levels.SelectMany(l => l.Pirates).Any() == false &&
+                    x is not { Used: false, Type: TileType.RumBottle or TileType.BenGunn or TileType.Friday or TileType.Missioner }
+                );
+                foreach (var tile in buyTiles)
+                {
+                    targets.Add(AvailableMoveFactory.BuyTileMove(actor.Position, new TilePosition(tile.Position)));
+                }
+            }
         }
 
         foreach (var availableMove in targets)

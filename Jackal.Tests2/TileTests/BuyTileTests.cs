@@ -1,0 +1,323 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Jackal.Core;
+using Jackal.Core.Domain;
+using Jackal.Core.MapGenerator;
+using Xunit;
+
+namespace Jackal.Tests2.TileTests;
+
+public class BuyTileTests
+{
+    [Fact]
+    public void BuyTile_Turn_ReplacesOpenTileWithUnknownAndDeductsCoin()
+    {
+        // Arrange - открытая пустая клетка, монета на счету и клетка в колоде
+        var game = new TestGame(new OneTileMapGenerator(TileParams.Empty(), [TileParams.Coin(5)]));
+        game.Board.OpenTile(new Position(2, 1));
+        game.Board.Teams[0].Coins = 1;
+
+        var moves = game.GetAvailableMoves();
+        Assert.Contains(moves, m => m.WithBuyTile && m.To == new TilePosition(2, 1));
+
+        // Act - покупаем клетку
+        game.BuyTileAndTurn(2, 1);
+
+        // Assert - клетка заменена закрытой, монета списана,
+        // ход потрачен и очередь ушла дальше
+        Assert.Equal(TileType.Unknown, game.Board.Map[new Position(2, 1)].Type);
+        Assert.Equal(0, game.Board.Teams[0].Coins);
+        Assert.True(game.Board.Teams[0].BuyTileUsed);
+        Assert.Equal(1, game.TurnNumber);
+        Assert.False(game.Board.Generator.HasUnassignedTiles);
+    }
+
+    [Fact]
+    public void BuyTile_Turn_BoughtTileOpensLaterWithTileFromDeck()
+    {
+        // Arrange - купили клетку, в колоде остался сундук с 5 монетами
+        var game = new TestGame(new OneTileMapGenerator(TileParams.Empty(), [TileParams.Coin(5)]));
+        game.Board.OpenTile(new Position(2, 1));
+        game.Board.Teams[0].Coins = 1;
+        game.BuyTileAndTurn(2, 1);
+
+        // Act - пират открывает купленную закрытую клетку
+        game.SetMoveAndTurn(2, 1);
+
+        // Assert - на клетке сундук из колоды,
+        // золото колоды учтено в общем золоте карты
+        var boughtTile = game.Board.Map[new Position(2, 1)];
+        Assert.Equal(TileType.Coin, boughtTile.Type);
+        Assert.Equal(5, boughtTile.Coins);
+        Assert.Equal(6, game.Board.Generator.TotalCoins);
+    }
+
+    [Fact]
+    public void BuyTile_SecondAttempt_GetAvailableMoves_ReturnNoBuyTileMoves()
+    {
+        // Arrange - покупка уже была, монету команде вернули
+        var game = new TestGame(new OneTileMapGenerator(TileParams.Empty(), [TileParams.Coin(5)]));
+        game.Board.OpenTile(new Position(2, 1));
+        game.Board.Teams[0].Coins = 1;
+        game.BuyTileAndTurn(2, 1);
+        game.Board.Teams[0].Coins = 1;
+
+        // Act
+        var moves = game.GetAvailableMoves();
+
+        // Assert - за игру покупка доступна только один раз,
+        // при этом обычные ходы остались
+        Assert.DoesNotContain(moves, m => m.WithBuyTile);
+        Assert.Contains(moves, m => m.WithBuyTile == false);
+    }
+
+    [Fact]
+    public void NoCoins_GetAvailableMoves_ReturnNoBuyTileMoves()
+    {
+        // Arrange - открытая клетка и клетка в колоде есть, но нет монет на счету
+        var game = new TestGame(new OneTileMapGenerator(TileParams.Empty(), [TileParams.Coin(5)]));
+        game.Board.OpenTile(new Position(2, 1));
+
+        // Act
+        var moves = game.GetAvailableMoves();
+
+        // Assert
+        Assert.DoesNotContain(moves, m => m.WithBuyTile);
+    }
+
+    [Fact]
+    public void NoUnassignedTiles_GetAvailableMoves_ReturnNoBuyTileMoves()
+    {
+        // Arrange - колода пустая, монета на счету есть
+        var game = new TestGame(new OneTileMapGenerator(TileParams.Empty()));
+        game.Board.OpenTile(new Position(2, 1));
+        game.Board.Teams[0].Coins = 1;
+
+        // Act
+        var moves = game.GetAvailableMoves();
+
+        // Assert
+        Assert.DoesNotContain(moves, m => m.WithBuyTile);
+    }
+
+    [Fact]
+    public void NoOtherMoves_GetAvailableMoves_ReturnNoBuyTileMoves()
+    {
+        // Arrange - единственный пират попал в ловушку, бутылок с ромом нет,
+        // других ходов у команды нет
+        var game = new TestGame(new ThreeTileMapGenerator(
+            TileParams.Empty(), TileParams.Trap(), TileParams.Empty(),
+            unassignedTiles: [TileParams.Coin(5)]
+        ));
+        game.Turn();
+        game.SetMoveAndTurn(2, 2);
+        game.Board.Teams[0].Coins = 1;
+
+        // Act
+        var moves = game.GetAvailableMoves();
+
+        // Assert - покупка доступна только если есть другие ходы
+        Assert.DoesNotContain(moves, m => m.WithBuyTile == false);
+        Assert.DoesNotContain(moves, m => m.WithBuyTile);
+    }
+
+    [Fact]
+    public void SubTurnOnArrow_GetAvailableMoves_ReturnNoBuyTileMoves()
+    {
+        // Arrange - пират в середине составного хода по стрелке
+        var game = new TestGame(new ThreeTileMapGenerator(
+            TileParams.Empty(), TileParams.OneArrowUp(), TileParams.Empty(),
+            unassignedTiles: [TileParams.Coin(5)]
+        ));
+        game.Board.Teams[0].Coins = 1;
+        game.SetMoveAndTurn(2, 1);
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2));
+
+        // Act
+        var moves = game.GetAvailableMoves();
+
+        // Assert - покупка доступна только в начале хода
+        Assert.DoesNotContain(moves, m => m.WithBuyTile);
+    }
+
+    [Fact]
+    public void AfterRumOnMissioner_GetAvailableMoves_ReturnNoBuyTileMoves()
+    {
+        // Arrange - миссионер на соседней клетке, у команды монета и бутылка рома
+        var game = new TestGame(new ThreeTileMapGenerator(
+            TileParams.Empty(), TileParams.Empty(), TileParams.Empty(),
+            unassignedTiles: [TileParams.Coin(5)]
+        ));
+        game.Turn();
+        game.SetMoveAndTurn(2, 0);
+        game.AddOwnTeamPirate(new TilePosition(2, 1), PirateType.Missioner);
+        game.Board.Teams[0].Coins = 1;
+        game.Board.Teams[0].RumBottles = 1;
+
+        var moves = game.GetAvailableMoves();
+        var rumMove = moves.Single(m => m.WithRumOnMissioner);
+        game.Turn(moves.IndexOf(rumMove));
+
+        // Act - дополнительный ход после использования рома на миссионере
+        var extraMoves = game.GetAvailableMoves();
+
+        // Assert - покупка в дополнительном ходе недоступна,
+        // при этом обычные ходы остались
+        Assert.Contains(extraMoves, m => m.WithBuyTile == false);
+        Assert.DoesNotContain(extraMoves, m => m.WithBuyTile);
+    }
+
+    [Fact]
+    public void CannabisTurn_GetAvailableMoves_ReturnNoBuyTileMoves()
+    {
+        // Arrange - пират открыл хи-хи траву и ходит за другую команду
+        var game = new TestGame(new ThreeTileMapGenerator(
+            TileParams.Cannabis(), TileParams.Empty(), TileParams.Empty(),
+            unassignedTiles: [TileParams.Coin(5)]
+        ));
+        game.Board.OpenTile(new Position(1, 2));
+        game.AddEnemyTeamAndPirate(new TilePosition(1, 2));
+        game.Board.Teams[0].Coins = 1;
+        game.Turn();
+
+        // Act
+        var moves = game.GetAvailableMoves();
+
+        // Assert - во время обработки травы покупка недоступна
+        Assert.DoesNotContain(moves, m => m.WithBuyTile);
+    }
+
+    [Fact]
+    public void TileWithCoinOrPirate_GetAvailableMoves_ReturnNoBuyTileMoves()
+    {
+        // Arrange - на открытой клетке лежит монета
+        var game = new TestGame(new OneTileMapGenerator(TileParams.Empty(), [TileParams.Coin(5)]));
+        game.Board.OpenTile(new Position(2, 1));
+        game.Board.Teams[0].Coins = 1;
+        game.AddCoin(new TilePosition(2, 1));
+
+        // Act
+        var moves = game.GetAvailableMoves();
+
+        // Assert - клетку с монетой купить нельзя
+        Assert.DoesNotContain(moves, m => m.WithBuyTile);
+
+        // Arrange - на открытой клетке стоит чужой пират
+        var gameWithPirate = new TestGame(new OneTileMapGenerator(TileParams.Empty(), [TileParams.Coin(5)]));
+        gameWithPirate.Board.OpenTile(new Position(2, 1));
+        gameWithPirate.Board.Teams[0].Coins = 1;
+        gameWithPirate.AddEnemyTeamAndPirate(new TilePosition(2, 1));
+
+        // Act
+        var movesWithPirate = gameWithPirate.GetAvailableMoves();
+
+        // Assert - клетку с пиратом купить нельзя
+        Assert.DoesNotContain(movesWithPirate, m => m.WithBuyTile);
+    }
+
+    [Fact]
+    public void TileOpenedFromLighthouse_GetAvailableMoves_ReturnNoBuyTileMoves()
+    {
+        // Arrange - клетки с ромом, Бен Ганном, Пятницей и миссионером,
+        // открытые с маяка и ещё не использованные, купить нельзя
+        var pendingTiles = new[]
+        {
+            TileParams.RumBottle(),
+            TileParams.BenGunn(),
+            TileParams.Friday(),
+            TileParams.Missioner()
+        };
+        foreach (var pendingTile in pendingTiles)
+        {
+            var map = new FixedMapGenerator(
+                [],
+                [TileParams.Coin(5)]
+            );
+            map.SetTile(new Position(2, 2), pendingTile);
+
+            var game = new TestGame(map);
+            game.Board.OpenTile(new Position(2, 2));
+            game.Board.Teams[0].Coins = 1;
+
+            // Act
+            var moves = game.GetAvailableMoves();
+
+            // Assert
+            Assert.DoesNotContain(moves, m => m.WithBuyTile && m.To == new TilePosition(2, 2));
+        }
+
+        // а неиспользованную хи-хи траву, открытую с маяка, купить можно
+        var cannabisMap = new FixedMapGenerator(
+            [],
+            [TileParams.Coin(5)]
+        );
+        cannabisMap.SetTile(new Position(2, 2), TileParams.Cannabis());
+
+        var gameWithCannabis = new TestGame(cannabisMap);
+        gameWithCannabis.Board.OpenTile(new Position(2, 2));
+        gameWithCannabis.Board.Teams[0].Coins = 1;
+
+        var movesWithCannabis = gameWithCannabis.GetAvailableMoves();
+        Assert.Contains(movesWithCannabis, m => m.WithBuyTile && m.To == new TilePosition(2, 2));
+    }
+
+    /// <summary>
+    /// Генератор карты с заданными клетками, остальные клетки земли пустые
+    /// </summary>
+    private class FixedMapGenerator(Dictionary<Position, TileParams> tiles, List<TileParams> unassignedTiles) : IMapGenerator
+    {
+        public int MapId => 1;
+
+        public string TilesPackName => "unit-test";
+
+        public int TotalCoins { get; private set; } = 1;
+
+        public void SetTile(Position position, TileParams tileParams) => tiles[position] = tileParams;
+
+        public Tile GetNext(Position position)
+        {
+            var tileParams = tiles.TryGetValue(position, out var knownTile) ? knownTile.Clone() : TileParams.Empty();
+            tileParams.Position = position;
+
+            var tile = new Tile(tileParams);
+            tile.Levels[0].Coins = tile.CoinsCount();
+            tile.Levels[0].BigCoins = tile.BigCoinsCount();
+
+            return tile;
+        }
+
+        public void Swap(Position from, Position to)
+        {
+            var fromTile = tiles.GetValueOrDefault(from);
+            var toTile = tiles.GetValueOrDefault(to);
+
+            if (toTile != null)
+                tiles[from] = toTile;
+            else
+                tiles.Remove(from);
+
+            if (fromTile != null)
+                tiles[to] = fromTile;
+            else
+                tiles.Remove(to);
+        }
+
+        public bool HasUnassignedTiles => unassignedTiles.Count > 0;
+
+        public Tile TakeNextUnassignedTile(Position position)
+        {
+            if (unassignedTiles.Count == 0)
+                throw new NotSupportedException("No unassigned tiles");
+
+            var tileParams = unassignedTiles[0];
+            unassignedTiles.RemoveAt(0);
+            tiles[position] = tileParams;
+
+            TotalCoins += tileParams.Type == TileType.Coin ? tileParams.Code : 0;
+            TotalCoins += tileParams.Type == TileType.BigCoin ? tileParams.Code * Constants.BigCoinValue : 0;
+
+            return GetNext(position);
+        }
+    }
+}

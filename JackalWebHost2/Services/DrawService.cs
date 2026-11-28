@@ -106,6 +106,7 @@ public class DrawService : IDrawService
                 WithQuakeFirst = move.WithQuakeFirst,
                 WithQuakeLast = move.WithQuakeLast,
                 WithCannabis = game.CurrentTeamId != game.CurrentPlayerIndex,
+                WithBuyTile = move.WithBuyTile,
                 From = new PiratePosition
                 {
                     PirateIds = pirateIds,

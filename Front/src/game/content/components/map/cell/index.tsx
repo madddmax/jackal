@@ -118,8 +118,9 @@ const Cell = ({ row, col, tooltipRef }: CellProps) => {
                 break;
             }
             case TooltipTypes.RumActions: {
-                // на клетке несколько вариантов хода, связанных с бутылкой с ромом,
-                // предлагаем выбор: использование рома на миссионере, выход за бутылку или обычный ход
+                // на клетке несколько вариантов хода, связанных с бутылкой с ромом или покупкой клетки,
+                // предлагаем выбор: использование рома на миссионере, выход за бутылку,
+                // покупку клетки за монету или обычный ход
                 tooltipRef.current?.open({
                     anchorSelect: `#cell_${col}_${row}`,
                     content: (
@@ -138,6 +139,11 @@ const Cell = ({ row, col, tooltipRef }: CellProps) => {
                                     ) : it.isRumBottle ? (
                                         <img
                                             src="/pictures/rum-slim.png"
+                                            style={{ width: pirateSize, height: pirateSize, cursor: 'pointer' }}
+                                        />
+                                    ) : it.isBuyTile ? (
+                                        <img
+                                            src="/pictures/ruble.png"
                                             style={{ width: pirateSize, height: pirateSize, cursor: 'pointer' }}
                                         />
                                     ) : (

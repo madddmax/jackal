@@ -15,4 +15,5 @@ public class DrawMove
     public bool WithQuakeFirst;
     public bool WithQuakeLast;
     public bool WithCannabis;
+    public bool WithBuyTile;
 }

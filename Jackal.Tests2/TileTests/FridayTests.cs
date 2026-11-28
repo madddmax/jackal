@@ -860,6 +860,11 @@ public class FridayTests
             else
                 tiles.Remove(to);
         }
+
+        public bool HasUnassignedTiles => false;
+
+        public Tile TakeNextUnassignedTile(Position position) =>
+            throw new System.NotSupportedException("No unassigned tiles");
     }
 
     private static void AssertPack(ITilesPack pack, int totalTiles, int emptyTiles, int fridayTiles = 1)

@@ -8,13 +8,16 @@ import { Tooltip, TooltipRefProps } from 'react-tooltip';
 
 import {
     chooseHumanPirate,
+    getBuyTileForCoin,
     getCurrentPlayerPirates,
     getIncludeMovesWithRum,
     getPirateAutoChange,
     getRumBottles,
+    getTeamCoins,
     getUserSettings,
     refreshMap,
     saveMySettings,
+    setBuyTileForCoin,
     setIncludeMovesWithRum,
     setPirateAutoChange,
     takeOrPutCoin,
@@ -31,6 +34,8 @@ function LeftSidebar() {
     const hasPirateAutoChange = useSelector(getPirateAutoChange);
     const includeMovesWithRum = useSelector(getIncludeMovesWithRum);
     const rumBottlesCount = useSelector(getRumBottles);
+    const buyTileForCoin = useSelector(getBuyTileForCoin);
+    const teamCoins = useSelector(getTeamCoins);
     const userSettings = useSelector(getUserSettings);
 
     const [isOpenSettings, setIsOpenSettings] = useState<boolean>(false);
@@ -46,6 +51,8 @@ function LeftSidebar() {
         dispatch(setPirateAutoChange(event.target.checked));
     const includeMovesWithRumToggle = (event: { target: { checked: boolean } }) =>
         dispatch(setIncludeMovesWithRum(event.target.checked));
+    const buyTileForCoinToggle = (event: { target: { checked: boolean } }) =>
+        dispatch(setBuyTileForCoin(event.target.checked));
 
     const increaseSpeed = () => {
         if (gameSpeed >= 10) return;
@@ -160,6 +167,24 @@ function LeftSidebar() {
                     }
                     checked={includeMovesWithRum}
                     onChange={includeMovesWithRumToggle}
+                />
+                <Form.Check
+                    id="buy-tile-switch"
+                    className="photo-position float-end mb-3"
+                    type="switch"
+                    label={
+                        <div style={{ width: '83px' }}>
+                            <Image
+                                src="/pictures/ruble.png"
+                                className={cn('coin', 'me-1', 'mt-2', {
+                                    'coin-disabled': !buyTileForCoin,
+                                })}
+                            />
+                            x <span className="coins-count">{teamCoins}</span>
+                        </div>
+                    }
+                    checked={buyTileForCoin}
+                    onChange={buyTileForCoinToggle}
                 />
                 <Button variant="outline-secondary" size="sm" onClick={toggleSettings}>
                     Настройки

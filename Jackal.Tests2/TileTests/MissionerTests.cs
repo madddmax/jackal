@@ -1070,6 +1070,11 @@ public class MissionerTests
             else
                 tiles.Remove(to);
         }
+
+        public bool HasUnassignedTiles => false;
+
+        public Tile TakeNextUnassignedTile(Position position) =>
+            throw new NotSupportedException("No unassigned tiles");
     }
 
     private static void AssertPack(ITilesPack pack, int totalTiles, int emptyTiles, int missionerTiles = 1, int fridayTiles = 1)

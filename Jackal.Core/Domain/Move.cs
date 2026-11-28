@@ -73,4 +73,9 @@ public record Move(TilePosition From, TilePosition To, Position? Prev, MoveType 
     /// Использование бутылки с ромом на миссионере
     /// </summary>
     public bool WithRumOnMissioner => Type == MoveType.WithRumOnMissioner;
+
+    /// <summary>
+    /// Покупка новой клетки за монету
+    /// </summary>
+    public bool WithBuyTile => Type == MoveType.WithBuyTile;
 }
