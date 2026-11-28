@@ -9,7 +9,7 @@ namespace JackalWebHost2.Controllers.V1;
 
 [AllowAnonymous]
 [Route("/api/v1/map")]
-public class MapController(IMapService mapService) : Controller
+public class MapController(IMapService mapService, IConfiguration configuration) : Controller
 {
     /// <summary>
     /// Список названий игровых наборов,
@@ -18,7 +18,7 @@ public class MapController(IMapService mapService) : Controller
     [HttpGet("tiles-pack-names")]
     public List<string> TilesPackNames()
     {
-        return TilesPackFactory.GetAll();
+        return TilesPackFactory.GetAll(configuration.GetValue<bool>("TestingTilesPack"));
     }
     
     /// <summary>

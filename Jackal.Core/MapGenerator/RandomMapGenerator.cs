@@ -31,6 +31,14 @@ public class RandomMapGenerator : IMapGenerator
         var selectedTiles = PullOut(_rand, mapSize, pack, deck);
         _unassignedTiles = deck;
 
+        // тестовый набор - фиксированная раскладка клеток у мест высадки команд
+        var isTestingLayout = TilesPackName == TilesPackFactory.Testing && mapSize >= 7;
+        if (isTestingLayout)
+        {
+            // клетки раскладки должны быть на карте, а не в колоде нераспределенных клеток
+            EnsureTestingLayoutTiles(selectedTiles, deck);
+        }
+
         var shuffledTiles = Shuffle(selectedTiles);
 
         var positions = GetAllEarth(mapSize).ToList();
@@ -39,6 +47,11 @@ public class RandomMapGenerator : IMapGenerator
             throw new Exception("Wrong tiles pack count");
 
         _tiles = InitTiles(shuffledTiles, positions);
+
+        if (isTestingLayout)
+        {
+            ApplyTestingLayout(mapSize);
+        }
     }
 
     private List<TileParams> PullOut(Random rand, int mapSize, ITilesPack pack, List<TileParams> deck)
@@ -59,8 +72,7 @@ public class RandomMapGenerator : IMapGenerator
             var tileParam = pack.AllTiles[index];
             list.Add(tileParam);
             deck.Remove(tileParam);
-            TotalCoins += tileParam.Type == TileType.Coin ? tileParam.Code : 0;
-            TotalCoins += tileParam.Type == TileType.BigCoin ? tileParam.Code * Constants.BigCoinValue : 0;
+            TotalCoins += CoinsCount(tileParam);
 
             // сдвигаем оставшиеся клетки в наборе, последнюю ставим на место выбранной
             pack.AllTiles[index] = pack.AllTiles[pack.AllTiles.Length - 1 - i];
@@ -77,7 +89,101 @@ public class RandomMapGenerator : IMapGenerator
 
         return list;
     }
-    
+
+    /// <summary>
+    /// Типы клеток фиксированной раскладки тестового набора у мест высадки команд
+    /// </summary>
+    private static readonly TileType[] TestingLayoutTiles =
+    [
+        TileType.Friday, TileType.RumBottle, TileType.RumBottle,
+        TileType.RumBarrel, TileType.RumBarrel,
+        TileType.Cannabis, TileType.Missioner, TileType.Lighthouse
+    ];
+
+    /// <summary>
+    /// Гарантирует, что клетки нужных типов для фиксированной раскладки
+    /// оказались среди выбранных на карту, а не остались в колоде нераспределенных клеток.
+    /// Обмен идет на клетки без монет, поэтому число монет на карте не меняется
+    /// </summary>
+    private void EnsureTestingLayoutTiles(List<TileParams> selected, List<TileParams> deck)
+    {
+        foreach (var type in TestingLayoutTiles.Distinct())
+        {
+            var requiredCount = TestingLayoutTiles.Count(x => x == type);
+            while (selected.Count(x => x.Type == type) < requiredCount)
+            {
+                var fromDeck = deck.First(x => x.Type == type);
+                deck.Remove(fromDeck);
+
+                // клетку для обмена выбираем без монет и не из клеток раскладки
+                var victimIndex = selected.FindIndex(x => TestingLayoutTiles.Contains(x.Type) == false && CoinsCount(x) == 0);
+                if (victimIndex < 0)
+                {
+                    // клеток без монет не хватило - меняем любую клетку вне раскладки
+                    victimIndex = selected.FindIndex(x => TestingLayoutTiles.Contains(x.Type) == false);
+                }
+
+                TotalCoins -= CoinsCount(selected[victimIndex]);
+                deck.Add(selected[victimIndex]);
+                selected[victimIndex] = fromDeck;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Число монет на клетке набора
+    /// </summary>
+    private static int CoinsCount(TileParams tile) =>
+        tile.Type == TileType.Coin ? tile.Code :
+        tile.Type == TileType.BigCoin ? tile.Code * Constants.BigCoinValue : 0;
+
+    /// <summary>
+    /// Фиксированная раскладка тестового набора у мест высадки команд.
+    /// Клетки меняются местами со случайными клетками карты,
+    /// поэтому состав набора и число монет не меняются
+    /// </summary>
+    private void ApplyTestingLayout(int mapSize)
+    {
+        var mid = (mapSize - 1) / 2;
+        var layoutTiles = new HashSet<Position>();
+
+        // 1-я команда (верхний берег): Пятница на высадке,
+        // рядом по берегу бутылка рома с одной стороны и бочка рома с другой
+        PlaceTile(layoutTiles, TileType.Friday, new Position(mid, 1));
+        PlaceTile(layoutTiles, TileType.RumBottle, new Position(mid - 1, 1));
+        PlaceTile(layoutTiles, TileType.RumBarrel, new Position(mid + 1, 1));
+
+        // 2-я команда (левый берег): трава на высадке
+        PlaceTile(layoutTiles, TileType.Cannabis, new Position(1, mid));
+
+        // 3-я команда (нижний берег): миссионер на высадке,
+        // рядом по берегу бутылка рома с одной стороны и бочка рома с другой
+        PlaceTile(layoutTiles, TileType.Missioner, new Position(mid, mapSize - 2));
+        PlaceTile(layoutTiles, TileType.RumBottle, new Position(mid - 1, mapSize - 2));
+        PlaceTile(layoutTiles, TileType.RumBarrel, new Position(mid + 1, mapSize - 2));
+
+        // 4-я команда (правый берег): маяк на высадке
+        PlaceTile(layoutTiles, TileType.Lighthouse, new Position(mapSize - 2, mid));
+    }
+
+    /// <summary>
+    /// Поставить клетку заданного типа в указанную позицию,
+    /// поменяв её местами с такой же клеткой в другом месте карты
+    /// </summary>
+    private void PlaceTile(HashSet<Position> layoutTiles, TileType type, Position target)
+    {
+        if (_tiles[target].Type == type)
+        {
+            layoutTiles.Add(target);
+            return;
+        }
+
+        // источник ищем вне клеток, уже занятых раскладкой
+        var source = _tiles.First(pair => pair.Value.Type == type && layoutTiles.Contains(pair.Key) == false).Key;
+        Swap(source, target);
+        layoutTiles.Add(target);
+    }
+
     private List<TileParams> Shuffle(IEnumerable<TileParams> defs)
     {
         return defs
