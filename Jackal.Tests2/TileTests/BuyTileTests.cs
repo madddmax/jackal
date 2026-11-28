@@ -247,7 +247,9 @@ public class BuyTileTests
             Assert.DoesNotContain(moves, m => m.WithBuyTile && m.To == new TilePosition(2, 2));
         }
 
-        // а неиспользованную хи-хи траву, открытую с маяка, купить можно
+        // а использованную хи-хи траву, открытую с маяка (она срабатывает
+        // сразу после окончания всех просмотров и запускает режим травы),
+        // после отыгрыша режима купить можно
         var cannabisMap = new FixedMapGenerator(
             [],
             [TileParams.Coin(5)]
@@ -256,68 +258,10 @@ public class BuyTileTests
 
         var gameWithCannabis = new TestGame(cannabisMap);
         gameWithCannabis.Board.OpenTile(new Position(2, 2));
+        gameWithCannabis.Board.Map[new Position(2, 2)].Used = true; // трава сработала
         gameWithCannabis.Board.Teams[0].Coins = 1;
 
         var movesWithCannabis = gameWithCannabis.GetAvailableMoves();
         Assert.Contains(movesWithCannabis, m => m.WithBuyTile && m.To == new TilePosition(2, 2));
-    }
-
-    /// <summary>
-    /// Генератор карты с заданными клетками, остальные клетки земли пустые
-    /// </summary>
-    private class FixedMapGenerator(Dictionary<Position, TileParams> tiles, List<TileParams> unassignedTiles) : IMapGenerator
-    {
-        public int MapId => 1;
-
-        public string TilesPackName => "unit-test";
-
-        public int TotalCoins { get; private set; } = 1;
-
-        public void SetTile(Position position, TileParams tileParams) => tiles[position] = tileParams;
-
-        public Tile GetNext(Position position)
-        {
-            var tileParams = tiles.TryGetValue(position, out var knownTile) ? knownTile.Clone() : TileParams.Empty();
-            tileParams.Position = position;
-
-            var tile = new Tile(tileParams);
-            tile.Levels[0].Coins = tile.CoinsCount();
-            tile.Levels[0].BigCoins = tile.BigCoinsCount();
-
-            return tile;
-        }
-
-        public void Swap(Position from, Position to)
-        {
-            var fromTile = tiles.GetValueOrDefault(from);
-            var toTile = tiles.GetValueOrDefault(to);
-
-            if (toTile != null)
-                tiles[from] = toTile;
-            else
-                tiles.Remove(from);
-
-            if (fromTile != null)
-                tiles[to] = fromTile;
-            else
-                tiles.Remove(to);
-        }
-
-        public bool HasUnassignedTiles => unassignedTiles.Count > 0;
-
-        public Tile TakeNextUnassignedTile(Position position)
-        {
-            if (unassignedTiles.Count == 0)
-                throw new NotSupportedException("No unassigned tiles");
-
-            var tileParams = unassignedTiles[0];
-            unassignedTiles.RemoveAt(0);
-            tiles[position] = tileParams;
-
-            TotalCoins += tileParams.Type == TileType.Coin ? tileParams.Code : 0;
-            TotalCoins += tileParams.Type == TileType.BigCoin ? tileParams.Code * Constants.BigCoinValue : 0;
-
-            return GetNext(position);
-        }
     }
 }

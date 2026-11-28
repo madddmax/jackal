@@ -39,16 +39,30 @@ public class TestGame
     public string GameMessage => _testGame.GameMessage;
 
     /// <summary>
+    /// Индекс игрока чей ход,
+    /// отличается от ИД команды при розыгрыше хи-хи травы
+    /// </summary>
+    public int CurrentPlayerIndex => _testGame.CurrentPlayerIndex;
+
+    /// <summary>
+    /// Состояние дополнительного хода
+    /// </summary>
+    public SubTurnState SubTurn => _testGame.SubTurn;
+
+    /// <summary>
     /// Конструктор, всегда тестируем - производим ход только одной командой.
     /// Пиратов команды противника добавляем отдельно, за них не ходим.
     /// </summary>
     /// <param name="generator">Генератор карты</param>
     /// <param name="mapSize">Размер карты вместе с морем, по умолчанию минимальный 5x5 (поле из 5 клеток)</param>
     /// <param name="piratesPerPlayer">Пиратов в команде, по умолчанию 1</param>
-    public TestGame(IMapGenerator generator, int mapSize = 5, int piratesPerPlayer = 1)
+    /// <param name="players">Игроки, по умолчанию один живой игрок;
+    /// несколько игроков нужны для проверки режима хи-хи травы (кто выбирает ход)</param>
+    public TestGame(IMapGenerator generator, int mapSize = 5, int piratesPerPlayer = 1, IPlayer[]? players = null)
     {
+        IPlayer[] gamePlayers = players ?? [new HumanPlayer(1, "HumanPlayer")];
         var gameRequest = new GameRequest(
-            mapSize, generator, [new HumanPlayer(1, "HumanPlayer")], GameModeType.FreeForAll, piratesPerPlayer
+            mapSize, generator, gamePlayers, GameModeType.FreeForAll, piratesPerPlayer
         );
         _testGame = new Game(gameRequest);
     }

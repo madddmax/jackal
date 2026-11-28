@@ -150,11 +150,14 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
             }
         }
         
-        // нашли хи-хи траву не маяком
-        if (targetTile is { Type: TileType.Cannabis, Used: false } && 
+        // нашли хи-хи траву не маяком:
+        // режим уже активен - ход открытия и так чужой, добавляем по ходу на каждую команду,
+        // режим не активен - +1 компенсирует декремент счетчика в конце текущего хода
+        if (targetTile is { Type: TileType.Cannabis, Used: false } &&
             game.SubTurn.LighthouseViewCount == 0)
         {
-            game.SubTurn.CannabisTurnCount += board.Teams.Length + 1;
+            game.SubTurn.CannabisTurnCount +=
+                board.Teams.Length + (game.SubTurn.CannabisTurnCount == 0 ? 1 : 0);
             targetTile.Used = true;
         }
             
@@ -175,6 +178,14 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
                     game.SwapPiratePosition(holeTiles[0], holeTiles[1]);
                 }
             }
+
+            // нашли хи-хи траву маяком -
+            // сработает сразу после окончания всех просмотров карты с маяка
+            if (targetTile is { Type: TileType.Cannabis, Used: false })
+            {
+                game.SubTurn.PendingCannabisCount++;
+                targetTile.Used = true;
+            }
         }
             
         // нашли маяк
@@ -184,6 +195,18 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
             var remainedTilesViewCount = unknownTilesCount - game.SubTurn.LighthouseViewCount;
             game.SubTurn.LighthouseViewCount += remainedTilesViewCount < 4 ? remainedTilesViewCount : 4;
             targetTile.Used = true;
+        }
+
+        // хи-хи трава, открытая с маяка, срабатывает сразу после окончания
+        // всех просмотров карты с маяка (включая следующий маяк, если он был открыт):
+        // режим уже активен - добавляем по ходу на каждую команду за каждую открытую траву,
+        // режим не активен - +1 компенсирует декремент счетчика в конце текущего хода
+        if (game.SubTurn.LighthouseViewCount == 0 && game.SubTurn.PendingCannabisCount > 0)
+        {
+            game.SubTurn.CannabisTurnCount +=
+                game.SubTurn.PendingCannabisCount * board.Teams.Length +
+                (game.SubTurn.CannabisTurnCount == 0 ? 1 : 0);
+            game.SubTurn.PendingCannabisCount = 0;
         }
             
         targetTile = map[To.Position];

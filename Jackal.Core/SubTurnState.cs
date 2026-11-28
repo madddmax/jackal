@@ -46,6 +46,12 @@ public class SubTurnState
     public int CannabisTurnCount { get; set; }
 
     /// <summary>
+    /// Хи-хи трава, открытая с маяка -
+    /// сработает сразу после окончания всех просмотров карты с маяка
+    /// </summary>
+    public int PendingCannabisCount { get; set; }
+
+    /// <summary>
     /// Продолжение составного хода сразу после открытия новой клетки
     /// </summary>
     public bool TileJustOpened { get; set; }
@@ -59,6 +65,7 @@ public class SubTurnState
         DrinkRumBottle = false;
         RumBottleUsed = false;
         CannabisTurnCount = CannabisTurnCount > 0 ? CannabisTurnCount - 1 : 0;
+        PendingCannabisCount = 0;
         TileJustOpened = false;
     }
 }
