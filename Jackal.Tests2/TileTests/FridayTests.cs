@@ -761,7 +761,9 @@ public class FridayTests
     public void TilesPacks_ReplaceOneEmptyTileWithFriday()
     {
         AssertPack(new ExtendedTilesPack(), 120, 10);
-        AssertPack(new BasicTilesPack(), 117, 38);
+        AssertPack(new BasicTilesPack(), 117, 40, 0);
+        AssertPack(new BasicExpansionTilesPack(), 139, 40);
+        AssertPack(new TreasuryIslandTilesPack(), 117, 18);
         AssertPack(new ImbalanceTilesPack(), 180, 3);
 
         // в этих наборах пустых клеток нет
