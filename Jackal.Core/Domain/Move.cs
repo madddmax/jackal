@@ -68,4 +68,9 @@ public record Move(TilePosition From, TilePosition To, Position? Prev, MoveType 
     /// Выбор второй клетки для разлома
     /// </summary>
     public bool WithQuakeLast => Type == MoveType.WithQuakeLast;
+
+    /// <summary>
+    /// Использование бутылки с ромом на миссионере
+    /// </summary>
+    public bool WithRumOnMissioner => Type == MoveType.WithRumOnMissioner;
 }

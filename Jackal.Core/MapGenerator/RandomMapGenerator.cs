@@ -109,7 +109,8 @@ public class RandomMapGenerator : IMapGenerator
                 tempDef.Type != TileType.Ice &&
                 tempDef.Type != TileType.Hole &&
                 tempDef.Type != TileType.RumBarrel &&
-                tempDef.Type != TileType.Friday)
+                tempDef.Type != TileType.Friday &&
+                tempDef.Type != TileType.Missioner)
             {
                 // клетки не указанные в условии - вращаем при отображении на карте
                 tempDef.Direction = (DirectionType)_rand.Next(4);

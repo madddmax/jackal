@@ -317,6 +317,7 @@ describe('redux basic tests', () => {
                         withCoin: true,
                         withBigCoin: false,
                         withRumBottle: false,
+                        withRumOnMissioner: false,
                         withRespawn: false,
                         withLighthouse: false,
                         withQuakeFirst: false,
@@ -349,6 +350,7 @@ describe('redux basic tests', () => {
                         withCoin: true,
                         withBigCoin: false,
                         withRumBottle: false,
+                        withRumOnMissioner: false,
                         withRespawn: false,
                         withLighthouse: false,
                         withQuakeFirst: false,
@@ -452,6 +454,7 @@ describe('redux money actions tests', () => {
                         withCoin: true,
                         withBigCoin: false,
                         withRumBottle: false,
+                        withRumOnMissioner: false,
                         withRespawn: false,
                         withLighthouse: false,
                         withQuakeFirst: false,
@@ -465,6 +468,7 @@ describe('redux money actions tests', () => {
                         withCoin: false,
                         withBigCoin: false,
                         withRumBottle: false,
+                        withRumOnMissioner: false,
                         withRespawn: false,
                         withLighthouse: false,
                         withQuakeFirst: false,
@@ -693,6 +697,46 @@ describe('redux logic tests', () => {
         expect(friday?.name).toEqual('Крысобелка');
         expect(friday?.backgroundColor).toEqual('DarkBlue');
         expect(friday?.position).toEqual({ level: 0, x: 2, y: 3 });
+    });
+
+    test('Находим миссионера', () => {
+        const result = reducer(
+            previousState,
+            applyPirateChanges({
+                changes: [
+                    {
+                        id: '200',
+                        type: Constants.pirateTypes.Usual,
+                        teamId: testTeamId,
+                        position: {
+                            level: 0,
+                            x: 2,
+                            y: 3,
+                        },
+                    },
+                    {
+                        id: '600',
+                        type: Constants.pirateTypes.Missioner,
+                        teamId: testTeamId,
+                        position: {
+                            level: 0,
+                            x: 2,
+                            y: 3,
+                        },
+                        isAlive: true,
+                    },
+                ],
+                moves: [],
+            }),
+        );
+
+        expect(result.pirates).toHaveLength(4);
+        const missioner = result.pirates?.find((it) => it.id == '600');
+        expect(missioner?.type).toEqual(Constants.pirateTypes.Missioner);
+        expect(missioner?.photo).toEqual('common_missioners/missioner_1.jpg');
+        expect(missioner?.name).toEqual('Жёлудь защитник');
+        expect(missioner?.backgroundColor).toEqual('DarkBlue');
+        expect(missioner?.position).toEqual({ level: 0, x: 2, y: 3 });
     });
 
     test('Пятница переходит на сторону врага', () => {

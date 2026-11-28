@@ -220,6 +220,11 @@ public class TileParams : IClonable<TileParams>
     /// Пятница
     /// </summary>
     public static TileParams Friday() => new(TileType.Friday);
+
+    /// <summary>
+    /// Миссионер
+    /// </summary>
+    public static TileParams Missioner() => new(TileType.Missioner);
     
     /// <summary>
     /// Карамба

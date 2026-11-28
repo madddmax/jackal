@@ -95,12 +95,35 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
             game.AddPirate(pirate.TeamId, To, PirateType.Friday);
             targetTile.Used = true;
         }
-        
-        // нашли бутылки с ромом не маяком
-        if (targetTile is { Type: TileType.RumBottle, Used: false } && 
+
+        // нашли миссионера не маяком
+        if (targetTile is { Type: TileType.Missioner, Used: false } &&
             game.SubTurn.LighthouseViewCount == 0)
         {
-            if (pirate.Type == PirateType.Friday)
+            game.AddPirate(pirate.TeamId, To, PirateType.Missioner);
+            targetTile.Used = true;
+        }
+        
+        // нашли бутылки с ромом не маяком
+        if (targetTile is { Type: TileType.RumBottle, Used: false } &&
+            game.SubTurn.LighthouseViewCount == 0)
+        {
+            if (pirate is { Type: PirateType.Missioner, IsFallen: false })
+            {
+                // миссионер выпивает одну бутылку и спивается,
+                // остальные бутылки остаются на клетке
+                if (targetTile.Code > 1)
+                {
+                    targetTile.Code--;
+                }
+                else
+                {
+                    targetTile.Used = true;
+                }
+
+                game.SetMissionerFallen(pirate);
+            }
+            else if (pirate.Type == PirateType.Friday)
             {
                 // Пятница выпивает одну бутылку и гибнет, остальные бутылки остаются на клетке
                 if (targetTile.Code > 1)
@@ -115,14 +138,16 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
                 game.KillPirate(pirate);
                 return;
             }
-
-            board.Teams[pirate.TeamId].RumBottles += targetTile.Code;
-            if (allyTeam != null)
+            else
             {
-                allyTeam.RumBottles += targetTile.Code;
+                board.Teams[pirate.TeamId].RumBottles += targetTile.Code;
+                if (allyTeam != null)
+                {
+                    allyTeam.RumBottles += targetTile.Code;
+                }
+
+                targetTile.Used = true;
             }
-            
-            targetTile.Used = true;
         }
         
         // нашли хи-хи траву не маяком
@@ -252,7 +277,7 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
                                  (prevTile is { Type: TileType.Airplane, Used: false } ||
                                   game.SubTurn.AirplaneFlying);
 
-            AvailableMovesTask task = new AvailableMovesTask(pirate.TeamId, To, prev, pirate.Type);
+            AvailableMovesTask task = new AvailableMovesTask(pirate.TeamId, To, prev, pirate.Type, pirate.IsFallen);
             
             Position[] allyShips = allyTeam != null
                 ? [ourTeam.ShipPosition, allyTeam.ShipPosition]
@@ -310,11 +335,43 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
                 .Where(x => ourTeam.EnemyTeamIds.Contains(x.TeamId))
                 .ToList();
 
+            // обычного миссионера нельзя атаковать:
+            // напавший на него случайно погибает, а Пятница - вместе с миссионером
+            var enemyNormalMissioner = enemyPirates
+                .FirstOrDefault(x => x is { Type: PirateType.Missioner, IsFallen: false });
+            if (enemyNormalMissioner != null && targetTile.Type != TileType.Jungle)
+            {
+                game.KillPirate(pirate);
+
+                if (pirate.Type == PirateType.Friday)
+                {
+                    game.KillPirate(enemyNormalMissioner);
+                }
+
+                return;
+            }
+
             // Пятница не умеет атаковать - оказавшись на клетке с врагами, он гибнет
             if (pirate.Type == PirateType.Friday &&
                 enemyPirates.Count > 0 &&
                 targetTile.Type != TileType.Jungle)
             {
+                game.KillPirate(pirate);
+                return;
+            }
+
+            // миссионер в обычном состоянии не умеет атаковать:
+            // оказавшись на клетке с врагами, он гибнет вместе с врагом-Пятницей
+            if (pirate is { Type: PirateType.Missioner, IsFallen: false } &&
+                enemyPirates.Count > 0 &&
+                targetTile.Type != TileType.Jungle)
+            {
+                var enemyFriday = enemyPirates.FirstOrDefault(x => x.Type == PirateType.Friday);
+                if (enemyFriday != null)
+                {
+                    game.KillPirate(enemyFriday);
+                }
+
                 game.KillPirate(pirate);
                 return;
             }
@@ -345,6 +402,15 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
         switch (targetTile.Type)
         {
             case TileType.RumBarrel:
+                if (pirate is { Type: PirateType.Missioner, IsFallen: false })
+                {
+                    // миссионер спивается и пропускает следующий ход команды
+                    game.SetMissionerFallen(pirate);
+                    pirate.DrunkSinceTurnNumber = game.TurnNumber;
+                    pirate.IsDrunk = true;
+                    break;
+                }
+
                 if (pirate.Type == PirateType.Friday)
                 {
                     // Пятница не переносит ром

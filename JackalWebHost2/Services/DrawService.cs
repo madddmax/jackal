@@ -100,6 +100,7 @@ public class DrawService : IDrawService
                 WithCoin = move.WithCoin,
                 WithBigCoin = move.WithBigCoin,
                 WithRumBottle = move.WithRumBottle,
+                WithRumOnMissioner = move.WithRumOnMissioner,
                 WithRespawn = move.WithRespawn,
                 WithLighthouse = move.WithLighthouse,
                 WithQuakeFirst = move.WithQuakeFirst,
@@ -236,6 +237,9 @@ public class DrawService : IDrawService
                 break;
             case TileType.Friday:
                 filename = tile.Used ? "friday_used" : "friday";
+                break;
+            case TileType.Missioner:
+                filename = tile.Used ? "missioner_used" : "missioner";
                 break;
             case TileType.Caramba:
                 filename = "caramba";

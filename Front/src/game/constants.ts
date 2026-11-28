@@ -4,5 +4,6 @@ export const TooltipTypes = {
     Respawn: 'respawn',
     Seajump: 'seajump',
     SomeFields: 'somefields',
+    RumActions: 'rumactions',
     NoTooltip: 'notooltip',
 };

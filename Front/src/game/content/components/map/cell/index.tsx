@@ -2,6 +2,7 @@ import cn from 'classnames';
 import { RefObject } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { TooltipRefProps } from 'react-tooltip';
+import { GiFootprint } from 'react-icons/gi';
 
 import './cell.less';
 import Level from './level';
@@ -110,6 +111,42 @@ const Cell = ({ row, col, tooltipRef }: CellProps) => {
                                     src={it.img}
                                     onClick={tooltipOnClick(it)}
                                 />
+                            ))}
+                        </>
+                    ),
+                });
+                break;
+            }
+            case TooltipTypes.RumActions: {
+                // на клетке несколько вариантов хода, связанных с бутылкой с ромом,
+                // предлагаем выбор: использование рома на миссионере, выход за бутылку или обычный ход
+                tooltipRef.current?.open({
+                    anchorSelect: `#cell_${col}_${row}`,
+                    content: (
+                        <>
+                            {field.availableMoves.map((it) => (
+                                <span
+                                    key={`rum-action-${it.num}`}
+                                    style={{ margin: '5px 3px', cursor: 'pointer' }}
+                                    onClick={tooltipOnClick(it)}
+                                >
+                                    {it.isRumOnMissioner ? (
+                                        <img
+                                            src="/pictures/common_missioners/missioner_1.jpg"
+                                            style={{ width: pirateSize, height: pirateSize, cursor: 'pointer' }}
+                                        />
+                                    ) : it.isRumBottle ? (
+                                        <img
+                                            src="/pictures/rum-slim.png"
+                                            style={{ width: pirateSize, height: pirateSize, cursor: 'pointer' }}
+                                        />
+                                    ) : (
+                                        <GiFootprint
+                                            size={pirateSize}
+                                            style={{ color: 'dimGray', cursor: 'pointer' }}
+                                        />
+                                    )}
+                                </span>
                             ))}
                         </>
                     ),

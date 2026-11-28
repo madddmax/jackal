@@ -160,11 +160,12 @@ public class TestGame
         var position = new TilePosition(x, y);
         var moves = _testGame.GetAvailableMoves();
         var moveNum = moves.FindIndex(a =>
-            a.To == position && a.WithCoin == withCoin && a.WithBigCoin == withBigCoin
+            a.To == position && a.WithCoin == withCoin && a.WithBigCoin == withBigCoin &&
+            a.WithRumOnMissioner == false
         );
         Turn(moveNum);
     }
-    
+
     /// <summary>
     /// Сделать ход по позициям клеток,
     /// используется если несколько пиратов
@@ -175,7 +176,9 @@ public class TestGame
     public void SetMoveAndTurn(TilePosition from, TilePosition to)
     {
         var moves = _testGame.GetAvailableMoves();
-        var moveNum = moves.FindIndex(a => a.From == from && a.To == to);
+        var moveNum = moves.FindIndex(a =>
+            a.From == from && a.To == to && a.WithRumOnMissioner == false
+        );
         Turn(moveNum);
     }
 
@@ -193,7 +196,8 @@ public class TestGame
         var moves = _testGame.GetAvailableMoves();
         var moveNum = moves.FindIndex(a =>
             a.From == from && a.To == to &&
-            !a.WithRumBottle && a.WithCoin == withCoin && a.WithBigCoin == false
+            !a.WithRumBottle && a.WithRumOnMissioner == false &&
+            a.WithCoin == withCoin && a.WithBigCoin == false
         );
         Turn(moveNum, pirate.Id);
     }

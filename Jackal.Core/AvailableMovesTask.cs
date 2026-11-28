@@ -10,7 +10,13 @@ namespace Jackal.Core;
 /// <param name="Source">Текущая позиция</param>
 /// <param name="Prev">Предыдущая позиция</param>
 /// <param name="PirateType">Тип пирата, которым ходим</param>
-public record AvailableMovesTask(int TeamId, TilePosition Source, TilePosition Prev, PirateType PirateType = PirateType.Usual)
+/// <param name="PirateIsFallen">Спился ли пират (для миссионера - после первого использования рома)</param>
+public record AvailableMovesTask(
+    int TeamId,
+    TilePosition Source,
+    TilePosition Prev,
+    PirateType PirateType = PirateType.Usual,
+    bool PirateIsFallen = false)
 {
     /// <summary>
     /// Просмотренные позиции

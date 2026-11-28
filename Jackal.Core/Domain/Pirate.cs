@@ -45,6 +45,12 @@ public record Pirate(int TeamId, TilePosition Position, PirateType Type)
     public bool IsInHole;
 
     /// <summary>
+    /// Спился/сорвался после первого использования рома
+    /// </summary>
+    [JsonProperty]
+    public bool IsFallen;
+
+    /// <summary>
     /// Пират доступен для хода
     /// </summary>
     public bool IsActive => IsDrunk == false && IsInTrap == false && IsInHole == false;

@@ -113,6 +113,7 @@ describe('CalcTooltipType tests', () => {
                         withCoin: false,
                         withBigCoin: false,
                         withRumBottle: false,
+                        withRumOnMissioner: false,
                         withRespawn: false,
                         withLighthouse: false,
                         withQuakeFirst: false,
@@ -126,6 +127,7 @@ describe('CalcTooltipType tests', () => {
                         withCoin: false,
                         withBigCoin: false,
                         withRumBottle: false,
+                        withRumOnMissioner: false,
                         withRespawn: false,
                         withLighthouse: false,
                         withQuakeFirst: false,
@@ -139,6 +141,7 @@ describe('CalcTooltipType tests', () => {
                         withCoin: false,
                         withBigCoin: false,
                         withRumBottle: false,
+                        withRumOnMissioner: false,
                         withRespawn: false,
                         withLighthouse: false,
                         withQuakeFirst: true,
@@ -326,5 +329,21 @@ describe('InitPirates tests', () => {
         expect(initPhoto.photo).toEqual('commonfridays/friday_1.jpg');
         expect(initPhoto.photoId).toEqual(1);
         expect(initPhoto.name).toEqual('Крысобелка');
+    });
+
+    test('миссионер получает фото жёлудя защитника', () => {
+        const initPhoto = InitPirate({
+            girlType: Constants.pirateTypes.Missioner,
+            teamId: 1,
+            imageGroupId: ImageGroupsIds.anime,
+            teamGroup: {
+                photos: [{ subTypeCount: 1 }],
+                extension: '.jpg',
+            },
+        });
+
+        expect(initPhoto.photo).toEqual('common_missioners/missioner_1.jpg');
+        expect(initPhoto.photoId).toEqual(1);
+        expect(initPhoto.name).toEqual('Жёлудь защитник');
     });
 });

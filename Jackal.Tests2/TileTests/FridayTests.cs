@@ -13,9 +13,9 @@ public class FridayTests
     [Fact]
     public void OneFriday_GetAvailableMoves_ReturnNearestMoves()
     {
-        // Arrange
-        var fridayOnlyMap = new OneTileMapGenerator(TileParams.Friday());
-        var game = new TestGame(fridayOnlyMap);
+        // Arrange - Пятница в месте высадки, остальные клетки пустые
+        var fridayMap = new ThreeTileMapGenerator(TileParams.Friday(), TileParams.Empty(), TileParams.Empty());
+        var game = new TestGame(fridayMap);
 
         // Act - высадка с корабля на Пятницу
         game.Turn();
@@ -39,9 +39,9 @@ public class FridayTests
     [Fact]
     public void OneFriday_Turn_ReturnNewPirate()
     {
-        // Arrange
-        var fridayOnlyMap = new OneTileMapGenerator(TileParams.Friday());
-        var game = new TestGame(fridayOnlyMap);
+        // Arrange - Пятница в месте высадки, остальные клетки пустые
+        var fridayMap = new ThreeTileMapGenerator(TileParams.Friday(), TileParams.Empty(), TileParams.Empty());
+        var game = new TestGame(fridayMap);
 
         // Act - высадка с корабля на Пятницу
         game.Turn();
@@ -59,9 +59,9 @@ public class FridayTests
     [Fact]
     public void OneFridayThenShipThenSameFridayAgain_Turn_ReturnOneNewPirate()
     {
-        // Arrange
-        var fridayOnlyMap = new OneTileMapGenerator(TileParams.Friday());
-        var game = new TestGame(fridayOnlyMap);
+        // Arrange - Пятница в месте высадки, остальные клетки пустые
+        var fridayMap = new ThreeTileMapGenerator(TileParams.Friday(), TileParams.Empty(), TileParams.Empty());
+        var game = new TestGame(fridayMap);
 
         // Act - высадка с корабля на Пятницу
         game.Turn();
@@ -82,12 +82,13 @@ public class FridayTests
     [Fact]
     public void LighthouseThenSearchFriday_Turn_ReturnNoNewPirate()
     {
-        // Arrange
-        var lighthouseFridayLineMap = new TwoTileMapGenerator(
-            TileParams.Lighthouse(),
-            TileParams.Friday()
-        );
-        var game = new TestGame(lighthouseFridayLineMap);
+        // Arrange - маяк в месте высадки и единственная Пятница рядом
+        var lighthouseFridayMap = new FixedMapGenerator(new Dictionary<Position, TileParams>
+        {
+            [new Position(2, 1)] = TileParams.Lighthouse(),
+            [new Position(2, 2)] = TileParams.Friday(),
+        });
+        var game = new TestGame(lighthouseFridayMap);
 
         // Act - высадка с корабля на маяк
         game.Turn();
@@ -732,11 +733,36 @@ public class FridayTests
     }
 
     [Fact]
+    public void EnemyFridayInJungleAttacked_Turn_FridayStaysWithEnemyTeam()
+    {
+        // Arrange - Пятница противника в джунглях
+        var game = new TestGame(new ThreeTileMapGenerator(
+            TileParams.Empty(),
+            TileParams.Jungle(),
+            TileParams.Empty()
+        ));
+        game.Board.OpenTile(new Position(2, 2));
+        game.AddEnemyTeamAndPirate(new TilePosition(2, 2), type: PirateType.Friday);
+        var friday = game.Board.Teams[1].Pirates.Single();
+
+        // Act - высадка с корабля и заход в джунгли к Пятнице
+        game.Turn();
+        game.SetMoveAndTurn(2, 2);
+
+        // Assert - в джунглях нет атаки, Пятница не переходит на сторону зашедшего пирата
+        Assert.Equal(1, friday.TeamId);
+        Assert.Equal(new TilePosition(2, 2), friday.Position);
+        Assert.Contains(friday, game.Board.Teams[1].Pirates);
+        Assert.Null(game.Board.DeadPirates);
+        Assert.Contains(game.Board.Teams[0].Pirates, p => p.Position == new TilePosition(2, 2));
+    }
+
+    [Fact]
     public void TilesPacks_ReplaceOneEmptyTileWithFriday()
     {
-        AssertPack(new ExtendedTilesPack(), 120, 11);
-        AssertPack(new BasicTilesPack(), 117, 39);
-        AssertPack(new ImbalanceTilesPack(), 180, 4);
+        AssertPack(new ExtendedTilesPack(), 120, 10);
+        AssertPack(new BasicTilesPack(), 117, 38);
+        AssertPack(new ImbalanceTilesPack(), 180, 3);
 
         // в этих наборах пустых клеток нет
         AssertPack(new FastTilesPack(), 120, 0, 0);

@@ -32,12 +32,19 @@ public class SubTurnState
     /// Ход за бутылку с ромом
     /// </summary>
     public bool DrinkRumBottle { get; set; }
-    
+
+    /// <summary>
+    /// Бутылка с ромом уже потрачена в этом ходе
+    /// (использование рома на миссионере дает еще один ход,
+    /// но ходы за бутылку в нем больше недоступны)
+    /// </summary>
+    public bool RumBottleUsed { get; set; }
+
     /// <summary>
     /// Ходы за другую команду при розыгрыше хи-хи травы
     /// </summary>
     public int CannabisTurnCount { get; set; }
-    
+
     public void Clear()
     {
         AirplaneFlying = false;
@@ -45,6 +52,7 @@ public class SubTurnState
         FallingInTheHole = false;
         QuakePhase = 0;
         DrinkRumBottle = false;
+        RumBottleUsed = false;
         CannabisTurnCount = CannabisTurnCount > 0 ? CannabisTurnCount - 1 : 0;
     }
 }

@@ -74,6 +74,8 @@ export interface AvailableMove {
     isQuakeBegin: boolean;
     isQuakeEnd: boolean;
     isLighthouse: boolean;
+    isRumBottle?: boolean;
+    isRumOnMissioner?: boolean;
     pirateId: string;
     prev?: {
         x: number;

@@ -50,6 +50,15 @@ export const InitPirate = ({
             name: girl.name,
             description: girl.description,
         };
+    } else if (girlType == Constants.pirateTypes.Missioner) {
+        const pnumber = getAnotherRandomValue(Constants.missionerPhotos, []);
+        const girl = Constants.missionerPhotos[pnumber.type - 1] as PirateIdentity;
+        return {
+            photo: `common_missioners/missioner_${pnumber.origin}.jpg`,
+            photoId: pnumber.type,
+            name: girl.name,
+            description: girl.description,
+        };
     } else {
         const pnumber = getAnotherRandomValue(
             teamGroup.photos,

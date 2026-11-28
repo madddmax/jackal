@@ -15,5 +15,10 @@ public enum PirateType
     /// <summary>
     /// Пятница
     /// </summary>
-    Friday = 2
+    Friday = 2,
+
+    /// <summary>
+    /// Миссионер
+    /// </summary>
+    Missioner = 3
 }

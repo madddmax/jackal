@@ -21,6 +21,13 @@ export const CalcTooltipType = ({ row, col, field, state }: CalcTooltipTypeProps
         return TooltipTypes.SkipMove;
     }
 
+    // на клетке несколько вариантов хода, связанных с бутылкой с ромом:
+    // например, выход за бутылку на клетку с миссионером или использование рома на миссионере,
+    // у таких ходов могут совпадать координаты источника и цели
+    if (field.availableMoves.length > 1 && field.availableMoves.some((it) => it.isRumOnMissioner)) {
+        return TooltipTypes.RumActions;
+    }
+
     if (field.availableMoves.length > 1 && !field.availableMoves.some((it) => !it.prev)) {
         return TooltipTypes.SomeFields;
     }

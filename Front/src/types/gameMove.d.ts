@@ -9,6 +9,7 @@ interface GameMove {
     withCoin: boolean;
     withBigCoin: boolean;
     withRumBottle: boolean;
+    withRumOnMissioner: boolean;
     withRespawn: boolean;
     withLighthouse: boolean;
     withQuakeFirst: boolean;

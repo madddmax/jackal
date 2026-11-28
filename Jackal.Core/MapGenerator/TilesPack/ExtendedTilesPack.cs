@@ -12,7 +12,7 @@ public class ExtendedTilesPack : ITilesPack
     /// </summary>
     public TileParams[] AllTiles { get; } =
     [
-        // 109 значимых клеток
+        // 110 значимых клеток
         TileParams.Coin(), // 1 монета - первый сундук берем всегда
         TileParams.Coin(), // 2
         TileParams.Coin(), // 3
@@ -121,9 +121,9 @@ public class ExtendedTilesPack : ITilesPack
         TileParams.Cannabis(),
         TileParams.Cannabis(),
         TileParams.Cannabis(),
-        // Пятница и 11 пустых клеток
+        // Пятница, Миссионер и 10 пустых клеток
         TileParams.Friday(),
-        TileParams.Empty(),
+        TileParams.Missioner(),
         TileParams.Empty(),
         TileParams.Empty(),
         TileParams.Empty(),

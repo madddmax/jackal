@@ -35,6 +35,7 @@ const TileTypes = [
     'jungle',
     'lighthouse',
     'missioner',
+    'missioner_used',
     'mount',
     'native',
     'one_arrow_diagonal',

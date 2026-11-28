@@ -9,6 +9,7 @@ public class DrawMove
     public bool WithCoin;
     public bool WithBigCoin;
     public bool WithRumBottle;
+    public bool WithRumOnMissioner;
     public bool WithRespawn;
     public bool WithLighthouse;
     public bool WithQuakeFirst;

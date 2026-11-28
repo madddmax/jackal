@@ -306,6 +306,8 @@ export const gameSlice = createSlice({
                     (move) =>
                         move.from.pirateIds.includes(currentTeam.activePirate) &&
                         (!move.withRumBottle || (move.withRumBottle && state.includeMovesWithRum)) &&
+                        (!move.withRumOnMissioner ||
+                            (move.withRumOnMissioner && state.includeMovesWithRum)) &&
                         ((pirate?.withCoin && move.withCoin) ||
                             (pirate?.withBigCoin && move.withBigCoin) ||
                             (pirate?.withCoin === undefined && pirate?.withBigCoin === undefined) ||
@@ -319,6 +321,8 @@ export const gameSlice = createSlice({
                         isQuakeBegin: move.withQuakeFirst,
                         isQuakeEnd: move.withQuakeLast,
                         isLighthouse: move.withLighthouse,
+                        isRumBottle: move.withRumBottle,
+                        isRumOnMissioner: move.withRumOnMissioner,
                         pirateId: pirate.id,
                         prev: move.prev,
                     });

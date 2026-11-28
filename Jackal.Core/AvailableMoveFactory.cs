@@ -14,6 +14,15 @@ public static class AvailableMoveFactory
         };
     }
 
+    public static AvailableMove RumOnMissionerMove(TilePosition from, TilePosition to)
+    {
+        var useRumOnMissionerAction = new UseRumOnMissionerAction();
+        return new AvailableMove(from, to, useRumOnMissionerAction)
+        {
+            MoveType = MoveType.WithRumOnMissioner
+        };
+    }
+
     public static AvailableMove QuakeMove(TilePosition from, TilePosition to, TilePosition prev, int quakePhase)
     {
         var quakeAction = new QuakeAction(prev, to);
