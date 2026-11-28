@@ -82,10 +82,7 @@ public class Program
             });
 
         services
-            .AddSwaggerGen(opt =>
-            {
-                opt.AddSignalRSwaggerGen();
-            })
+            .AddSwaggerGen()
             .AddMemoryCache();
 
         // Разрешённые CORS origin; задаются конфигурацией Cors:AllowedOrigins (env Cors__AllowedOrigins,
