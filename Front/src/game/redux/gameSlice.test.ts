@@ -7,10 +7,12 @@ import reducer, {
     chooseHumanPirate,
     highlightHumanMoves,
     initMap,
+    initMySettings,
     initPhotos,
     initPiratePositions,
     initSizes,
     initTeams,
+    refreshTeamColors,
     removeHumanMoves,
     setCurrentHumanTeam,
     takeOrPutCoin,
@@ -153,6 +155,7 @@ const getState = (pirates: GamePirate[]): GameState => ({
         playersMode: 4,
         gameSpeed: 0,
         imagesPackName: ImagesPacksIds.classic,
+        classicTeamColors: false,
     },
     stat: {
         turnNumber: 1,
@@ -215,6 +218,20 @@ describe('redux init tests', () => {
         expect(result.pirates![0].backgroundColor).toEqual('DarkRed');
         expect(result.pirates![1].photo).toContain(ImageGroupsIds.orcs + '/pirate_');
         expect(result.pirates![1].backgroundColor).toEqual('DarkBlue');
+    });
+
+    test('Перекрашиваем команды в классические цвета', () => {
+        const stateWithTeams = reducer(reducer(defaultState, initTeams(twoTeamsData)), initPhotos());
+        const classicOn = reducer(
+            stateWithTeams,
+            initMySettings({ ...stateWithTeams.userSettings, classicTeamColors: true }),
+        );
+        const result = reducer(classicOn, refreshTeamColors());
+
+        expect(result.teams[0].backColor).toEqual(Constants.classicTeamColors[0]);
+        expect(result.teams[1].backColor).toEqual(Constants.classicTeamColors[1]);
+        expect(result.pirates![0].backgroundColor).toEqual(Constants.classicTeamColors[0]);
+        expect(result.pirates![1].backgroundColor).toEqual(Constants.classicTeamColors[1]);
     });
 
     test('Определяем размеры объектов на карте', () => {

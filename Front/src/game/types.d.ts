@@ -42,6 +42,7 @@ export interface BrowserStorage {
     imagesPackName: ImagesPacksIds;
     tilesPackName?: string;
     gameSpeed: number;
+    classicTeamColors: boolean;
 }
 
 export interface TeamState {

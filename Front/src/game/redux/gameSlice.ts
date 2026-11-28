@@ -29,6 +29,9 @@ import { Constants, ImageGroupsIds, ImagesPacksIds } from '/app/constants';
 import { debugLog, getVersionsImage } from '/app/global';
 import { PlayerTypes } from '/common/constants';
 
+const getTeamColors = (userSettings: BrowserStorage) =>
+    userSettings.classicTeamColors ? Constants.classicTeamColors : Constants.teamColors;
+
 export const gameSlice = createSlice({
     name: 'game',
     initialState: {
@@ -47,6 +50,7 @@ export const gameSlice = createSlice({
             playersMode: 4,
             gameSpeed: 1,
             imagesPackName: ImagesPacksIds.classic,
+            classicTeamColors: false,
         },
         teams: [],
         currentHumanTeamId: 0,
@@ -128,7 +132,7 @@ export const gameSlice = createSlice({
                     id: it.id,
                     isCurrentUser: it.isCurrentUser,
                     activePirate: '',
-                    backColor: Constants.teamColors[idx] ?? '',
+                    backColor: getTeamColors(state.userSettings)[idx] ?? '',
                     name: it.name,
                     isHuman: it.isHuman,
                     imageGroupId: state.userSettings.groups[grId] || ImageGroupsIds.girls,
@@ -169,6 +173,15 @@ export const gameSlice = createSlice({
                         it.backgroundColor = team.backColor;
                     });
             }
+        },
+        refreshTeamColors: (state) => {
+            const colors = getTeamColors(state.userSettings);
+            state.teams.forEach((team, idx) => {
+                team.backColor = colors[idx] ?? '';
+                state.pirates
+                    ?.filter((it) => it.teamId == team.id)
+                    .forEach((it) => (it.backgroundColor = team.backColor));
+            });
         },
         initSizes: (state, action: PayloadAction<ScreenSizes>) => {
             const width = action.payload.width;
@@ -622,6 +635,7 @@ export const {
     initPhotos,
     changeTeamImageGroup,
     initTeamPhotos,
+    refreshTeamColors,
     initSizes,
     initPiratePositions,
     setCurrentHumanTeam,

@@ -16,6 +16,7 @@ import {
     getTeamCoins,
     getUserSettings,
     refreshMap,
+    refreshTeamColors,
     saveMySettings,
     setBuyTileForCoin,
     setIncludeMovesWithRum,
@@ -97,6 +98,16 @@ function LeftSidebar() {
             }),
         );
         dispatch(refreshMap());
+    };
+
+    const switchClassicTeamColors = () => {
+        dispatch(
+            saveMySettings({
+                ...userSettings,
+                classicTeamColors: !userSettings.classicTeamColors,
+            }),
+        );
+        dispatch(refreshTeamColors());
     };
 
     return (
@@ -225,6 +236,15 @@ function LeftSidebar() {
                                 label="Шахматная нотация"
                                 checked={hasChessBar}
                                 onChange={switchChessBar}
+                            />
+                        </Form.Group>
+                        <Form.Group className="mb-3" controlId="classic-team-colors-switch">
+                            <Form.Check
+                                id="classic-team-colors-switch"
+                                type="switch"
+                                label="Классические цвета команд"
+                                checked={userSettings.classicTeamColors}
+                                onChange={switchClassicTeamColors}
                             />
                         </Form.Group>
                         <Form.Group className="mb-3" controlId="images-pack-change-switch">

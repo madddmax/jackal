@@ -16,6 +16,10 @@ const toTimeSpan = (totalSeconds: number) => {
     return hours + ':' + (minutes < 10 ? 0 : '') + minutes + ':' + (seconds < 10 ? 0 : '') + seconds;
 };
 
+// имя команды лежит на белой пилюле - светлый цвет первой классической команды делаем читаемым
+const getTeamNameColor = (backColor?: string) =>
+    backColor === Constants.classicTeamColors[0] ? 'DimGray' : backColor ?? '';
+
 function Controls() {
     const actionsTooltip = useRef<TooltipRefProps>(null);
     const dispatch = useDispatch();
@@ -131,7 +135,7 @@ function Controls() {
                                         className={cn('row')}
                                         style={{
                                             padding: '1px',
-                                            color: it?.backColor ?? '',
+                                            color: getTeamNameColor(it?.backColor),
                                         }}
                                     >
                                         <div
@@ -207,7 +211,7 @@ function Controls() {
                                                     className={cn('row')}
                                                     style={{
                                                         padding: '1px',
-                                                        color: scores.backColor ?? '',
+                                                        color: getTeamNameColor(scores.backColor),
                                                     }}
                                                 >
                                                     <div

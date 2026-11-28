@@ -75,6 +75,7 @@ const getState = (pirates: GamePirate[]): GameState => ({
         playersMode: 4,
         gameSpeed: 0,
         imagesPackName: ImagesPacksIds.classic,
+        classicTeamColors: false,
     },
     stat: {
         turnNumber: 1,
