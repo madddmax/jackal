@@ -45,7 +45,7 @@ export const Constants = {
     },
     teamColors: ['DarkRed', 'DarkBlue', 'DarkViolet', 'DarkOrange'],
     // классические цвета команд, точные коды подбираются; 1-я белая(бежевая), 2-я красная, 3-я чёрная(тёмно-серая), 4-я жёлтая
-    classicTeamColors: ['#F5F0E1', '#FF0000', '#1A1A1A', '#FFD700'],
+    classicTeamColors: ['#F5F0E1', '#FF0000', '#1A1A1A', '#FFB700'],
     pirateTypes: {
         Usual: 'Usual',
         BenGunn: 'BenGunn',
