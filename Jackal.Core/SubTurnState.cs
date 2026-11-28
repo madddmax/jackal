@@ -45,6 +45,11 @@ public class SubTurnState
     /// </summary>
     public int CannabisTurnCount { get; set; }
 
+    /// <summary>
+    /// Продолжение составного хода сразу после открытия новой клетки
+    /// </summary>
+    public bool TileJustOpened { get; set; }
+
     public void Clear()
     {
         AirplaneFlying = false;
@@ -54,5 +59,6 @@ public class SubTurnState
         DrinkRumBottle = false;
         RumBottleUsed = false;
         CannabisTurnCount = CannabisTurnCount > 0 ? CannabisTurnCount - 1 : 0;
+        TileJustOpened = false;
     }
 }

@@ -287,7 +287,7 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
                 task,
                 task.Source,
                 task.Prev,
-                new SubTurnState(),
+                new SubTurnState { TileJustOpened = true },
                 allyShips
             );
 
@@ -301,10 +301,12 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
             game.NeedSubTurnPirate = pirate;
             game.PrevSubTurnPosition = prev;
             game.SubTurn.AirplaneFlying = airplaneFlying;
+            game.SubTurn.TileJustOpened = true;
         }
         else
         {
             game.SubTurn.AirplaneFlying = false;
+            game.SubTurn.TileJustOpened = false;
         }
             
         // отмечаем, что мы использовали самолет

@@ -22,4 +22,10 @@ public record AvailableMovesTask(
     /// Просмотренные позиции
     /// </summary>
     public List<CheckedPosition> AlreadyCheckedList = [];
+
+    /// <summary>
+    /// Отложенные ходы - принудительный нырок со льда в воду,
+    /// добавляются в результат только если других ходов нет
+    /// </summary>
+    public List<AvailableMove> ForcedWaterDives = [];
 }

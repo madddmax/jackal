@@ -206,9 +206,9 @@ public class Board
                         if (!attackBlocked)
                             goodTargets.Add(usualMove);
                     }
-                    else if (sourceTile.Type is TileType.Arrow or TileType.Cannon or TileType.Ice)
+                    else if (sourceTile.Type is TileType.Arrow or TileType.Cannon)
                     {
-                        // ныряем с земли в воду
+                        // ныряем с земли в воду по стрелке или пушке
                         if (!attackBlocked)
                             goodTargets.Add(usualMove);
 
@@ -217,6 +217,20 @@ public class Board
 
                         if (!isMissioner && Map[task.Source].BigCoins > 0)
                             goodTargets.Add(bigCoinMove);
+                    }
+                    else if (sourceTile.Type == TileType.Ice && subTurn.TileJustOpened)
+                    {
+                        // принудительный нырок со льда в воду - возможен только если
+                        // после открытия новой клетки нет другого доступного хода,
+                        // поэтому откладываем ходы и добавляем их в конце генерации
+                        if (!attackBlocked)
+                            task.ForcedWaterDives.Add(usualMove);
+
+                        if (!isMissioner && Map[task.Source].Coins > 0)
+                            task.ForcedWaterDives.Add(coinMove);
+
+                        if (!isMissioner && Map[task.Source].BigCoins > 0)
+                            task.ForcedWaterDives.Add(bigCoinMove);
                     }
 
                     break;
@@ -269,7 +283,14 @@ public class Board
                     break;
             }
         }
-            
+
+        // после открытия новой клетки другого хода нет -
+        // разрешаем принудительный нырок со льда в воду
+        if (source == task.Source && goodTargets.Count == 0 && task.ForcedWaterDives.Count > 0)
+        {
+            goodTargets.AddRange(task.ForcedWaterDives);
+        }
+
         return goodTargets;
     }
 
