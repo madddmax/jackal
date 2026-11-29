@@ -97,7 +97,8 @@ public class RandomMapGenerator : IMapGenerator
     [
         TileType.Friday, TileType.RumBottle, TileType.RumBottle,
         TileType.RumBarrel, TileType.RumBarrel,
-        TileType.Cannabis, TileType.Missioner, TileType.Lighthouse
+        TileType.Cannabis, TileType.Missioner, TileType.Lighthouse,
+        TileType.Hole, TileType.Hole, TileType.Ice, TileType.Arrow
     ];
 
     /// <summary>
@@ -153,8 +154,10 @@ public class RandomMapGenerator : IMapGenerator
         PlaceTile(layoutTiles, TileType.RumBottle, new Position(mid - 1, 1));
         PlaceTile(layoutTiles, TileType.RumBarrel, new Position(mid + 1, 1));
 
-        // 2-я команда (левый берег): трава на высадке
-        PlaceTile(layoutTiles, TileType.Cannabis, new Position(1, mid));
+        // 2-я команда (левый берег): маяк на высадке
+        PlaceTile(layoutTiles, TileType.Lighthouse, new Position(1, mid));
+        PlaceTile(layoutTiles, TileType.Hole, new Position(1, mid - 1));
+        PlaceTile(layoutTiles, TileType.Hole, new Position(1, mid + 1));
 
         // 3-я команда (нижний берег): миссионер на высадке,
         // рядом по берегу бутылка рома с одной стороны и бочка рома с другой
@@ -162,8 +165,10 @@ public class RandomMapGenerator : IMapGenerator
         PlaceTile(layoutTiles, TileType.RumBottle, new Position(mid - 1, mapSize - 2));
         PlaceTile(layoutTiles, TileType.RumBarrel, new Position(mid + 1, mapSize - 2));
 
-        // 4-я команда (правый берег): маяк на высадке
-        PlaceTile(layoutTiles, TileType.Lighthouse, new Position(mapSize - 2, mid));
+        // 4-я команда (правый берег): трава на высадке
+        PlaceTile(layoutTiles, TileType.Cannabis, new Position(mapSize - 2, mid));
+        PlaceTile(layoutTiles, TileType.Ice, new Position(mapSize - 2, mid - 1));
+        PlaceTile(layoutTiles, TileType.Arrow, new Position(mapSize - 2, mid + 1));
     }
 
     /// <summary>
