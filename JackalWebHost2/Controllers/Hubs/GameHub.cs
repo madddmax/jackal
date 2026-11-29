@@ -10,12 +10,10 @@ using JackalWebHost2.Interfaces;
 using JackalWebHost2.Models;
 using JackalWebHost2.Services;
 using Microsoft.AspNetCore.SignalR;
-using SignalRSwaggerGen.Attributes;
 
 namespace JackalWebHost2.Controllers.Hubs;
 
 [FastAuth]
-[SignalRHub]
 public class GameHub : Hub
 {
     private const string CALLBACK_NOTIFY = "Notify";

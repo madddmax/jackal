@@ -1,5 +1,5 @@
 import cn from 'classnames';
-import { useRef, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { Button, Form, InputGroup, Modal } from 'react-bootstrap';
 import Image from 'react-bootstrap/Image';
 import { FaInfoCircle } from 'react-icons/fa';
@@ -8,13 +8,17 @@ import { Tooltip, TooltipRefProps } from 'react-tooltip';
 
 import {
     chooseHumanPirate,
+    getBuyTileForCoin,
+    getBuyTileMovesAvailable,
     getCurrentPlayerPirates,
     getIncludeMovesWithRum,
     getPirateAutoChange,
     getRumBottles,
     getUserSettings,
     refreshMap,
+    refreshTeamColors,
     saveMySettings,
+    setBuyTileForCoin,
     setIncludeMovesWithRum,
     setPirateAutoChange,
     takeOrPutCoin,
@@ -31,6 +35,8 @@ function LeftSidebar() {
     const hasPirateAutoChange = useSelector(getPirateAutoChange);
     const includeMovesWithRum = useSelector(getIncludeMovesWithRum);
     const rumBottlesCount = useSelector(getRumBottles);
+    const buyTileForCoin = useSelector(getBuyTileForCoin);
+    const buyTileMovesAvailable = useSelector(getBuyTileMovesAvailable);
     const userSettings = useSelector(getUserSettings);
 
     const [isOpenSettings, setIsOpenSettings] = useState<boolean>(false);
@@ -46,6 +52,8 @@ function LeftSidebar() {
         dispatch(setPirateAutoChange(event.target.checked));
     const includeMovesWithRumToggle = (event: { target: { checked: boolean } }) =>
         dispatch(setIncludeMovesWithRum(event.target.checked));
+    const buyTileForCoinToggle = (event: { target: { checked: boolean } }) =>
+        dispatch(setBuyTileForCoin(event.target.checked));
 
     const increaseSpeed = () => {
         if (gameSpeed >= 10) return;
@@ -92,13 +100,22 @@ function LeftSidebar() {
         dispatch(refreshMap());
     };
 
+    const switchClassicTeamColors = () => {
+        dispatch(
+            saveMySettings({
+                ...userSettings,
+                classicTeamColors: !userSettings.classicTeamColors,
+            }),
+        );
+        dispatch(refreshTeamColors());
+    };
+
     return (
         <>
             {currentPlayerPirates &&
                 currentPlayerPirates.map((girl, index) => (
-                    <>
+                    <Fragment key={`pirate_${index}`}>
                         <PirateIcon
-                            key={`pirate_${index}`}
                             pirate={girl}
                             onClick={onClick(girl)}
                             onCoinClick={onCoinClick(girl)}
@@ -138,7 +155,7 @@ function LeftSidebar() {
                                 closeEvents={{ mouseleave: true }}
                             />
                         )}
-                    </>
+                    </Fragment>
                 ))}
 
             <Form.Group controlId="formBasicCheckbox">
@@ -161,6 +178,25 @@ function LeftSidebar() {
                     checked={includeMovesWithRum}
                     onChange={includeMovesWithRumToggle}
                 />
+                {buyTileMovesAvailable && (
+                    <Form.Check
+                        id="buy-tile-switch"
+                        className="photo-position float-end mb-3"
+                        type="switch"
+                        label={
+                            <div style={{ width: '83px' }}>
+                                <Image
+                                    src="/pictures/land_sale.png"
+                                    className={cn('coin', 'me-1', 'mt-2', {
+                                        'coin-disabled': !buyTileForCoin,
+                                    })}
+                                />
+                            </div>
+                        }
+                        checked={buyTileForCoin}
+                        onChange={buyTileForCoinToggle}
+                    />
+                )}
                 <Button variant="outline-secondary" size="sm" onClick={toggleSettings}>
                     Настройки
                 </Button>
@@ -180,7 +216,7 @@ function LeftSidebar() {
                                 onChange={switchImagesPackName}
                             >
                                 {Object.keys(Constants.imagesPacks).map((it) => (
-                                    <option value={it}>{it}</option>
+                                    <option key={it} value={it}>{it}</option>
                                 ))}
                             </Form.Select>
                         </Form.Group>
@@ -202,13 +238,22 @@ function LeftSidebar() {
                                 onChange={switchChessBar}
                             />
                         </Form.Group>
-                        <Form.Group className="mb-3" controlId="images-pack-change-switch">
+                        <Form.Group className="mb-3" controlId="classic-team-colors-switch">
+                            <Form.Check
+                                id="classic-team-colors-switch"
+                                type="switch"
+                                label="Классические цвета команд"
+                                checked={userSettings.classicTeamColors}
+                                onChange={switchClassicTeamColors}
+                            />
+                        </Form.Group>
+                        <Form.Group className="mb-3" controlId="turn-delay-change-switch">
                             <Form.Label>Задержка хода</Form.Label>
                             <InputGroup className="mb-3" size="sm">
                                 <Button variant="outline-secondary" onClick={decreaseSpeed} disabled={gameSpeed <= 0}>
                                     -
                                 </Button>
-                                <Form.Control value={gameSpeed / 10} />
+                                <Form.Control value={gameSpeed / 10} readOnly />
                                 <Button variant="outline-secondary" onClick={increaseSpeed} disabled={gameSpeed >= 10}>
                                     +
                                 </Button>

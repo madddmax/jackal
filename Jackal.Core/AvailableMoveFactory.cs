@@ -14,6 +14,24 @@ public static class AvailableMoveFactory
         };
     }
 
+    public static AvailableMove RumOnMissionerMove(TilePosition from, TilePosition to)
+    {
+        var useRumOnMissionerAction = new UseRumOnMissionerAction();
+        return new AvailableMove(from, to, useRumOnMissionerAction)
+        {
+            MoveType = MoveType.WithRumOnMissioner
+        };
+    }
+
+    public static AvailableMove BuyTileMove(TilePosition from, TilePosition to)
+    {
+        var buyTileAction = new BuyTileAction(to);
+        return new AvailableMove(from, to, buyTileAction)
+        {
+            MoveType = MoveType.WithBuyTile
+        };
+    }
+
     public static AvailableMove QuakeMove(TilePosition from, TilePosition to, TilePosition prev, int quakePhase)
     {
         var quakeAction = new QuakeAction(prev, to);

@@ -27,5 +27,7 @@ public enum TileType
     Jungle,
     Hole,
     Quake,
-    Cannabis
+    Cannabis,
+    Friday,
+    Missioner
 }

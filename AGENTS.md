@@ -1,0 +1,99 @@
+# Jackal — notes for coding agents
+
+Online version of the board game "Jackal" (Шакал): a .NET 11 rules engine with an ASP.NET Core / SignalR host, and a React + TypeScript client. Production: https://jackal.team (also a Telegram web app). Comments, UI strings and many commit messages are Russian; identifiers are English. The README is three lines and there is no other design doc, so the code is the reference.
+
+**No CI**: `.github/workflows` is empty, so nothing checks a change unless you run the commands below.
+
+## Layout
+
+`Jackal.sln` holds four projects; `Front/` is a separate npm package.
+
+| Path | Role |
+| --- | --- |
+| `Jackal.Core/` | Game engine: rules, board, tiles, map generators, bot players. Its sole dependency is Newtonsoft.Json. |
+| `JackalWebHost2/` | ASP.NET Core 11 host: REST controllers, SignalR `GameHub`, services, EF Core/PostgreSQL, auth. |
+| `Jackal.Tests2/` | xUnit tests for `Jackal.Core` only. Nothing tests the host. |
+| `Jackal.BotArena/` | Console app that runs many bot-vs-bot games and prints win rates. |
+| `Front/` | React 18 + Vite + Redux Toolkit/redux-saga + react-bootstrap client. |
+| `configs/` | Production nginx: serves `Front/dist`, proxies `/api` and `/gamehub` to `localhost:5130`. |
+| `scripts/gpt_test_bot_v1.py` | Standalone MCTS bot that plays through the public API. **It targets production by default** (`SERVER_URL = "https://jackal.team"`, login `gpt_test_1`); point it at a local server before running it. |
+
+Host, tests and arena all reference `Jackal.Core`; `Jackal.Core` references none of them.
+
+`Jackal/`, `JackalHost/`, `JackalNetwork*/`, `JackalBattlefield/`, `JackalWebHost/`, `Jackal.Tests/`, `Jackal.RolloPlayer*/`, `packages/`, `TestResults/` and `Jackal.v12.suo` are git-ignored leftovers of an older version and are not in the solution. Ignore them and don't add files there.
+
+## Commands
+
+Backend, from the repo root:
+
+- `dotnet build Jackal.sln`
+- `dotnet test Jackal.Tests2/Jackal.Tests2.csproj` — baseline: 211 passed, 0 skipped
+- `dotnet test Jackal.Tests2/Jackal.Tests2.csproj --filter "FullyQualifiedName~CannonTests"` — one test class
+- `dotnet run --project JackalWebHost2` — API on http://localhost:5130 with Swagger at `/swagger`; add `--launch-profile WebApiTest` to use local PostgreSQL instead of in-memory storage
+- `dotnet run --project Jackal.BotArena` — bot benchmark
+- `docker build -f JackalWebHost2/Dockerfile .` — the build context must be the repo root
+
+Frontend, from `Front/`:
+
+- `npm start` — dev server on http://localhost:5173, calling the API on port 5130 cross-origin (there is no dev proxy)
+- `npm run build` — `tsc && vite build` into `Front/dist`, which is what nginx serves; `npm run build-dev` outputs `Front/dev`. In both, the generated JS/CSS sits in a nested `dist/` or `dev/` folder (`assetsDir` in `vite.config.ts`).
+- `npm run preview` — serves the existing `Front/dist` on http://localhost:4173 (needs a build first)
+- `npx tsc --noEmit` — strict mode, and unused locals/parameters are errors
+- `npm run lint` — **fails on master** (2026-11-29: 17 errors, 9 warnings, `--max-warnings 0`). A red lint is therefore not proof that your change broke something; don't bulk-fix unrelated files.
+- `npm test` — **broken**: Jest needs `ts-node` to load `jest.config.ts`, and it is missing from `package.json` and the lockfile. The fix is `npm i -D ts-node` (verified: 3 suites, 31 tests pass with it). Until that is done, pass the same config inline:
+
+```
+npx jest --config '{"roots":["<rootDir>/src"],"testMatch":["<rootDir>/src/**/*.test.ts"],"preset":"ts-jest","modulePaths":["<rootDir>/src"],"moduleNameMapper":{"/app/(.*)":["<rootDir>/src/app/$1"],"/common/(.*)":["<rootDir>/src/common/$1"],"/game/(.*)":["<rootDir>/src/game/$1"]}}'
+```
+
+Local environment (this machine):
+
+- `dotnet` may prints Russian ("Сборка успешно завершена", "Пройден!"), so check exit codes rather than English output strings.
+- The build warns `NU1510` that the explicit `Microsoft.AspNetCore.SignalR.Common` reference in `JackalWebHost2.csproj` is redundant, plus many pre-existing `CS8618`/`CS8602`/`CS8604` nullability warnings and a few `ASP0019`. They are pre-existing; a package upgrade is a deliberate change, not a side effect.
+- `global.json` rolls forward to the newest installed SDK (11.0.100); every project targets `net11.0`, and `LangVersion` is `latest`. Code that compiles here may fail in older-Docker images, so keep the Dockerfile base tags (`aspnet:11.0`, `sdk:11.0`) in sync with the target framework.
+- The project pins Vite 5.4.21 and TypeScript 5.9.3 in `Front/node_modules`. A bare `vite build` or `tsc` uses the global ones and produces different bundles — use the `npm run …` scripts.
+
+## Backend (`JackalWebHost2`)
+
+Flow: `Controllers/V1/*` (REST under `/api/v1/…`, mostly POST with `[FromBody]` request/response pairs in `Controllers/Models/`) and `Controllers/Hubs/GameHub.cs` (SignalR at `/gamehub`) → `Services/*` → `Jackal.Core` and `Data/Repositories`.
+
+- **JSON**: Newtonsoft for REST and SignalR alike — camelCase, enums as strings, nulls omitted, dates as `dd.MM.yyyy`.
+- **Auth**: `[FastAuth]` is a JWT bearer policy. `POST /api/v1/auth/register` is anonymous and logs in or creates a user by login; there are no passwords. The signing key is hard-coded in `Infrastructure/Auth/AuthDefaults.cs` and tokens last 365 days, so changing the key signs out every client. `appsettings.Production.json` is git-ignored, so production settings are not in the repo.
+- **Errors**: throw a `BusinessException` subclass (`Exceptions/`, codes in `ErrorCodes.cs`) to get HTTP 400 with `{errorCode, errorMessage}`. Request validation is FluentValidation (`Controllers/Validators/`) and also returns HTTP 400. The client's `errorsWrapper` turns both into toasts.
+- **Storage switch**: when `ConnectionStrings:DefaultConnection` is empty the host registers in-memory stubs and needs no database. That is the Development setup; a non-empty value switches to the PostgreSQL repositories.
+- **Live games live in process memory** (`StateRepositoryInMemory<Game>`, singleton, one-hour sliding expiry). PostgreSQL stores users, game metadata and scores but not boards, so games do not survive a restart and the host is single-instance.
+- **Two multiplayer paths coexist**: lobbies over REST (`LobbyController`, in-memory `ILobbyRepository`) and "public games" over the hub (`netStart`/`netUpdate`/`netJoin`/`netLeave`, `NetGameSettings` state).
+- **Bot turns**: if the player to move is a bot, the response carries `moves: []` and `GameHub` calls `Move` again with only `gameId`, repeating until a human's turn or game over.
+- Allowed CORS origins are hard-coded in `Program.cs`; add new frontend origins there.
+- EF migrations are in `Migrations/`. The design-time factory `Data/JackalDbContextFactory.cs` hard-codes the local PostgreSQL connection.
+
+## Engine (`Jackal.Core`)
+
+- Create `new Game(new GameRequest(mapSize, mapGenerator, players, gameMode, piratesPerPlayer))` and call `Turn()`. Each turn asks `IPlayer.OnMove(gameState)` for `(moveNum, pirateId)`, where `moveNum` indexes `gameState.AvailableMoves`. A human implements `IHumanPlayer.SetMove`, which the host calls before `Turn()`.
+- Maps are deterministic per `mapId` (`RandomMapGenerator(mapId, mapSize, tilesPackName)`); `OneTileMapGenerator` and `ThreeTileMapGenerator` give fixed layouts for tests, and `TestMapGenerator` (in `Jackal.Tests2`) wraps a random map with tiles pinned via `SetTile`. Tile packs are `extended` (the default), `basic`, `basic+expansion`, `treasury-island`, `fast`, `imbalance`, `all-gold` and `testing` (the last is only returned by `TilesPackFactory.GetAll` with `testingTilesPack: true`).
+- Tile rules are spread over `Board.cs` (which moves are available), `Actions/*.cs` (what a move does) and `Domain/`. A new tile type usually touches the `TileType` enum, `TileParams`, the packs that should contain it, those rule files, the `TileType` → name `switch` in `DrawService.DrawTileBackground` (`JackalWebHost2/Services/DrawService.cs`), a `TileTests/<Type>Tests.cs` file and one image per image pack in `Front/public/fields*/`. The name from that `switch` is the image file name.
+- On every turn `GameService` serializes the whole `Board` to typed JSON (`JsonHelper.SerializeWithType`, `$type` names) and deserializes it to diff against. New domain state has to survive that round-trip; `JsonHelperTests` covers the existing types.
+- Bots live here: `VeryEasyPlayer` is `robot`, `EasyPlayer` is `robot2`. Use `Jackal.BotArena` to rate a new bot against them.
+- Rule tests are built on the `TestGame` wrapper: one human team takes every turn, enemies are static pieces added with `AddEnemyTeamAndPirate`, and moves are made with `SetMoveAndTurn`.
+
+## Frontend (`Front/`)
+
+Features live in `src/<feature>/` (`app`, `auth`, `common`, `docs`, `game`, `lobby`, `rating`), usually split into `content/` (components), `redux/` (slice), `sagas/`, `types/` and `logic/`.
+
+- **Data flow**: a SignalR callback → `useClientMethods` dispatches a string action from `sagaActions` (`common/sagas.ts`) → the feature saga, wrapped in `errorsWrapper` → slice reducers → components. Thunks are disabled in the store, and `game/redux/gameThunks.ts` is unused — don't copy it.
+- **REST**: use `axiosInstance` from `common/sagas.ts`. Its `baseURL` ends in `/api/`, so URLs look like `'v1/auth/check'`.
+- **Token**: the JWT is kept in `localStorage.auth` and sent as `Authorization: Bearer …`, or as `?access_token=` for the hub.
+- **Imports**: cross-feature imports use `/`-rooted aliases such as `/app/global` or `/common/sagas`; imports inside a feature are relative. TypeScript maps any `/x` to `src/x`, but Vite resolves only the aliases listed in `vite.config.ts`, so a new top-level folder needs an alias there — otherwise `tsc` passes and the Vite build fails.
+- **Environment**: `process.env` is replaced at build time with only `NODE_ENV`, `BASE_API` and `HUB_API` (`define` in `vite.config.ts`); any other variable is `undefined`. Nothing sets the two URLs in dev, so the default is `http://localhost:5130`; production uses same-origin URLs.
+- **Tests**: Jest picks up `*.test.ts` only (not `.tsx`) and maps only the `/app`, `/common` and `/game` aliases, so tests must import through those or relatively.
+- **Wire types** are hand-written mirrors of the C# DTOs (`game/types/gameSaga.d.ts`, `game/types/hubContracts.d.ts`, `lobby/types/lobbySaga.d.ts`, `auth/types/authSaga.d.ts`). Change the C# model and its interface together.
+- **Logging**: `debugLog` from `app/global`, which is silent in production. It is the only `console` call in `src`.
+
+**SignalR contract.** Client → server names are matched case-insensitively (the client invokes `'start'`, `'load'`, `'move'`, …). Server → client callback names are exact strings that exist twice: as constants in `GameHub.cs` and in `game/hub/gameHub.ts` (`getEventHandlers`; `'Notify'` is in `app/content/layout/index.tsx`). A name changed on one side only makes the client silently ignore the event.
+
+## Conventions
+
+- C#: nullable enabled; file-scoped namespaces; `_camelCase` private fields; XML `<summary>` comments in Russian on public members of the engine, hub and controllers. Newer code uses collection expressions (`[]`) and primary constructors.
+- `.cs` files are CRLF in the working tree, and many start with a UTF-8 BOM while others don't. Keep whatever the file already has when rewriting it.
+- TypeScript: Prettier with 4 spaces, single quotes, trailing commas, semicolons and 120 columns; ESLint `sort-imports` wants import members alphabetical. Styling is Less modules plus react-bootstrap. User-facing text is Russian.
+- Git: work reaches `master` through PRs from short-lived `feature_*` branches. Commit messages are a short single line, in Russian or English.

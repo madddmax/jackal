@@ -9,10 +9,29 @@ namespace Jackal.Core;
 /// <param name="TeamId">ИД команды</param>
 /// <param name="Source">Текущая позиция</param>
 /// <param name="Prev">Предыдущая позиция</param>
-public record AvailableMovesTask(int TeamId, TilePosition Source, TilePosition Prev)
+/// <param name="PirateType">Тип пирата, которым ходим</param>
+/// <param name="PirateIsFallen">Спился ли пират (для миссионера - после первого использования рома)</param>
+public record AvailableMovesTask(
+    int TeamId,
+    TilePosition Source,
+    TilePosition Prev,
+    PirateType PirateType = PirateType.Usual,
+    bool PirateIsFallen = false)
 {
     /// <summary>
     /// Просмотренные позиции
     /// </summary>
     public List<CheckedPosition> AlreadyCheckedList = [];
+
+    /// <summary>
+    /// Отложенные ходы - принудительный нырок со льда в воду,
+    /// добавляются в результат только если других ходов нет
+    /// </summary>
+    public List<AvailableMove> ForcedWaterDives = [];
+
+    /// <summary>
+    /// Отложенные ходы - ход миссионера на пушку с соперником в месте приземления,
+    /// добавляются в результат только если других ходов нет
+    /// </summary>
+    public List<AvailableMove> ForcedCannonMoves = [];
 }

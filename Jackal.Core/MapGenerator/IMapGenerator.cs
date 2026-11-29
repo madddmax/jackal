@@ -31,4 +31,16 @@ public interface IMapGenerator
     /// требуется для Разлома, чтобы не множить одинаковые клетки
     /// </summary>
     void Swap(Position from, Position to);
+
+    /// <summary>
+    /// Остались ли нераспределенные клетки в колоде
+    /// </summary>
+    bool HasUnassignedTiles { get; }
+
+    /// <summary>
+    /// Взять следующую нераспределенную клетку колоды
+    /// и привязать её к позиции на карте,
+    /// требуется для покупки клетки за монету
+    /// </summary>
+    Tile TakeNextUnassignedTile(Position position);
 }

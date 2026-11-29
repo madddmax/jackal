@@ -54,4 +54,14 @@ public enum MoveType
     /// Выбор второй клетки для разлома
     /// </summary>
     WithQuakeLast = 9,
+
+    /// <summary>
+    /// Использование бутылки с ромом на миссионере
+    /// </summary>
+    WithRumOnMissioner = 10,
+
+    /// <summary>
+    /// Покупка новой клетки за монету
+    /// </summary>
+    WithBuyTile = 11,
 };

@@ -29,6 +29,9 @@ import { Constants, ImageGroupsIds, ImagesPacksIds } from '/app/constants';
 import { debugLog, getVersionsImage } from '/app/global';
 import { PlayerTypes } from '/common/constants';
 
+const getTeamColors = (userSettings: BrowserStorage) =>
+    userSettings.classicTeamColors ? Constants.classicTeamColors : Constants.teamColors;
+
 export const gameSlice = createSlice({
     name: 'game',
     initialState: {
@@ -47,6 +50,7 @@ export const gameSlice = createSlice({
             playersMode: 4,
             gameSpeed: 1,
             imagesPackName: ImagesPacksIds.classic,
+            classicTeamColors: false,
         },
         teams: [],
         currentHumanTeamId: 0,
@@ -54,6 +58,7 @@ export const gameSlice = createSlice({
         highlight_y: 0,
         hasPirateAutoChange: true,
         includeMovesWithRum: false,
+        buyTileForCoin: false,
     } satisfies GameState as GameState,
     reducers: {
         initMySettings: (state, action: PayloadAction<BrowserStorage>) => {
@@ -127,7 +132,7 @@ export const gameSlice = createSlice({
                     id: it.id,
                     isCurrentUser: it.isCurrentUser,
                     activePirate: '',
-                    backColor: Constants.teamColors[idx] ?? '',
+                    backColor: getTeamColors(state.userSettings)[idx] ?? '',
                     name: it.name,
                     isHuman: it.isHuman,
                     imageGroupId: state.userSettings.groups[grId] || ImageGroupsIds.girls,
@@ -169,6 +174,15 @@ export const gameSlice = createSlice({
                     });
             }
         },
+        refreshTeamColors: (state) => {
+            const colors = getTeamColors(state.userSettings);
+            state.teams.forEach((team, idx) => {
+                team.backColor = colors[idx] ?? '';
+                state.pirates
+                    ?.filter((it) => it.teamId == team.id)
+                    .forEach((it) => (it.backgroundColor = team.backColor));
+            });
+        },
         initSizes: (state, action: PayloadAction<ScreenSizes>) => {
             const width = action.payload.width;
             const height = action.payload.height - 56;
@@ -195,6 +209,14 @@ export const gameSlice = createSlice({
         },
         setIncludeMovesWithRum: (state, action: PayloadAction<boolean>) => {
             state.includeMovesWithRum = action.payload;
+            // переключатели рома и покупки клетки взаимоисключающие
+            if (action.payload) state.buyTileForCoin = false;
+            gameSlice.caseReducers.highlightHumanMoves(state, highlightHumanMoves({}));
+        },
+        setBuyTileForCoin: (state, action: PayloadAction<boolean>) => {
+            state.buyTileForCoin = action.payload;
+            // переключатели покупки клетки и рома взаимоисключающие
+            if (action.payload) state.includeMovesWithRum = false;
             gameSlice.caseReducers.highlightHumanMoves(state, highlightHumanMoves({}));
         },
         chooseHumanPirate: (state, action: PayloadAction<ChooseHumanPirateActionProps>) => {
@@ -302,15 +324,25 @@ export const gameSlice = createSlice({
 
             // собственно подсвечиваем ходы
             state.lastMoves
-                .filter(
-                    (move) =>
+                .filter((move) => {
+                    // ходы покупки клетки за монету показываются только при включенном переключателе,
+                    // покупку выполняет любой пират команды - фильтры активного пирата и монеты их не касаются
+                    if (move.withBuyTile) return state.buyTileForCoin;
+
+                    // при включенном режиме покупки клетки обычные ходы по движению не показываем
+                    if (state.buyTileForCoin) return false;
+
+                    return (
                         move.from.pirateIds.includes(currentTeam.activePirate) &&
                         (!move.withRumBottle || (move.withRumBottle && state.includeMovesWithRum)) &&
+                        (!move.withRumOnMissioner ||
+                            (move.withRumOnMissioner && state.includeMovesWithRum)) &&
                         ((pirate?.withCoin && move.withCoin) ||
                             (pirate?.withBigCoin && move.withBigCoin) ||
                             (pirate?.withCoin === undefined && pirate?.withBigCoin === undefined) ||
-                            (!pirate?.withCoin && !pirate?.withBigCoin && !move.withCoin && !move.withBigCoin)),
-                )
+                            (!pirate?.withCoin && !pirate?.withBigCoin && !move.withCoin && !move.withBigCoin))
+                    );
+                })
                 .forEach((move) => {
                     const cell = state.fields[move.to.y][move.to.x];
                     cell.availableMoves.push({
@@ -319,7 +351,10 @@ export const gameSlice = createSlice({
                         isQuakeBegin: move.withQuakeFirst,
                         isQuakeEnd: move.withQuakeLast,
                         isLighthouse: move.withLighthouse,
-                        pirateId: pirate.id,
+                        isRumBottle: move.withRumBottle,
+                        isRumOnMissioner: move.withRumOnMissioner,
+                        isBuyTile: move.withBuyTile,
+                        pirateId: move.withBuyTile ? move.from.pirateIds[0] : pirate.id,
                         prev: move.prev,
                     });
                 });
@@ -406,6 +441,12 @@ export const gameSlice = createSlice({
                     pirate.isInTrap = it.isInTrap;
                     pirate.isInHole = it.isInHole;
                     pirate.isActive = it.id === team.activePirate;
+
+                    // Пятница может перейти на сторону врага - меняем команду и цвет рамки
+                    if (pirate.teamId !== it.teamId) {
+                        pirate.teamId = it.teamId;
+                        pirate.backgroundColor = team.backColor;
+                    }
 
                     girlsMap.AddPosition(pirate, state.fields[it.position.y][it.position.x].levels.length);
                     gameSlice.caseReducers.updateLevelCoinsData(state, updateLevelCoinsData(pirate));
@@ -513,6 +554,11 @@ export const gameSlice = createSlice({
             if (curScores && newScores && curScores.rumBottles > newScores.rumBottles) {
                 state.includeMovesWithRum = false;
             }
+
+            // после покупки клетки за монету переключатель гасим сам
+            if (curScores && newScores && curScores.coins > newScores.coins) {
+                state.buyTileForCoin = false;
+            }
         },
         applyStat: (state, action: PayloadAction<GameStatisticsResponse>) => {
             state.stat = action.payload.stats;
@@ -577,6 +623,14 @@ export const gameSlice = createSlice({
             const curScores = state.teamScores?.find((it) => it.teamId === curTeam?.id);
             return curScores?.rumBottles ?? 0;
         },
+        getBuyTileForCoin: (state): boolean => state.buyTileForCoin,
+        getBuyTileMovesAvailable: (state): boolean =>
+            !!state.stat?.isCurrentUsersMove && state.lastMoves.some((move) => move.withBuyTile),
+        getTeamCoins: (state): number => {
+            const curTeam = gameSlice.getSelectors().getCurrentPlayerTeam(state);
+            const curScores = state.teamScores?.find((it) => it.teamId === curTeam?.id);
+            return curScores?.coins ?? 0;
+        },
     },
 });
 
@@ -590,11 +644,13 @@ export const {
     initPhotos,
     changeTeamImageGroup,
     initTeamPhotos,
+    refreshTeamColors,
     initSizes,
     initPiratePositions,
     setCurrentHumanTeam,
     setPirateAutoChange,
     setIncludeMovesWithRum,
+    setBuyTileForCoin,
     chooseHumanPirate,
     takeOrPutCoin,
     highlightPirate,
@@ -621,9 +677,12 @@ export const {
     getMapForecasts,
     getPirateAutoChange,
     getIncludeMovesWithRum,
+    getBuyTileForCoin,
+    getBuyTileMovesAvailable,
     getGameStatistics,
     getTeamScores,
     getRumBottles,
+    getTeamCoins,
 } = gameSlice.selectors;
 
 export default gameSlice.reducer;

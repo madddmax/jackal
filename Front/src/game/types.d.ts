@@ -7,6 +7,7 @@ export interface GameState {
     mapForecasts?: string[];
     hasPirateAutoChange: boolean;
     includeMovesWithRum: boolean;
+    buyTileForCoin: boolean;
 
     gameSettings: GameStateSettings;
     userSettings: BrowserStorage;
@@ -41,6 +42,7 @@ export interface BrowserStorage {
     imagesPackName: ImagesPacksIds;
     tilesPackName?: string;
     gameSpeed: number;
+    classicTeamColors: boolean;
 }
 
 export interface TeamState {
@@ -74,6 +76,9 @@ export interface AvailableMove {
     isQuakeBegin: boolean;
     isQuakeEnd: boolean;
     isLighthouse: boolean;
+    isRumBottle?: boolean;
+    isRumOnMissioner?: boolean;
+    isBuyTile?: boolean;
     pirateId: string;
     prev?: {
         x: number;

@@ -176,6 +176,79 @@ public class RespawnFortTests
     }
     
     [Fact]
+    public void OneRespawnFortWithFridayOnly_GetAvailableMoves_ReturnNearestMovesAndNoMoveWithRespawn()
+    {
+        // Arrange
+        const int piratesPerPlayer = 0;
+        var respawnFortOnlyMap = new OneTileMapGenerator(TileParams.RespawnFort());
+        var game = new TestGame(respawnFortOnlyMap, 5, piratesPerPlayer);
+
+        // добавляем Пятницу на свой корабль
+        game.AddOwnTeamPirate(new TilePosition(2, 0), PirateType.Friday);
+
+        // Act - высадка с корабля на воскрешающий форт
+        game.Turn();
+
+        var moves = game.GetAvailableMoves();
+
+        // Assert - 3 поля рядом + свой корабль, без воскрешающего хода
+        Assert.Equal(4, moves.Count);
+        Assert.Equal(new TilePosition(2, 1), moves.First().From);
+        Assert.Equivalent(new List<TilePosition>
+            {
+                new(1, 2),
+                new(2, 0), // свой корабль
+                new(2, 2),
+                new(3, 2)
+            },
+            moves.Select(m => m.To)
+        );
+        Assert.Empty(moves.Where(m => m.WithRespawn));
+    }
+
+    [Fact]
+    public void OneRespawnFortWithUsualPirateAndFriday_RespawnMove_OnlyUsualPirateIsActor()
+    {
+        // Arrange
+        var respawnFortOnlyMap = new OneTileMapGenerator(TileParams.RespawnFort());
+        var game = new TestGame(respawnFortOnlyMap);
+
+        // Act - высадка с корабля на воскрешающий форт, Пятница присоединяется на клетке
+        game.Turn();
+        game.AddOwnTeamPirate(new TilePosition(2, 1), PirateType.Friday);
+
+        // Assert - воскрешающий ход один, и его может сделать только обычный пират
+        var respawnMove = Assert.Single(game.GetAvailableMoves().Where(m => m.WithRespawn));
+        var actor = Assert.Single(game.Board.GetMoveActors(0, respawnMove));
+        Assert.Equal(PirateType.Usual, actor.Type);
+
+        // Act - воскрешающий ход обычным пиратом
+        game.SetMoveAndTurn(2, 1);
+
+        // Assert - появился новый обычный пират, Пятница жив
+        Assert.Null(game.Board.DeadPirates);
+        Assert.Equal(2, game.Board.Teams[0].Pirates.Count(p => p.Type == PirateType.Usual));
+        Assert.Equal(1, game.Board.Teams[0].Pirates.Count(p => p.Type == PirateType.Friday));
+    }
+
+    [Fact]
+    public void OneRespawnFortWithUsualPirateAndBenGunn_RespawnMove_OnlyUsualPirateIsActor()
+    {
+        // Arrange
+        var respawnFortOnlyMap = new OneTileMapGenerator(TileParams.RespawnFort());
+        var game = new TestGame(respawnFortOnlyMap);
+
+        // Act - высадка с корабля на воскрешающий форт, Бен Ганн присоединяется на клетке
+        game.Turn();
+        game.AddOwnTeamPirate(new TilePosition(2, 1), PirateType.BenGunn);
+
+        // Assert - воскрешающий ход один, и его может сделать только обычный пират
+        var respawnMove = Assert.Single(game.GetAvailableMoves().Where(m => m.WithRespawn));
+        var actor = Assert.Single(game.Board.GetMoveActors(0, respawnMove));
+        Assert.Equal(PirateType.Usual, actor.Type);
+    }
+
+    [Fact]
     public void ArrowUpOnRespawnFort_GetAvailableMoves_ReturnNearestMovesAndMoveWithRespawn()
     {
         // Arrange

@@ -82,24 +82,31 @@ public class Program
             });
 
         services
-            .AddSwaggerGen(opt =>
-            {
-                opt.AddSignalRSwaggerGen();
-            })
-            .AddMemoryCache()
+            .AddSwaggerGen()
+            .AddMemoryCache();
+
+        // Разрешённые CORS origin; задаются конфигурацией Cors:AllowedOrigins (env Cors__AllowedOrigins,
+        // через запятую), непустое значение замещает список по умолчанию
+        string[] defaultOrigins =
+        [
+            "http://localhost:5130",
+            "http://localhost:5173",
+            "http://116.203.101.2",
+            "http://jackal2.online",
+            "http://jackal.team",
+            "https://jackal.team"
+        ];
+        var configuredOrigins = builder.Configuration["Cors:AllowedOrigins"]?
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var allowedOrigins = configuredOrigins is { Length: > 0 } ? configuredOrigins : defaultOrigins;
+
+        services
             .AddCors(options =>
             {
                 options.AddPolicy(name: CorsDefaults.AllOrigins,
                     act =>
                     {
-                        act.WithOrigins(
-                            "http://localhost:5130",
-                            "http://localhost:5173",
-                            "http://116.203.101.2",
-                            "http://jackal2.online",
-                            "http://jackal.team",
-                            "https://jackal.team"
-                        );
+                        act.WithOrigins(allowedOrigins);
                         act.AllowAnyMethod();
                         act.AllowAnyHeader();
                         act.AllowCredentials();

@@ -75,6 +75,7 @@ const getState = (pirates: GamePirate[]): GameState => ({
         playersMode: 4,
         gameSpeed: 0,
         imagesPackName: ImagesPacksIds.classic,
+        classicTeamColors: false,
     },
     stat: {
         turnNumber: 1,
@@ -91,6 +92,7 @@ const getState = (pirates: GamePirate[]): GameState => ({
     highlight_y: 0,
     hasPirateAutoChange: true,
     includeMovesWithRum: false,
+    buyTileForCoin: false,
 });
 
 describe('CalcTooltipType tests', () => {
@@ -113,11 +115,13 @@ describe('CalcTooltipType tests', () => {
                         withCoin: false,
                         withBigCoin: false,
                         withRumBottle: false,
+                        withRumOnMissioner: false,
                         withRespawn: false,
                         withLighthouse: false,
                         withQuakeFirst: false,
                         withQuakeLast: false,
                         withCannabis: false,
+                        withBuyTile: false,
                     },
                     {
                         moveNum: 2,
@@ -126,11 +130,13 @@ describe('CalcTooltipType tests', () => {
                         withCoin: false,
                         withBigCoin: false,
                         withRumBottle: false,
+                        withRumOnMissioner: false,
                         withRespawn: false,
                         withLighthouse: false,
                         withQuakeFirst: false,
                         withQuakeLast: false,
                         withCannabis: false,
+                        withBuyTile: false,
                     },
                     {
                         moveNum: 3,
@@ -139,11 +145,13 @@ describe('CalcTooltipType tests', () => {
                         withCoin: false,
                         withBigCoin: false,
                         withRumBottle: false,
+                        withRumOnMissioner: false,
                         withRespawn: false,
                         withLighthouse: false,
                         withQuakeFirst: true,
                         withQuakeLast: false,
                         withCannabis: false,
+                        withBuyTile: false,
                     },
                 ],
             }),
@@ -310,5 +318,37 @@ describe('InitPirates tests', () => {
                 expect(it).not.toEqual(old);
                 old = it!;
             });
+    });
+
+    test('пятница получает фото крысобелки', () => {
+        const initPhoto = InitPirate({
+            girlType: Constants.pirateTypes.Friday,
+            teamId: 1,
+            imageGroupId: ImageGroupsIds.anime,
+            teamGroup: {
+                photos: [{ subTypeCount: 1 }],
+                extension: '.jpg',
+            },
+        });
+
+        expect(initPhoto.photo).toEqual('commonfridays/friday_1.jpg');
+        expect(initPhoto.photoId).toEqual(1);
+        expect(initPhoto.name).toEqual('Крысобелка');
+    });
+
+    test('миссионер получает фото жёлудя защитника', () => {
+        const initPhoto = InitPirate({
+            girlType: Constants.pirateTypes.Missioner,
+            teamId: 1,
+            imageGroupId: ImageGroupsIds.anime,
+            teamGroup: {
+                photos: [{ subTypeCount: 1 }],
+                extension: '.jpg',
+            },
+        });
+
+        expect(initPhoto.photo).toEqual('common_missioners/missioner_1.jpg');
+        expect(initPhoto.photoId).toEqual(1);
+        expect(initPhoto.name).toEqual('Жёлудь защитник');
     });
 });

@@ -1,0 +1,912 @@
+using System.Collections.Generic;
+using System.Linq;
+using Jackal.Core;
+using Jackal.Core.Domain;
+using Jackal.Core.MapGenerator;
+using Jackal.Core.MapGenerator.TilesPack;
+using Xunit;
+
+namespace Jackal.Tests2.TileTests;
+
+public class FridayTests
+{
+    [Fact]
+    public void OneFriday_GetAvailableMoves_ReturnNearestMoves()
+    {
+        // Arrange - Пятница в месте высадки, остальные клетки пустые
+        var fridayMap = new ThreeTileMapGenerator(TileParams.Friday(), TileParams.Empty(), TileParams.Empty());
+        var game = new TestGame(fridayMap);
+
+        // Act - высадка с корабля на Пятницу
+        game.Turn();
+        var moves = game.GetAvailableMoves();
+
+        // Assert - доступно 4 хода на соседние клетки с Пятницей в месте высадки
+        Assert.Equal(4, moves.Count);
+        Assert.Equal(new TilePosition(2, 1), moves.First().From);
+        Assert.Equivalent(new List<TilePosition>
+            {
+                new(1, 2),
+                new(2, 0), // свой корабль
+                new(2, 2),
+                new(3, 2)
+            },
+            moves.Select(m => m.To)
+        );
+        Assert.Equal(1, game.TurnNumber);
+    }
+
+    [Fact]
+    public void OneFriday_Turn_ReturnNewPirate()
+    {
+        // Arrange - Пятница в месте высадки, остальные клетки пустые
+        var fridayMap = new ThreeTileMapGenerator(TileParams.Friday(), TileParams.Empty(), TileParams.Empty());
+        var game = new TestGame(fridayMap);
+
+        // Act - высадка с корабля на Пятницу
+        game.Turn();
+
+        // Assert - пиратов стало больше: 1 обычный и 1 Пятница в месте высадки
+        Assert.Equal(2, game.Board.AllPirates.Count);
+        var friday = game.Board.AllPirates.Single(p => p.Type == PirateType.Friday);
+        Assert.Equal(PirateType.Usual, game.Board.AllPirates.Single(p => p != friday).Type);
+        Assert.Equal(new TilePosition(2, 1), friday.Position);
+        Assert.Equal(0, friday.TeamId);
+        Assert.True(game.Board.Map[2, 1].Used);
+        Assert.Equal(1, game.TurnNumber);
+    }
+
+    [Fact]
+    public void OneFridayThenShipThenSameFridayAgain_Turn_ReturnOneNewPirate()
+    {
+        // Arrange - Пятница в месте высадки, остальные клетки пустые
+        var fridayMap = new ThreeTileMapGenerator(TileParams.Friday(), TileParams.Empty(), TileParams.Empty());
+        var game = new TestGame(fridayMap);
+
+        // Act - высадка с корабля на Пятницу
+        game.Turn();
+
+        // обратно на корабль
+        game.SetMoveAndTurn(2, 0);
+
+        // высадка с корабля на уже открытую Пятницу
+        game.Turn();
+
+        // Assert - пиратов не прибавилось: 1 обычный и 1 Пятница
+        Assert.Equal(2, game.Board.AllPirates.Count);
+        Assert.Single(game.Board.AllPirates.Where(p => p.Type == PirateType.Usual));
+        Assert.Single(game.Board.AllPirates.Where(p => p.Type == PirateType.Friday));
+        Assert.Equal(3, game.TurnNumber);
+    }
+
+    [Fact]
+    public void LighthouseThenSearchFriday_Turn_ReturnNoNewPirate()
+    {
+        // Arrange - маяк в месте высадки и единственная Пятница рядом
+        var lighthouseFridayMap = new FixedMapGenerator(new Dictionary<Position, TileParams>
+        {
+            [new Position(2, 1)] = TileParams.Lighthouse(),
+            [new Position(2, 2)] = TileParams.Friday(),
+        });
+        var game = new TestGame(lighthouseFridayMap);
+
+        // Act - высадка с корабля на маяк
+        game.Turn();
+
+        // по очереди смотрим неизвестные клетки: все Пятницы
+        game.Turn();
+        game.Turn();
+        game.Turn();
+        game.Turn();
+
+        // Assert - пиратов не прибавилось: 1 обычный, Пятница осталась на клетке
+        Assert.Single(game.Board.AllPirates);
+        Assert.Equal(TileType.Friday, game.Board.Map[2, 2].Type);
+        Assert.False(game.Board.Map[2, 2].Used);
+        Assert.Equal(1, game.TurnNumber);
+    }
+
+    [Fact]
+    public void FridayAndUsualOnOneTile_EnemyNearby_AttackMoveWithFridayId_UsualPirateAttacks()
+    {
+        // Arrange
+        var game = new TestGame(new ThreeTileMapGenerator(TileParams.Empty(), TileParams.Empty(), TileParams.Empty()));
+
+        // высадка с корабля, добавляем Пятницу в место высадки
+        game.Turn();
+        var usual = game.Board.Teams[0].Pirates.Single();
+        game.AddOwnTeamPirate(new TilePosition(2, 1), PirateType.Friday);
+        var friday = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Friday);
+
+        // добавляем пирата противника на соседнюю клетку
+        game.Board.OpenTile(new Position(2, 2));
+        game.AddEnemyTeamAndPirate(new TilePosition(2, 2));
+        var enemy = game.Board.Teams[1].Pirates.Single();
+
+        var moves = game.GetAvailableMoves();
+        var attackMove = moves.Single(m => m.To == new TilePosition(2, 2));
+
+        // Assert - Пятница не может атаковать, обычный пират может
+        Assert.False(game.Board.CanMakeMove(friday, attackMove));
+        Assert.True(game.Board.CanMakeMove(usual, attackMove));
+
+        // Act - ход-атака с ИД Пятницы
+        game.Turn(moves.IndexOf(attackMove), friday.Id);
+
+        // Assert - атакует обычный пират, Пятница остаётся на месте
+        Assert.Equal(new TilePosition(2, 2), usual.Position);
+        Assert.Equal(game.Board.Teams[1].ShipPosition, enemy.Position.Position);
+        Assert.Equal(new TilePosition(2, 1), friday.Position);
+        Assert.Null(game.Board.DeadPirates);
+    }
+
+    [Fact]
+    public void FridayNearEnemy_GetAvailableMoves_ReturnNoMoveToEnemy()
+    {
+        // Arrange
+        var game = CreateGameWithFriday(TileParams.Empty(), out _);
+        game.Board.OpenTile(new Position(2, 2));
+        game.AddEnemyTeamAndPirate(new TilePosition(2, 2));
+
+        // Act
+        var fridayMoves = game.GetAvailableMoves()
+            .Where(m => m.From == new TilePosition(2, 1))
+            .ToList();
+
+        // Assert - доступно 3 хода: на две закрытые клетки и на корабль, к врагу хода нет
+        Assert.Equal(3, fridayMoves.Count);
+        Assert.DoesNotContain(fridayMoves, m => m.To.Position == new Position(2, 2));
+    }
+
+    [Fact]
+    public void FridayOpensArrowToEnemy_Turn_FridayDies()
+    {
+        // Arrange
+        var map = new ThreeTileMapGenerator(TileParams.Friday(), TileParams.OneArrowUp(), TileParams.Empty());
+        var game = new TestGame(map);
+
+        // высадка с корабля на Пятницу
+        game.Turn();
+        var friday = game.Board.AllPirates.Single(p => p.Type == PirateType.Friday);
+
+        // добавляем пирата противника туда, куда ведёт закрытая стрелка
+        game.Board.OpenTile(new Position(2, 3));
+        game.AddEnemyTeamAndPirate(new TilePosition(2, 3));
+        var enemy = game.Board.Teams[1].Pirates.Single();
+
+        // Act - Пятница открывает стрелку
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2), friday);
+
+        // Assert - Пятница случайно "атаковала" и погиб, враг на месте
+        Assert.NotNull(game.Board.DeadPirates);
+        Assert.Equal(PirateType.Friday, game.Board.DeadPirates.Single().Type);
+        Assert.DoesNotContain(friday, game.Board.Teams[0].Pirates);
+        Assert.Equal(new TilePosition(2, 3), enemy.Position);
+        Assert.Equal(2, game.TurnNumber);
+    }
+
+    [Fact]
+    public void OpenArrowToEnemy_GetAvailableMoves_ReturnNoMoveForFriday()
+    {
+        // Arrange
+        var map = new ThreeTileMapGenerator(TileParams.Friday(), TileParams.OneArrowUp(), TileParams.Empty());
+        var game = new TestGame(map);
+
+        // высадка с корабля на Пятницу
+        game.Turn();
+        var friday = game.Board.AllPirates.Single(p => p.Type == PirateType.Friday);
+        var usual = game.Board.AllPirates.Single(p => p.Type == PirateType.Usual);
+
+        // обычный пират открывает стрелку и проходит по ней
+        game.SetMoveAndTurn(2, 2);
+        game.Turn();
+
+        // убираем обычного пирата и ставим врага в конце стрелки
+        game.KillPirate(usual);
+        game.AddEnemyTeamAndPirate(new TilePosition(2, 3));
+
+        // Act
+        var moves = game.GetAvailableMoves();
+
+        // Assert - по открытой стрелке к врагу Пятница попасть не может
+        Assert.Single(game.Board.Teams[0].Pirates);
+        Assert.DoesNotContain(moves, m => m.To.Position == new Position(2, 3));
+        Assert.DoesNotContain(moves, m => m.To.Position == new Position(2, 2));
+    }
+
+    [Fact]
+    public void EnemyFridayAttacked_Turn_FridayJoinsAttackerTeam()
+    {
+        // Arrange
+        var game = new TestGame(new OneTileMapGenerator(TileParams.Empty()));
+        game.Board.OpenTile(new Position(2, 2));
+        game.AddEnemyTeamAndPirate(new TilePosition(2, 2), type: PirateType.Friday);
+        var friday = game.Board.Teams[1].Pirates.Single();
+        var fridayId = friday.Id;
+
+        // Act - высадка с корабля и атака на Пятницу
+        game.Turn();
+        game.SetMoveAndTurn(2, 2);
+
+        // Assert - Пятница перешла в нашу команду, не погибла и осталась на той же клетке
+        Assert.Equal(0, friday.TeamId);
+        Assert.Equal(fridayId, friday.Id);
+        Assert.Equal(new TilePosition(2, 2), friday.Position);
+        Assert.Contains(friday, game.Board.Teams[0].Pirates);
+        Assert.Empty(game.Board.Teams[1].Pirates);
+        Assert.Null(game.Board.DeadPirates);
+
+        // Пятницей теперь ходит наша команда
+        Assert.Contains(game.GetAvailableMoves(), m => m.From == new TilePosition(2, 2));
+    }
+
+    [Fact]
+    public void EnemyFridayOnCannibalAttacked_Turn_AttackerDiesFridayStaysWithEnemy()
+    {
+        // Arrange
+        var game = new TestGame(new ThreeTileMapGenerator(TileParams.Empty(), TileParams.Cannibal(), TileParams.Empty()));
+        game.Board.OpenTile(new Position(2, 2));
+        game.AddEnemyTeamAndPirate(new TilePosition(2, 2), type: PirateType.Friday);
+        var friday = game.Board.Teams[1].Pirates.Single();
+
+        // Act - высадка с корабля и атака на Пятницу у людоеда
+        game.Turn();
+        game.SetMoveAndTurn(2, 2);
+
+        // Assert - людоед съел нападающего, Пятница осталась у противника
+        Assert.Equal(PirateType.Usual, game.Board.DeadPirates.Single().Type);
+        Assert.Equal(1, friday.TeamId);
+        Assert.Equal(new TilePosition(2, 2), friday.Position);
+        Assert.Contains(friday, game.Board.Teams[1].Pirates);
+    }
+
+    [Fact]
+    public void ShipMovesOverSwimmingFriday_Turn_FridayDies()
+    {
+        // Arrange
+        var game = new TestGame(new OneTileMapGenerator(TileParams.Empty()), 7);
+
+        // Пятница противника плывёт рядом с нашим кораблём
+        game.AddEnemyTeamAndPirate(new TilePosition(2, 0), type: PirateType.Friday);
+        var friday = game.Board.Teams[1].Pirates.Single();
+
+        // Act - сдвигаем корабль на пловца
+        game.SetMoveAndTurn(new TilePosition(3, 0), new TilePosition(2, 0));
+
+        // Assert - Пятница погиб, а не перешёл на нашу сторону
+        Assert.Equal(PirateType.Friday, game.Board.DeadPirates.Single().Type);
+        Assert.Equal(1, friday.TeamId);
+        Assert.Empty(game.Board.Teams[1].Pirates);
+        Assert.Equal(new Position(2, 0), game.Board.Teams[0].ShipPosition);
+    }
+
+    [Fact]
+    public void FridayComesToCannibal_Turn_FridayAlive()
+    {
+        // Arrange
+        var game = CreateGameWithFriday(TileParams.Cannibal(), out var friday);
+
+        // Act - Пятница открывает людоеда
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2), friday);
+
+        // Assert - Пятница жив и стоит у людоеда
+        Assert.Null(game.Board.DeadPirates);
+        Assert.Equal(new TilePosition(2, 2), friday.Position);
+        Assert.Equal(2, game.Board.AllPirates.Count);
+        Assert.Contains(game.GetAvailableMoves(), m => m.From == new TilePosition(2, 2));
+    }
+
+    [Fact]
+    public void UsualPirateComesToCannibal_Turn_PirateDies()
+    {
+        // Arrange
+        var game = new TestGame(new ThreeTileMapGenerator(TileParams.Empty(), TileParams.Cannibal(), TileParams.Empty()));
+
+        // Act - высадка с корабля и заход на людоеда
+        game.Turn();
+        game.SetMoveAndTurn(2, 2);
+
+        // Assert
+        Assert.Equal(PirateType.Usual, game.Board.DeadPirates.Single().Type);
+        Assert.Empty(game.Board.Teams[0].Pirates);
+    }
+
+    [Fact]
+    public void FridayBringsCoinToCannibal_Turn_CoinStaysOnCannibal()
+    {
+        // Arrange
+        var game = CreateGameWithFriday(TileParams.Cannibal(), out var friday);
+        game.Board.OpenTile(new Position(2, 2));
+        game.AddCoin(new TilePosition(2, 1));
+
+        // Act - Пятница несёт монету на людоеда
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2), friday, withCoin: true);
+
+        // Assert - монета осталась лежать на людоеде
+        Assert.Null(game.Board.DeadPirates);
+        Assert.Equal(0, game.Board.Map[new TilePosition(2, 1)].Coins);
+        Assert.Equal(1, game.Board.Map[new TilePosition(2, 2)].Coins);
+    }
+
+    [Fact]
+    public void UsualPirateBringsCoinToCannibal_Turn_CoinStaysOnCannibal()
+    {
+        // Arrange
+        var game = new TestGame(new ThreeTileMapGenerator(TileParams.Empty(), TileParams.Cannibal(), TileParams.Empty()));
+        game.Turn();
+        game.Board.OpenTile(new Position(2, 2));
+        game.AddCoin(new TilePosition(2, 1));
+
+        // Act - пират несёт монету на людоеда
+        game.SetMoveAndTurn(2, 2, withCoin: true);
+
+        // Assert - пират погиб, монета осталась лежать на людоеде
+        Assert.Equal(PirateType.Usual, game.Board.DeadPirates.Single().Type);
+        Assert.Equal(0, game.Board.Map[new TilePosition(2, 1)].Coins);
+        Assert.Equal(1, game.Board.Map[new TilePosition(2, 2)].Coins);
+    }
+
+    [Fact]
+    public void UsualPirateBringsBigCoinToCannibal_Turn_BigCoinStaysOnCannibal()
+    {
+        // Arrange
+        var game = new TestGame(new ThreeTileMapGenerator(TileParams.BigCoin(), TileParams.Cannibal(), TileParams.Empty()));
+        game.Turn();
+        game.Board.OpenTile(new Position(2, 2));
+
+        // Act - пират несёт большую монету на людоеда
+        game.SetMoveAndTurn(2, 2, withBigCoin: true);
+
+        // Assert - пират погиб, большая монета осталась лежать на людоеде
+        Assert.Equal(PirateType.Usual, game.Board.DeadPirates.Single().Type);
+        Assert.Equal(0, game.Board.Map[new TilePosition(2, 1)].BigCoins);
+        Assert.Equal(1, game.Board.Map[new TilePosition(2, 2)].BigCoins);
+    }
+
+    [Fact]
+    public void FridayComesToTrap_Turn_FridayNotTrapped()
+    {
+        // Arrange
+        var game = CreateGameWithFriday(TileParams.Trap(), out var friday);
+
+        // Act - Пятница открывает ловушку
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2), friday);
+
+        // Assert - Пятница не застрял, доступны обычные ходы без бутылки с ромом
+        Assert.False(friday.IsInTrap);
+        var fridayMoves = game.GetAvailableMoves()
+            .Where(m => m.From == new TilePosition(2, 2))
+            .ToList();
+        Assert.Equal(4, fridayMoves.Count);
+        Assert.All(fridayMoves, m => Assert.False(m.WithRumBottle));
+        Assert.Equal(0, game.Board.Teams[0].RumBottles);
+    }
+
+    [Fact]
+    public void UsualPirateInTrap_FridayComes_Turn_BothPiratesAreFree()
+    {
+        // Arrange
+        var game = new TestGame(new ThreeTileMapGenerator(TileParams.Empty(), TileParams.Trap(), TileParams.Empty()));
+
+        // высадка с корабля и заход в ловушку
+        game.Turn();
+        game.SetMoveAndTurn(2, 2);
+        var usual = game.Board.Teams[0].Pirates.Single();
+        Assert.True(usual.IsInTrap);
+
+        game.AddOwnTeamPirate(new TilePosition(2, 1), PirateType.Friday);
+        var friday = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Friday);
+
+        // Act - Пятница приходит в ловушку
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2), friday);
+
+        // Assert - оба свободны
+        Assert.False(usual.IsInTrap);
+        Assert.False(friday.IsInTrap);
+    }
+
+    [Fact]
+    public void FridayOnSpinning_GetAvailableMoves_ReturnFreeExitMoves()
+    {
+        // Arrange
+        var game = CreateGameWithFriday(TileParams.SpinningMount(), out var friday);
+        game.Board.Teams[0].RumBottles = 1;
+
+        // Пятница заходит на гору
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2), friday);
+        Assert.Equal(new TilePosition(2, 2, 4), friday.Position);
+
+        // Act
+        var fridayMoves = game.GetAvailableMoves()
+            .Where(m => m.From == new TilePosition(2, 2, 4))
+            .ToList();
+
+        // Assert - сразу доступны 4 выхода на соседние клетки, бутылка с ромом не нужна
+        Assert.Equal(4, fridayMoves.Count);
+        Assert.Equivalent(new List<TilePosition>
+            {
+                new(1, 2),
+                new(2, 1),
+                new(2, 3),
+                new(3, 2)
+            },
+            fridayMoves.Select(m => m.To)
+        );
+        Assert.All(fridayMoves, m => Assert.False(m.WithRumBottle));
+        Assert.Equal(1, game.Board.Teams[0].RumBottles);
+    }
+
+    [Fact]
+    public void FridayExitsSpinning_Turn_FridayLeavesSpinning()
+    {
+        // Arrange
+        var game = CreateGameWithFriday(TileParams.SpinningMount(), out var friday);
+
+        // Пятница заходит на гору
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2), friday);
+
+        // Act - следующим ходом сразу уходит с горы
+        game.SetMoveAndTurn(new TilePosition(2, 2, 4), new TilePosition(2, 3), friday);
+
+        // Assert
+        Assert.Equal(new TilePosition(2, 3), friday.Position);
+        Assert.Equal(4, game.TurnNumber);
+    }
+
+    [Fact]
+    public void UsualPirateOnSpinningWithFriday_ExitMoveWithUsualId_FridayLeavesSpinning()
+    {
+        // Arrange
+        var game = CreateGameWithFriday(TileParams.SpinningMount(), out var friday);
+        game.Board.Teams[0].RumBottles = 1;
+
+        // Пятница заходит на гору, добавляем обычного пирата на тот же уровень
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2), friday);
+        game.AddOwnTeamPirate(new TilePosition(2, 2, 4), PirateType.Usual);
+        var usual = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Usual && p.Position.Level > 0);
+
+        var moves = game.GetAvailableMoves();
+        var freeExit = moves.Single(m => m.From == new TilePosition(2, 2, 4) &&
+                                         m.To == new TilePosition(2, 3) &&
+                                         !m.WithRumBottle);
+        var rumExit = moves.Single(m => m.From == new TilePosition(2, 2, 4) &&
+                                        m.To == new TilePosition(2, 3) &&
+                                        m.WithRumBottle);
+
+        // Assert - свободный выход доступен только Пятнице, выход за бутылку только обычному пирату
+        Assert.True(game.Board.CanMakeMove(friday, freeExit));
+        Assert.False(game.Board.CanMakeMove(usual, freeExit));
+        Assert.True(game.Board.CanMakeMove(usual, rumExit));
+        Assert.False(game.Board.CanMakeMove(friday, rumExit));
+
+        // Act - свободный выход с ИД обычного пирата
+        game.SetMoveAndTurn(new TilePosition(2, 2, 4), new TilePosition(2, 3), usual);
+
+        // Assert - ушла Пятница, бутылка не потрачена
+        Assert.Equal(new TilePosition(2, 3), friday.Position);
+        Assert.Equal(new TilePosition(2, 2, 4), usual.Position);
+        Assert.Equal(1, game.Board.Teams[0].RumBottles);
+    }
+
+    [Fact]
+    public void FridayOnShip_GetAvailableMoves_ReturnNoShipMovesForFriday()
+    {
+        // Arrange
+        var game = new TestGame(new OneTileMapGenerator(TileParams.Empty()), 7, 2);
+        game.AddOwnTeamPirate(new TilePosition(3, 0), PirateType.Friday);
+        var friday = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Friday);
+        var usual = game.Board.Teams[0].Pirates.First(p => p.Type == PirateType.Usual);
+
+        // Act
+        var moves = game.GetAvailableMoves();
+        var shipMove = moves.Single(m => m.To == new TilePosition(2, 0));
+        var landingMove = moves.Single(m => m.To == new TilePosition(3, 1));
+
+        // Assert - ходы корабля и высадка доступны, но кораблём Пятница не ходит
+        Assert.Equal(3, moves.Count);
+        Assert.False(game.Board.CanMakeMove(friday, shipMove));
+        Assert.True(game.Board.CanMakeMove(usual, shipMove));
+        Assert.True(game.Board.CanMakeMove(friday, landingMove));
+
+        // Act - ход корабля с ИД Пятницы
+        game.Turn(moves.IndexOf(shipMove), friday.Id);
+
+        // Assert - корабль всё равно пошёл, т.к. на нём есть обычные пираты
+        Assert.Equal(new Position(2, 0), game.Board.Teams[0].ShipPosition);
+        Assert.Equal(new TilePosition(2, 0), friday.Position);
+    }
+
+    [Fact]
+    public void FridayAloneOnShip_GetAvailableMoves_ReturnOnlyLandingMove()
+    {
+        // Arrange
+        var game = new TestGame(new OneTileMapGenerator(TileParams.Empty()), 7);
+        game.KillPirate(game.Board.Teams[0].Pirates.Single());
+        game.AddOwnTeamPirate(new TilePosition(3, 0), PirateType.Friday);
+
+        // Act
+        var moves = game.GetAvailableMoves();
+
+        // Assert - Пятница один на корабле, корабль не двигается, доступна только высадка
+        var move = Assert.Single(moves);
+        Assert.Equal(new TilePosition(3, 0), move.From);
+        Assert.Equal(new TilePosition(3, 1), move.To);
+    }
+
+    [Fact]
+    public void FridayNearRum_GetAvailableMoves_ReturnNoMovesToRum()
+    {
+        // Arrange - бочка с ромом и две бутылки на центральной линии
+        var game = CreateGameWithFriday(TileParams.RumBottle(2), out _);
+        game.Board.OpenTile(new Position(2, 2));
+        game.Board.OpenTile(new Position(3, 2));
+
+        // Act
+        var fridayMoves = game.GetAvailableMoves()
+            .Where(m => m.From == new TilePosition(2, 1))
+            .ToList();
+
+        // Assert - на закрытую клетку зайти можно, на открытые бутылки рома нельзя
+        Assert.Contains(fridayMoves, m => m.To.Position == new Position(1, 2));
+        Assert.DoesNotContain(fridayMoves, m => m.To.Position == new Position(2, 2));
+        Assert.DoesNotContain(fridayMoves, m => m.To.Position == new Position(3, 2));
+    }
+
+    [Fact]
+    public void FridayNearRumBarrel_GetAvailableMoves_ReturnNoMoveToRumBarrel()
+    {
+        // Arrange
+        var game = CreateGameWithFriday(TileParams.RumBarrel(), out _);
+        game.Board.OpenTile(new Position(2, 2));
+
+        // Act
+        var fridayMoves = game.GetAvailableMoves()
+            .Where(m => m.From == new TilePosition(2, 1))
+            .ToList();
+
+        // Assert
+        Assert.Contains(fridayMoves, m => m.To.Position == new Position(1, 2));
+        Assert.DoesNotContain(fridayMoves, m => m.To.Position == new Position(2, 2));
+    }
+
+    [Fact]
+    public void FridayNearEmptyRumBottles_GetAvailableMoves_ReturnMoveToRumBottles()
+    {
+        // Arrange - бутылки с рома уже забрали
+        var game = CreateGameWithFriday(TileParams.RumBottle(2), out var friday);
+        game.Board.OpenTile(new Position(2, 2));
+        game.Board.Map[2, 2].Used = true;
+
+        var moves = game.GetAvailableMoves();
+        Assert.Contains(moves, m => m.From == new TilePosition(2, 1) && m.To.Position == new Position(2, 2));
+
+        // Act - Пятница заходит на пустую клетку с бутылками
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2), friday);
+
+        // Assert
+        Assert.Null(game.Board.DeadPirates);
+        Assert.Equal(new TilePosition(2, 2), friday.Position);
+    }
+
+    [Fact]
+    public void FridayOpensTwoRumBottles_Turn_FridayDiesAndOneBottleDisappears()
+    {
+        // Arrange
+        var game = CreateGameWithFriday(TileParams.RumBottle(2), out var friday);
+
+        // Act - Пятница открывает две бутылки с ромом
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2), friday);
+
+        // Assert - Пятница выпил одну бутылку и погиб, вторая осталась на клетке
+        Assert.Equal(PirateType.Friday, game.Board.DeadPirates.Single().Type);
+        Assert.Equal(0, game.Board.Teams[0].RumBottles);
+        var rumTile = game.Board.Map[2, 2];
+        Assert.Equal(TileType.RumBottle, rumTile.Type);
+        Assert.Equal(1, rumTile.Code);
+        Assert.False(rumTile.Used);
+    }
+
+    [Fact]
+    public void FridayOpensOneRumBottle_Turn_FridayDiesAndNoBottlesLeft()
+    {
+        // Arrange
+        var game = CreateGameWithFriday(TileParams.RumBottle(), out var friday);
+
+        // Act - Пятница открывает бутылку с ромом
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2), friday);
+
+        // Assert - Пятница выпил единственную бутылку и погиб
+        Assert.Equal(PirateType.Friday, game.Board.DeadPirates.Single().Type);
+        Assert.Equal(0, game.Board.Teams[0].RumBottles);
+        var rumTile = game.Board.Map[2, 2];
+        Assert.Equal(1, rumTile.Code);
+        Assert.True(rumTile.Used);
+    }
+
+    [Fact]
+    public void FridayThenUsualPirate_OpenThreeRumBottles_UsualPirateTakesTwoBottles()
+    {
+        // Arrange
+        var game = CreateGameWithFriday(TileParams.RumBottle(3), out var friday);
+
+        // Пятница открывает три бутылки с ромом
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2), friday);
+        Assert.Equal(2, game.Board.Map[2, 2].Code);
+
+        // Act - обычный пират забирает оставшиеся бутылки
+        game.SetMoveAndTurn(new TilePosition(2, 0), new TilePosition(2, 1));
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2));
+
+        // Assert
+        Assert.Equal(2, game.Board.Teams[0].RumBottles);
+        Assert.Equal(2, game.Board.Map[2, 2].Code);
+        Assert.True(game.Board.Map[2, 2].Used);
+    }
+
+    [Fact]
+    public void TwoRumBottlesNextToLanding_FridayOpensRumBottles_Turn_FridayDiesAndSecondBottleStays()
+    {
+        // Arrange - случайная карта 7x7 на одну команду по 3 пирата:
+        // в месте высадки Пятница, рядом клетка рома с двумя бутылками
+        const int mapSize = 7;
+        var map = new TestMapGenerator(2122946606, mapSize)
+            .SetTile(new Position(3, 1), TileParams.Friday())
+            .SetTile(new Position(2, 1), TileParams.RumBottle(2));
+        var game = new TestGame(map, mapSize, piratesPerPlayer: 3);
+
+        // Act - высадка с корабля открывает Пятницу, Пятница идёт на бутылки с ромом
+        game.SetMoveAndTurn(3, 1);
+        var friday = game.Board.AllPirates.Single(p => p.Type == PirateType.Friday);
+        game.SetMoveAndTurn(new TilePosition(3, 1), new TilePosition(2, 1), friday);
+
+        // Assert - Пятница выпил одну бутылку и погиб,
+        // по правилам, если рома много, Пятница выпивает всего одну бутылку - вторая осталась на клетке
+        Assert.Equal(PirateType.Friday, game.Board.DeadPirates.Single().Type);
+        Assert.DoesNotContain(friday, game.Board.Teams[0].Pirates);
+        Assert.Equal(0, game.Board.Teams[0].RumBottles);
+        var rumTile = game.Board.Map[2, 1];
+        Assert.Equal(TileType.RumBottle, rumTile.Type);
+        Assert.Equal(1, rumTile.Code);
+        Assert.False(rumTile.Used);
+
+        // Act - обычный пират забирает оставшуюся бутылку
+        game.SetMoveAndTurn(new TilePosition(3, 1), new TilePosition(2, 1));
+
+        // Assert - оставшаяся бутылка настоящая: ушла в запас команды, клетка использована
+        Assert.Equal(1, game.Board.Teams[0].RumBottles);
+        Assert.True(rumTile.Used);
+    }
+
+    [Fact]
+    public void FridayOpensRumBarrel_Turn_FridayDies()
+    {
+        // Arrange
+        var game = CreateGameWithFriday(TileParams.RumBarrel(), out var friday);
+
+        // Act - Пятница открывает бочку с ромом
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2), friday);
+
+        // Assert
+        Assert.Equal(PirateType.Friday, game.Board.DeadPirates.Single().Type);
+        Assert.Equal(0, game.Board.Teams[0].RumBottles);
+        Assert.DoesNotContain(friday, game.Board.Teams[0].Pirates);
+    }
+
+    [Fact]
+    public void FridayOpensQuake_DoubleTurn_FridayPlaysQuake()
+    {
+        // Arrange - разлом, рядом открытая бочка с ромом
+        var map = new FixedMapGenerator(new Dictionary<Position, TileParams>
+        {
+            [new Position(2, 2)] = TileParams.Quake(),
+            [new Position(1, 2)] = TileParams.RumBarrel(),
+        });
+        var game = new TestGame(map);
+
+        // высадка с корабля, возвращаем пирата на корабль, добавляем Пятницу
+        game.Turn();
+        game.SetMoveAndTurn(2, 0);
+        game.AddOwnTeamPirate(new TilePosition(2, 1), PirateType.Friday);
+        var friday = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Friday);
+        game.Board.OpenTile(new Position(1, 2));
+
+        // Act - Пятница открывает разлом и меняет местами бочку с ромом и закрытую клетку
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2), friday);
+        game.SetMoveAndTurn(new TilePosition(2, 2), new TilePosition(1, 2), friday);
+        game.SetMoveAndTurn(new TilePosition(2, 2), new TilePosition(3, 2), friday);
+
+        // Assert - Пятница жив, клетки поменялись местами
+        Assert.Null(game.Board.DeadPirates);
+        Assert.Equal(TileType.Unknown, game.Board.Map[1, 2].Type);
+        Assert.Equal(TileType.RumBarrel, game.Board.Map[3, 2].Type);
+        Assert.Equal(new TilePosition(2, 2), friday.Position);
+        Assert.Equal(3, game.TurnNumber);
+    }
+
+    [Fact]
+    public void FridayOnShipNearArrowToWater_GetAvailableMoves_ReturnNoMoveToWaterNearShip()
+    {
+        // Arrange - стрелка у корабля, два выхода которой попадают в воду рядом с кораблём
+        var map = new FixedMapGenerator(new Dictionary<Position, TileParams>
+        {
+            [new Position(3, 1)] = TileParams.FourArrowsDiagonal(),
+        });
+        var game = new TestGame(map, 7);
+        game.Board.OpenTile(new Position(3, 1));
+
+        // Пятница одна на корабле
+        game.KillPirate(game.Board.Teams[0].Pirates.Single());
+        game.AddOwnTeamPirate(new TilePosition(3, 0), PirateType.Friday);
+
+        // Act
+        var moves = game.GetAvailableMoves();
+
+        // Assert - доступна высадка на берег по диагональным стрелкам,
+        // выходы в воду рядом с кораблём двигали бы корабль
+        Assert.Equivalent(
+            new List<Position> { new(4, 2), new(2, 2) },
+            moves.Select(m => m.To.Position)
+        );
+    }
+
+    [Fact]
+    public void UsualAndFridayOnShip_AnyMove_HasPirateWhoCanMakeIt()
+    {
+        // Arrange
+        var game = new TestGame(new OneTileMapGenerator(TileParams.Empty()), 7, 2);
+        game.AddOwnTeamPirate(new TilePosition(3, 0), PirateType.Friday);
+
+        // Act - обычный пират высаживается и возвращается, Пятница остаётся на корабле
+        game.SetMoveAndTurn(new TilePosition(3, 0), new TilePosition(3, 1));
+        game.SetMoveAndTurn(new TilePosition(3, 1), new TilePosition(3, 0));
+
+        // Assert - для каждого хода есть пират команды, который может его сделать
+        var moves = game.GetAvailableMoves();
+        Assert.NotEmpty(moves);
+        Assert.All(moves, move => Assert.NotEmpty(game.Board.GetMoveActors(0, move)));
+    }
+
+    [Fact]
+    public void EnemyFridayInJungleAttacked_Turn_FridayStaysWithEnemyTeam()
+    {
+        // Arrange - Пятница противника в джунглях
+        var game = new TestGame(new ThreeTileMapGenerator(
+            TileParams.Empty(),
+            TileParams.Jungle(),
+            TileParams.Empty()
+        ));
+        game.Board.OpenTile(new Position(2, 2));
+        game.AddEnemyTeamAndPirate(new TilePosition(2, 2), type: PirateType.Friday);
+        var friday = game.Board.Teams[1].Pirates.Single();
+
+        // Act - высадка с корабля и заход в джунгли к Пятнице
+        game.Turn();
+        game.SetMoveAndTurn(2, 2);
+
+        // Assert - в джунглях нет атаки, Пятница не переходит на сторону зашедшего пирата
+        Assert.Equal(1, friday.TeamId);
+        Assert.Equal(new TilePosition(2, 2), friday.Position);
+        Assert.Contains(friday, game.Board.Teams[1].Pirates);
+        Assert.Null(game.Board.DeadPirates);
+        Assert.Contains(game.Board.Teams[0].Pirates, p => p.Position == new TilePosition(2, 2));
+    }
+
+    [Fact]
+    public void TilesPacks_ReplaceOneEmptyTileWithFriday()
+    {
+        AssertPack(new ExtendedTilesPack(), 120, 10);
+        AssertPack(new BasicTilesPack(), 117, 40, 0);
+        AssertPack(new BasicExpansionTilesPack(), 139, 40);
+        AssertPack(new TreasuryIslandTilesPack(), 117, 18);
+        AssertPack(new ImbalanceTilesPack(), 180, 3);
+
+        // в этих наборах пустых клеток нет
+        AssertPack(new FastTilesPack(), 120, 0, 0);
+        AssertPack(new AllGoldTilesPack(), 117, 0, 0);
+    }
+
+    [Fact]
+    public void RandomMap_FridayTile_NotRotated()
+    {
+        // Arrange - ищем карту, на которой выпала Пятница
+        const int mapSize = 13;
+        Tile? fridayTile = null;
+        for (var mapId = 1; mapId <= 200 && fridayTile == null; mapId++)
+        {
+            var randomMap = new RandomMapGenerator(mapId, mapSize, TilesPackFactory.Extended);
+            fridayTile = GetAllLandPositions(mapSize)
+                .Select(randomMap.GetNext)
+                .FirstOrDefault(tile => tile.Type == TileType.Friday);
+        }
+
+        // Assert
+        Assert.NotNull(fridayTile);
+        Assert.Equal(DirectionType.Up, fridayTile.Direction);
+    }
+
+    /// <summary>
+    /// Игра, где Пятница стоит в месте высадки, обычный пират вернулся на корабль,
+    /// а центральная линия карты состоит из клеток middleLineTile
+    /// </summary>
+    private static TestGame CreateGameWithFriday(TileParams middleLineTile, out Pirate friday)
+    {
+        var map = new ThreeTileMapGenerator(TileParams.Empty(), middleLineTile, TileParams.Empty());
+        var game = new TestGame(map);
+
+        // высадка с корабля открывает клетку в месте высадки, возвращаем пирата на корабль
+        game.Turn();
+        game.SetMoveAndTurn(2, 0);
+        game.AddOwnTeamPirate(new TilePosition(2, 1), PirateType.Friday);
+
+        friday = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Friday);
+        return game;
+    }
+
+    /// <summary>
+    /// Все клетки суши карты
+    /// </summary>
+    private static IEnumerable<Position> GetAllLandPositions(int mapSize)
+    {
+        for (var x = 1; x <= mapSize - 2; x++)
+        {
+            for (var y = 1; y <= mapSize - 2; y++)
+            {
+                var position = new Position(x, y);
+                if (Utils.InCorners(position, 1, mapSize - 2) == false)
+                    yield return position;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Генератор карты с заданными клетками, остальные клетки земли пустые
+    /// </summary>
+    private class FixedMapGenerator(Dictionary<Position, TileParams> tiles) : IMapGenerator
+    {
+        public int MapId => 1;
+
+        public string TilesPackName => "unit-test";
+
+        public int TotalCoins => 1;
+
+        public Tile GetNext(Position position)
+        {
+            var tileParams = tiles.TryGetValue(position, out var knownTile) ? knownTile.Clone() : TileParams.Empty();
+            tileParams.Position = position;
+
+            var tile = new Tile(tileParams);
+            tile.Levels[0].Coins = tile.CoinsCount();
+            tile.Levels[0].BigCoins = tile.BigCoinsCount();
+
+            return tile;
+        }
+
+        public void Swap(Position from, Position to)
+        {
+            var fromTile = tiles.GetValueOrDefault(from);
+            var toTile = tiles.GetValueOrDefault(to);
+
+            if (toTile != null)
+                tiles[from] = toTile;
+            else
+                tiles.Remove(from);
+
+            if (fromTile != null)
+                tiles[to] = fromTile;
+            else
+                tiles.Remove(to);
+        }
+
+        public bool HasUnassignedTiles => false;
+
+        public Tile TakeNextUnassignedTile(Position position) =>
+            throw new System.NotSupportedException("No unassigned tiles");
+    }
+
+    private static void AssertPack(ITilesPack pack, int totalTiles, int emptyTiles, int fridayTiles = 1)
+    {
+        Assert.Equal(totalTiles, pack.AllTiles.Length);
+        Assert.Equal(fridayTiles, pack.AllTiles.Count(t => t.Type == TileType.Friday));
+        Assert.Equal(emptyTiles, pack.AllTiles.Count(t => t.Type == TileType.Empty));
+    }
+}

@@ -55,6 +55,11 @@ public record Team
     public int RumBottles;
 
     /// <summary>
+    /// Команда (или команда-союзник) уже покупала клетку за монету
+    /// </summary>
+    public bool BuyTileUsed;
+
+    /// <summary>
     /// Время раздумий
     /// </summary>
     public TimeSpan WasteTime;

@@ -11,8 +11,11 @@ public record Pirate(int TeamId, TilePosition Position, PirateType Type)
     [JsonProperty]
     public PirateType Type = Type;
 
+    /// <summary>
+    /// ИД команды, меняется когда Пятница переходит на сторону атакующего
+    /// </summary>
     [JsonProperty]
-    public readonly int TeamId = TeamId;
+    public int TeamId = TeamId;
 
     [JsonProperty]
     public TilePosition Position = Position;
@@ -40,6 +43,12 @@ public record Pirate(int TeamId, TilePosition Position, PirateType Type)
     /// </summary>
     [JsonProperty]
     public bool IsInHole;
+
+    /// <summary>
+    /// Спился/сорвался после первого использования рома
+    /// </summary>
+    [JsonProperty]
+    public bool IsFallen;
 
     /// <summary>
     /// Пират доступен для хода

@@ -7,7 +7,13 @@ import { Tooltip, TooltipRefProps } from 'react-tooltip';
 
 import classes from './controls.module.less';
 import { Constants, ImageGroupsIds } from '/app/constants';
-import { changeTeamImageGroup, getGameSettings, getGameStatistics, getTeamScores } from '/game/redux/gameSlice';
+import {
+    changeTeamImageGroup,
+    getGameSettings,
+    getGameStatistics,
+    getTeamScores,
+    getUserSettings,
+} from '/game/redux/gameSlice';
 
 const toTimeSpan = (totalSeconds: number) => {
     const hours = Math.floor(totalSeconds / (60 * 60));
@@ -16,6 +22,14 @@ const toTimeSpan = (totalSeconds: number) => {
     return hours + ':' + (minutes < 10 ? 0 : '') + minutes + ':' + (seconds < 10 ? 0 : '') + seconds;
 };
 
+// имя команды лежит на белой пилюле - светлый цвет первой классической команды делаем читаемым
+const getTeamNameColor = (backColor?: string) =>
+    backColor === Constants.classicTeamColors[0] ? 'DimGray' : (backColor ?? '');
+
+// светлые классические цвета команд (белая и жёлтая) - текст статистики поверх них выводим чёрным
+const isLightClassicTeamColor = (backColor?: string) =>
+    backColor === Constants.classicTeamColors[0] || backColor === Constants.classicTeamColors[3];
+
 function Controls() {
     const actionsTooltip = useRef<TooltipRefProps>(null);
     const dispatch = useDispatch();
@@ -23,6 +37,7 @@ function Controls() {
     const { gameId, mapSize, mapId, tilesPackName, gameMode } = useSelector(getGameSettings);
     const stat = useSelector(getGameStatistics);
     const teamScores = useSelector(getTeamScores);
+    const { classicTeamColors: isClassicColors } = useSelector(getUserSettings);
 
     const [showTiming, setShowTiming] = useState<boolean>(false);
     const [timing, setTiming] = useState<number>(0);
@@ -131,12 +146,20 @@ function Controls() {
                                         className={cn('row')}
                                         style={{
                                             padding: '1px',
-                                            color: it?.backColor ?? '',
+                                            color:
+                                                isClassicColors && it.teamId == curTeamId
+                                                    ? 'white'
+                                                    : getTeamNameColor(it?.backColor),
                                         }}
                                     >
                                         <div
                                             style={{
-                                                background: it.teamId == curTeamId ? 'gold' : 'white',
+                                                background:
+                                                    it.teamId == curTeamId
+                                                        ? isClassicColors
+                                                            ? 'DodgerBlue'
+                                                            : 'gold'
+                                                        : 'white',
                                                 borderRadius: '50rem',
                                             }}
                                         >
@@ -155,15 +178,35 @@ function Controls() {
                                 <div className={cn(classes.scores, 'col-4')}>
                                     {showTiming ? (
                                         <>
-                                            <PiTimer style={{ marginRight: '2px', color: 'white' }} />
-                                            <span style={{ color: 'white' }}>
+                                            <PiTimer
+                                                style={{
+                                                    marginRight: '2px',
+                                                    color: isLightClassicTeamColor(it?.backColor) ? 'black' : 'white',
+                                                }}
+                                            />
+                                            <span
+                                                style={{
+                                                    color: isLightClassicTeamColor(it?.backColor) ? 'black' : 'white',
+                                                }}
+                                            >
                                                 {toTimeSpan(curTeamId === it.teamId ? timing : it.wasteTime)}
                                             </span>
                                         </>
                                     ) : (
                                         <>
-                                            <PiBeerBottleThin style={{ margin: '0 2px', color: 'white' }} />
-                                            <span style={{ color: 'white' }}>{it.bottles}</span>
+                                            <PiBeerBottleThin
+                                                style={{
+                                                    margin: '0 2px',
+                                                    color: isLightClassicTeamColor(it?.backColor) ? 'black' : 'white',
+                                                }}
+                                            />
+                                            <span
+                                                style={{
+                                                    color: isLightClassicTeamColor(it?.backColor) ? 'black' : 'white',
+                                                }}
+                                            >
+                                                {it.bottles}
+                                            </span>
                                             <div className={cn(classes.coinsCount, 'coins')}>{it.coins}</div>
                                         </>
                                     )}
@@ -179,9 +222,21 @@ function Controls() {
                                 <div key={`teamstimer_${num}`} className="col-12 mb-1" style={{ fontWeight: 'bold' }}>
                                     <PiTimer
                                         size={24}
-                                        style={{ marginRight: '2px', color: teamScores[num].backColor }}
+                                        style={{
+                                            marginRight: '2px',
+                                            color: isLightClassicTeamColor(teamScores[num].backColor)
+                                                ? 'black'
+                                                : teamScores[num].backColor,
+                                        }}
                                     />
-                                    <span style={{ color: teamScores[num].backColor, verticalAlign: 'middle' }}>
+                                    <span
+                                        style={{
+                                            color: isLightClassicTeamColor(teamScores[num].backColor)
+                                                ? 'black'
+                                                : teamScores[num].backColor,
+                                            verticalAlign: 'middle',
+                                        }}
+                                    >
                                         {toTimeSpan(
                                             (curTeamId ?? 0) % 2 === num
                                                 ? timing
@@ -207,12 +262,20 @@ function Controls() {
                                                     className={cn('row')}
                                                     style={{
                                                         padding: '1px',
-                                                        color: scores.backColor ?? '',
+                                                        color:
+                                                            isClassicColors && scores.teamId == curTeamId
+                                                                ? 'white'
+                                                                : getTeamNameColor(scores.backColor),
                                                     }}
                                                 >
                                                     <div
                                                         style={{
-                                                            background: scores.teamId == curTeamId ? 'gold' : 'white',
+                                                            background:
+                                                                scores.teamId == curTeamId
+                                                                    ? isClassicColors
+                                                                        ? 'DodgerBlue'
+                                                                        : 'gold'
+                                                                    : 'white',
                                                             borderRadius: '50rem',
                                                         }}
                                                     >
@@ -231,8 +294,23 @@ function Controls() {
                                         })}
                                     </div>
                                     <div className={cn(classes.scores, 'col-4')}>
-                                        <PiBeerBottleThin style={{ marginRight: '2px', color: 'white' }} />
-                                        <span style={{ color: 'white' }}>{teamScores[num].bottles}</span>
+                                        <PiBeerBottleThin
+                                            style={{
+                                                marginRight: '2px',
+                                                color: isLightClassicTeamColor(teamScores[num].backColor)
+                                                    ? 'black'
+                                                    : 'white',
+                                            }}
+                                        />
+                                        <span
+                                            style={{
+                                                color: isLightClassicTeamColor(teamScores[num].backColor)
+                                                    ? 'black'
+                                                    : 'white',
+                                            }}
+                                        >
+                                            {teamScores[num].bottles}
+                                        </span>
                                         <div className={cn(classes.coinsCount, 'coins')}>{teamScores[num].coins}</div>
                                     </div>
                                 </div>

@@ -42,7 +42,7 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
         // пушка выстреливает сразу в воду
         if (targetTile.Type == TileType.Cannon)
         {
-            To = GetCannonFly(targetTile.Direction, To.Position, board.MapSize);
+            To = Board.GetCannonFly(targetTile.Direction, To.Position, board.MapSize);
         }
             
         // ходим по задерживающей клетке
@@ -87,25 +87,77 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
             game.AddPirate(pirate.TeamId, To, PirateType.BenGunn);
             targetTile.Used = true;
         }
-        
-        // нашли бутылки с ромом не маяком
-        if (targetTile is { Type: TileType.RumBottle, Used: false } && 
+
+        // нашли Пятницу не маяком
+        if (targetTile is { Type: TileType.Friday, Used: false } &&
             game.SubTurn.LighthouseViewCount == 0)
         {
-            board.Teams[pirate.TeamId].RumBottles += targetTile.Code;
-            if (allyTeam != null)
-            {
-                allyTeam.RumBottles += targetTile.Code;
-            }
-            
+            game.AddPirate(pirate.TeamId, To, PirateType.Friday);
+            targetTile.Used = true;
+        }
+
+        // нашли миссионера не маяком
+        if (targetTile is { Type: TileType.Missioner, Used: false } &&
+            game.SubTurn.LighthouseViewCount == 0)
+        {
+            game.AddPirate(pirate.TeamId, To, PirateType.Missioner);
             targetTile.Used = true;
         }
         
-        // нашли хи-хи траву не маяком
-        if (targetTile is { Type: TileType.Cannabis, Used: false } && 
+        // нашли бутылки с ромом не маяком
+        if (targetTile is { Type: TileType.RumBottle, Used: false } &&
             game.SubTurn.LighthouseViewCount == 0)
         {
-            game.SubTurn.CannabisTurnCount += board.Teams.Length + 1;
+            if (pirate is { Type: PirateType.Missioner, IsFallen: false })
+            {
+                // миссионер выпивает одну бутылку и спивается,
+                // остальные бутылки остаются на клетке
+                if (targetTile.Code > 1)
+                {
+                    targetTile.Code--;
+                }
+                else
+                {
+                    targetTile.Used = true;
+                }
+
+                game.SetMissionerFallen(pirate);
+            }
+            else if (pirate.Type == PirateType.Friday)
+            {
+                // Пятница выпивает одну бутылку и гибнет, остальные бутылки остаются на клетке
+                if (targetTile.Code > 1)
+                {
+                    targetTile.Code--;
+                }
+                else
+                {
+                    targetTile.Used = true;
+                }
+
+                game.KillPirate(pirate);
+                return;
+            }
+            else
+            {
+                board.Teams[pirate.TeamId].RumBottles += targetTile.Code;
+                if (allyTeam != null)
+                {
+                    allyTeam.RumBottles += targetTile.Code;
+                }
+
+                targetTile.Used = true;
+            }
+        }
+        
+        // нашли хи-хи траву не маяком:
+        // режим уже активен - ход открытия и так чужой, добавляем по ходу на каждую команду,
+        // режим не активен - +1 компенсирует декремент счетчика в конце текущего хода
+        if (targetTile is { Type: TileType.Cannabis, Used: false } &&
+            game.SubTurn.LighthouseViewCount == 0)
+        {
+            game.SubTurn.CannabisTurnCount +=
+                board.Teams.Length + (game.SubTurn.CannabisTurnCount == 0 ? 1 : 0);
             targetTile.Used = true;
         }
             
@@ -126,6 +178,14 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
                     game.SwapPiratePosition(holeTiles[0], holeTiles[1]);
                 }
             }
+
+            // нашли хи-хи траву маяком -
+            // сработает сразу после окончания всех просмотров карты с маяка
+            if (targetTile is { Type: TileType.Cannabis, Used: false })
+            {
+                game.SubTurn.PendingCannabisCount++;
+                targetTile.Used = true;
+            }
         }
             
         // нашли маяк
@@ -136,10 +196,27 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
             game.SubTurn.LighthouseViewCount += remainedTilesViewCount < 4 ? remainedTilesViewCount : 4;
             targetTile.Used = true;
         }
+
+        // хи-хи трава, открытая с маяка, срабатывает сразу после окончания
+        // всех просмотров карты с маяка (включая следующий маяк, если он был открыт):
+        // режим уже активен - добавляем по ходу на каждую команду за каждую открытую траву,
+        // режим не активен - +1 компенсирует декремент счетчика в конце текущего хода
+        if (game.SubTurn.LighthouseViewCount == 0 && game.SubTurn.PendingCannabisCount > 0)
+        {
+            game.SubTurn.CannabisTurnCount +=
+                game.SubTurn.PendingCannabisCount * board.Teams.Length +
+                (game.SubTurn.CannabisTurnCount == 0 ? 1 : 0);
+            game.SubTurn.PendingCannabisCount = 0;
+        }
             
         targetTile = map[To.Position];
         TileLevel targetTileLevel = map[To];
         TileLevel fromTileLevel = map[from];
+
+        // корабль, наехавший на пловца, убивает его, а не переманивает,
+        // проверяем пока корабль ещё не сдвинулся
+        bool isShipMove = targetTile.Type == TileType.Water &&
+                          game.Board.IsShipMove(ourTeam, from, To);
             
         if (from.Position == ourTeam.ShipPosition &&
             targetTile.Type == TileType.Water &&
@@ -188,23 +265,28 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
         }
         
         // заход в дыру, не из дыры
+        bool noAttackInHole = false;
         if (targetTile.Type == TileType.Hole && !game.SubTurn.FallingInTheHole)
         {
             var holeTiles = board.AllTiles(x => x.Type == TileType.Hole).ToList();
-            
+
             var freeHoleTiles = holeTiles
                 .Where(x => x.Position != targetTile.Position && x.HasNoEnemy(ourTeam.EnemyTeamIds))
                 .ToList();
-            
+
             if(holeTiles.Count == 1)
             {
-                // пират застрял в единственной дыре
+                // пират застрял в единственной дыре,
+                // герои разных команд находятся в ней, не атакуя друг друга
                 pirate.IsInHole = true;
+                noAttackInHole = true;
             }
             else if (newTile && holeTiles.Count == 2)
             {
-                // открыли вторую дыру - пираты меняются местами
+                // открыли вторую дыру - пираты меняются местами,
+                // при переносе герои разных команд не атакуют друг друга
                 game.SwapPiratePosition(holeTiles[0], holeTiles[1]);
+                noAttackInHole = true;
             }
             else if (freeHoleTiles.Count >= 1)
             {
@@ -223,7 +305,7 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
                                  (prevTile is { Type: TileType.Airplane, Used: false } ||
                                   game.SubTurn.AirplaneFlying);
 
-            AvailableMovesTask task = new AvailableMovesTask(pirate.TeamId, To, prev);
+            AvailableMovesTask task = new AvailableMovesTask(pirate.TeamId, To, prev, pirate.Type, pirate.IsFallen);
             
             Position[] allyShips = allyTeam != null
                 ? [ourTeam.ShipPosition, allyTeam.ShipPosition]
@@ -233,7 +315,7 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
                 task,
                 task.Source,
                 task.Prev,
-                new SubTurnState(),
+                new SubTurnState { TileJustOpened = true },
                 allyShips
             );
 
@@ -247,10 +329,12 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
             game.NeedSubTurnPirate = pirate;
             game.PrevSubTurnPosition = prev;
             game.SubTurn.AirplaneFlying = airplaneFlying;
+            game.SubTurn.TileJustOpened = true;
         }
         else
         {
             game.SubTurn.AirplaneFlying = false;
+            game.SubTurn.TileJustOpened = false;
         }
             
         // отмечаем, что мы использовали самолет
@@ -274,17 +358,70 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
             return;
         }
         
-        if (targetTileLevel.Pirates.Any(x => x.TeamId == pirate.TeamId))
+        // в единственной пещере и при переносе между пещерами герои не атакуют друг друга
+        if (!noAttackInHole && targetTileLevel.Pirates.Any(x => x.TeamId == pirate.TeamId))
         {
             // убиваем чужих пиратов
             var enemyPirates = targetTileLevel.Pirates
                 .Where(x => ourTeam.EnemyTeamIds.Contains(x.TeamId))
                 .ToList();
 
+            // обычного миссионера нельзя атаковать:
+            // напавший на него случайно погибает, а Пятница - вместе с миссионером
+            var enemyNormalMissioner = enemyPirates
+                .FirstOrDefault(x => x is { Type: PirateType.Missioner, IsFallen: false });
+            if (enemyNormalMissioner != null && targetTile.Type != TileType.Jungle)
+            {
+                game.KillPirate(pirate);
+
+                if (pirate.Type == PirateType.Friday)
+                {
+                    game.KillPirate(enemyNormalMissioner);
+                }
+
+                return;
+            }
+
+            // Пятница не умеет атаковать - оказавшись на клетке с врагами, он гибнет
+            if (pirate.Type == PirateType.Friday &&
+                enemyPirates.Count > 0 &&
+                targetTile.Type != TileType.Jungle)
+            {
+                game.KillPirate(pirate);
+                return;
+            }
+
+            // миссионер в обычном состоянии не умеет атаковать:
+            // оказавшись на клетке с врагами, он гибнет вместе с врагом-Пятницей
+            if (pirate is { Type: PirateType.Missioner, IsFallen: false } &&
+                enemyPirates.Count > 0 &&
+                targetTile.Type != TileType.Jungle)
+            {
+                var enemyFriday = enemyPirates.FirstOrDefault(x => x.Type == PirateType.Friday);
+                if (enemyFriday != null)
+                {
+                    game.KillPirate(enemyFriday);
+                }
+
+                game.KillPirate(pirate);
+                return;
+            }
+
             foreach (var enemyPirate in enemyPirates)
             {
                 if (targetTile.Type == TileType.Jungle)
                     continue;
+
+                if (enemyPirate.Type == PirateType.Friday && !isShipMove)
+                {
+                    // людоед съедает нападающего раньше, чем тот успеет перетащить Пятницу,
+                    // в остальных случаях Пятница безропотно переходит на сторону атакующего
+                    // и остаётся на той же клетке
+                    if (targetTile.Type != TileType.Cannibal)
+                        game.ChangePirateTeam(enemyPirate, pirate.TeamId);
+
+                    continue;
+                }
 
                 if (targetTile.Type == TileType.Water)
                     game.KillPirate(enemyPirate);
@@ -296,6 +433,22 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
         switch (targetTile.Type)
         {
             case TileType.RumBarrel:
+                if (pirate is { Type: PirateType.Missioner, IsFallen: false })
+                {
+                    // миссионер спивается и пропускает следующий ход команды
+                    game.SetMissionerFallen(pirate);
+                    pirate.DrunkSinceTurnNumber = game.TurnNumber;
+                    pirate.IsDrunk = true;
+                    break;
+                }
+
+                if (pirate.Type == PirateType.Friday)
+                {
+                    // Пятница не переносит ром
+                    game.KillPirate(pirate);
+                    return;
+                }
+
                 // проводим пьянку для пирата
                 pirate.DrunkSinceTurnNumber = game.TurnNumber;
                 pirate.IsDrunk = true;
@@ -308,24 +461,16 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
                         pirateOnTile.IsInTrap = false;
                     }
                 }
-                else
+                else if (pirate.Type != PirateType.Friday)
                 {
+                    // Пятница сам выбирается из ловушки
                     pirate.IsInTrap = true;
                 }
                 break;
-            case TileType.Cannibal:
+            case TileType.Cannibal when pirate.Type != PirateType.Friday:
+                // Пятница не боится папу-людоеда
                 game.KillPirate(pirate);
                 return;
         }
     }
-
-    private static TilePosition GetCannonFly(DirectionType direction, Position pos, int mapSize) =>
-        direction switch
-        {
-            DirectionType.Up => new TilePosition(pos.X, (pos.X == 1 || pos.X == mapSize - 2) ? mapSize - 2 : mapSize - 1),
-            DirectionType.Right => new TilePosition((pos.Y == 1 || pos.Y == mapSize - 2) ? mapSize - 2 : mapSize - 1, pos.Y),
-            DirectionType.Down => new TilePosition(pos.X, (pos.X == 1 || pos.X == mapSize - 2) ? 1 : 0),
-            //DirectionType.Left
-            _ => new TilePosition((pos.Y == 1 || pos.Y == mapSize - 2) ? 1 : 0, pos.Y)
-        };
 }

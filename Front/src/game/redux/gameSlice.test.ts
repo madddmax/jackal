@@ -7,10 +7,12 @@ import reducer, {
     chooseHumanPirate,
     highlightHumanMoves,
     initMap,
+    initMySettings,
     initPhotos,
     initPiratePositions,
     initSizes,
     initTeams,
+    refreshTeamColors,
     removeHumanMoves,
     setCurrentHumanTeam,
     takeOrPutCoin,
@@ -153,6 +155,7 @@ const getState = (pirates: GamePirate[]): GameState => ({
         playersMode: 4,
         gameSpeed: 0,
         imagesPackName: ImagesPacksIds.classic,
+        classicTeamColors: false,
     },
     stat: {
         turnNumber: 1,
@@ -169,6 +172,7 @@ const getState = (pirates: GamePirate[]): GameState => ({
     highlight_y: 0,
     hasPirateAutoChange: true,
     includeMovesWithRum: false,
+    buyTileForCoin: false,
 });
 
 describe('redux init tests', () => {
@@ -214,6 +218,20 @@ describe('redux init tests', () => {
         expect(result.pirates![0].backgroundColor).toEqual('DarkRed');
         expect(result.pirates![1].photo).toContain(ImageGroupsIds.orcs + '/pirate_');
         expect(result.pirates![1].backgroundColor).toEqual('DarkBlue');
+    });
+
+    test('Перекрашиваем команды в классические цвета', () => {
+        const stateWithTeams = reducer(reducer(defaultState, initTeams(twoTeamsData)), initPhotos());
+        const classicOn = reducer(
+            stateWithTeams,
+            initMySettings({ ...stateWithTeams.userSettings, classicTeamColors: true }),
+        );
+        const result = reducer(classicOn, refreshTeamColors());
+
+        expect(result.teams[0].backColor).toEqual(Constants.classicTeamColors[0]);
+        expect(result.teams[1].backColor).toEqual(Constants.classicTeamColors[1]);
+        expect(result.pirates![0].backgroundColor).toEqual(Constants.classicTeamColors[0]);
+        expect(result.pirates![1].backgroundColor).toEqual(Constants.classicTeamColors[1]);
     });
 
     test('Определяем размеры объектов на карте', () => {
@@ -317,11 +335,13 @@ describe('redux basic tests', () => {
                         withCoin: true,
                         withBigCoin: false,
                         withRumBottle: false,
+                        withRumOnMissioner: false,
                         withRespawn: false,
                         withLighthouse: false,
                         withQuakeFirst: false,
                         withQuakeLast: false,
                         withCannabis: false,
+                        withBuyTile: false,
                     },
                 ],
             }),
@@ -349,11 +369,13 @@ describe('redux basic tests', () => {
                         withCoin: true,
                         withBigCoin: false,
                         withRumBottle: false,
+                        withRumOnMissioner: false,
                         withRespawn: false,
                         withLighthouse: false,
                         withQuakeFirst: false,
                         withQuakeLast: false,
                         withCannabis: false,
+                        withBuyTile: false,
                     },
                 ],
             }),
@@ -452,11 +474,13 @@ describe('redux money actions tests', () => {
                         withCoin: true,
                         withBigCoin: false,
                         withRumBottle: false,
+                        withRumOnMissioner: false,
                         withRespawn: false,
                         withLighthouse: false,
                         withQuakeFirst: false,
                         withQuakeLast: false,
                         withCannabis: false,
+                        withBuyTile: false,
                     },
                     {
                         moveNum: 2,
@@ -465,11 +489,13 @@ describe('redux money actions tests', () => {
                         withCoin: false,
                         withBigCoin: false,
                         withRumBottle: false,
+                        withRumOnMissioner: false,
                         withRespawn: false,
                         withLighthouse: false,
                         withQuakeFirst: false,
                         withQuakeLast: false,
                         withCannabis: false,
+                        withBuyTile: false,
                     },
                 ],
             }),
@@ -652,6 +678,140 @@ describe('redux logic tests', () => {
                 },
                 '4020': { girls: [{ id: '300', teamId: testTeamId, order: 1 }], level: 0, levelsCountInCell: 1 },
             }),
+        );
+    });
+
+    test('Находим Пятницу', () => {
+        const result = reducer(
+            previousState,
+            applyPirateChanges({
+                changes: [
+                    {
+                        id: '200',
+                        type: Constants.pirateTypes.Usual,
+                        teamId: testTeamId,
+                        position: {
+                            level: 0,
+                            x: 2,
+                            y: 3,
+                        },
+                    },
+                    {
+                        id: '500',
+                        type: Constants.pirateTypes.Friday,
+                        teamId: testTeamId,
+                        position: {
+                            level: 0,
+                            x: 2,
+                            y: 3,
+                        },
+                        isAlive: true,
+                    },
+                ],
+                moves: [],
+            }),
+        );
+
+        expect(result.pirates).toHaveLength(4);
+        const friday = result.pirates?.find((it) => it.id == '500');
+        expect(friday?.type).toEqual(Constants.pirateTypes.Friday);
+        expect(friday?.photo).toEqual('commonfridays/friday_1.jpg');
+        expect(friday?.name).toEqual('Крысобелка');
+        expect(friday?.backgroundColor).toEqual('DarkBlue');
+        expect(friday?.position).toEqual({ level: 0, x: 2, y: 3 });
+    });
+
+    test('Находим миссионера', () => {
+        const result = reducer(
+            previousState,
+            applyPirateChanges({
+                changes: [
+                    {
+                        id: '200',
+                        type: Constants.pirateTypes.Usual,
+                        teamId: testTeamId,
+                        position: {
+                            level: 0,
+                            x: 2,
+                            y: 3,
+                        },
+                    },
+                    {
+                        id: '600',
+                        type: Constants.pirateTypes.Missioner,
+                        teamId: testTeamId,
+                        position: {
+                            level: 0,
+                            x: 2,
+                            y: 3,
+                        },
+                        isAlive: true,
+                    },
+                ],
+                moves: [],
+            }),
+        );
+
+        expect(result.pirates).toHaveLength(4);
+        const missioner = result.pirates?.find((it) => it.id == '600');
+        expect(missioner?.type).toEqual(Constants.pirateTypes.Missioner);
+        expect(missioner?.photo).toEqual('common_missioners/missioner_1.jpg');
+        expect(missioner?.name).toEqual('Жёлудь защитник');
+        expect(missioner?.backgroundColor).toEqual('DarkBlue');
+        expect(missioner?.position).toEqual({ level: 0, x: 2, y: 3 });
+    });
+
+    test('Пятница переходит на сторону врага', () => {
+        const withFriday = reducer(
+            previousState,
+            applyPirateChanges({
+                changes: [
+                    {
+                        id: '500',
+                        type: Constants.pirateTypes.Friday,
+                        teamId: testTeamId,
+                        position: {
+                            level: 0,
+                            x: 2,
+                            y: 4,
+                        },
+                        isAlive: true,
+                    },
+                ],
+                moves: [],
+            }),
+        );
+
+        const result = reducer(
+            withFriday,
+            applyPirateChanges({
+                changes: [
+                    {
+                        id: '500',
+                        type: Constants.pirateTypes.Friday,
+                        teamId: 5,
+                        position: {
+                            level: 0,
+                            x: 2,
+                            y: 3,
+                        },
+                    },
+                ],
+                moves: [],
+            }),
+        );
+
+        expect(result.pirates).toHaveLength(4);
+        const friday = result.pirates?.find((it) => it.id == '500');
+        expect(friday?.teamId).toEqual(5);
+        expect(friday?.backgroundColor).toEqual('DarkRed');
+        expect(friday?.position).toEqual({ level: 0, x: 2, y: 3 });
+
+        expect(girlsMap.Map['3020'].girls).toEqual(
+            expect.arrayContaining([expect.objectContaining({ id: '500', teamId: 5 })]),
+        );
+        expect(girlsMap.Map['4020'].girls).not.toEqual(
+            expect.arrayContaining([expect.objectContaining({ id: '500', teamId: testTeamId })]),
         );
     });
 

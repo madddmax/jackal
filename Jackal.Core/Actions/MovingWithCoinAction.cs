@@ -49,10 +49,10 @@ internal class MovingWithCoinAction(TilePosition from, TilePosition to, TilePosi
         }
         else if (targetTile.Type == TileType.Cannibal)
         {
-            // монета на людоеде - пропадает т.к. Пятница не реализован
-            game.CoinsOnMap--;
-            game.LostCoins++;
-            game.LastActionTurnNumber = game.TurnNumber;
+            // монета на людоеде остается, так как Пятница теперь реализован
+            targetTileLevel.Coins++;
+            if (game.FridayWasFound == false || game.FridayWasKilled)
+                game.LastActionTurnNumber = game.TurnNumber;
         }
         else
         {

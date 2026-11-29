@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Jackal.Core;
 using Jackal.Core.Domain;
 using Jackal.Core.MapGenerator;
 using Xunit;
@@ -8,7 +9,7 @@ namespace Jackal.Tests2.TileTests;
 
 public class IceTests
 {
-    [Fact(Skip = "Отключен, т.к. не удалось реализовать запрет ныряния по открытому льду в воду")]
+    [Fact]
     public void OneIce_MovingToWater()
     {
         // Arrange
@@ -87,8 +88,86 @@ public class IceTests
         game.Turn(GetMoveIndexToPosition(p22));
         AssertPiratePosition(p22);
 
-        // Теперь хода в воду не должно быть в спике доступных
+        // Теперь хода в воду не должно быть в списке доступных
         var movesIndexes = GetMovesIndexesToPosition(p20);
         Assert.Empty(movesIndexes);
+    }
+
+    [Fact]
+    public void OpenIceThenArrow_GetAvailableMoves_ReturnMoveToWater()
+    {
+        // Arrange
+        /*
+        Схема движения пирата:
+          P32 > P22(лёд) > P12(стрелка) > P02(вода)
+        */
+
+        var map = new FixedMapGenerator(new Dictionary<Position, TileParams>
+        {
+            { new Position(2, 2), TileParams.Ice() },
+            { new Position(1, 2), TileParams.FourArrowsPerpendicular() }
+        });
+        var game = new TestGame(map);
+
+        // лёд и стрелка уже открыты
+        game.Board.OpenTile(new Position(3, 2));
+        game.Board.OpenTile(new Position(2, 2));
+        game.Board.OpenTile(new Position(1, 2));
+
+        game.AddOwnTeamPirate(new TilePosition(3, 2), PirateType.Usual);
+
+        // Act
+        var moves = game.GetAvailableMoves();
+
+        // Assert
+        // составной ход, где сначала лёд, а последняя стрелка - в воду прыгать можно
+        Assert.Contains(moves, m =>
+            m.From.Position == new Position(3, 2) &&
+            m.To.Position == new Position(0, 2));
+    }
+
+    /// <summary>
+    /// Генератор карты с заданными клетками, остальные клетки земли пустые
+    /// </summary>
+    private class FixedMapGenerator(Dictionary<Position, TileParams> tiles) : IMapGenerator
+    {
+        public int MapId => 1;
+
+        public string TilesPackName => "unit-test";
+
+        public int TotalCoins => 1;
+
+        public Tile GetNext(Position position)
+        {
+            var tileParams = tiles.TryGetValue(position, out var knownTile) ? knownTile.Clone() : TileParams.Empty();
+            tileParams.Position = position;
+
+            var tile = new Tile(tileParams);
+            tile.Levels[0].Coins = tile.CoinsCount();
+            tile.Levels[0].BigCoins = tile.BigCoinsCount();
+
+            return tile;
+        }
+
+        public void Swap(Position from, Position to)
+        {
+            var fromTile = tiles.GetValueOrDefault(from);
+            var toTile = tiles.GetValueOrDefault(to);
+
+            if (toTile != null)
+                tiles[from] = toTile;
+            else
+                tiles.Remove(from);
+
+            if (fromTile != null)
+                tiles[to] = fromTile;
+            else
+                tiles.Remove(to);
+        }
+
+        public bool HasUnassignedTiles => false;
+
+        public Tile TakeNextUnassignedTile(Position position) =>
+            throw new System.NotSupportedException("No unassigned tiles");
     }
 }

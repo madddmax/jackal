@@ -30,6 +30,7 @@ public class DrawService : IDrawService
                 pirateChanges.Add(pirateChange);
             }
             else if (oldPirate.Position != newPirate.Position
+                     || oldPirate.TeamId != newPirate.TeamId
                      || oldPirate.IsDrunk != newPirate.IsDrunk
                      || oldPirate.IsInTrap != newPirate.IsInTrap
                      || oldPirate.IsInHole != newPirate.IsInHole)
@@ -83,32 +84,15 @@ public class DrawService : IDrawService
     public List<DrawMove> GetAvailableMoves(Game game)
     {
         var result = new List<DrawMove>();
-        var pirates = new List<PiratePosition>();
 
         int index = 0;
         foreach (var move in game.GetAvailableMoves())
         {
-            var pirate = pirates.FirstOrDefault(p =>
-                p.X == move.From.X && p.Y == move.From.Y && (move.WithRumBottle || p.Level == move.From.Level)
-            );
-                
-            if (pirate == null)
-            {
-                var pirateIds = game.Board.AllPirates
-                    .Where(x => !x.IsDrunk && !x.IsInHole && x.Position == move.From)
-                    .Where(x => (!x.IsInTrap && !move.WithRumBottle) || move.WithRumBottle)
-                    .Select(p => p.Id)
-                    .ToList();
-                    
-                pirate = new PiratePosition
-                {
-                    PirateIds = pirateIds,
-                    X = move.From.X,
-                    Y = move.From.Y,
-                    Level = move.From.Level
-                };
-                pirates.Add(pirate);
-            }
+            // пираты, которыми можно сделать этот ход
+            // (Пятнице доступен не каждый ход с его клетки)
+            var pirateIds = game.Board.GetMoveActors(game.CurrentTeamId, move)
+                .Select(p => p.Id)
+                .ToList();
 
             result.Add(new DrawMove
             {
@@ -116,12 +100,20 @@ public class DrawService : IDrawService
                 WithCoin = move.WithCoin,
                 WithBigCoin = move.WithBigCoin,
                 WithRumBottle = move.WithRumBottle,
+                WithRumOnMissioner = move.WithRumOnMissioner,
                 WithRespawn = move.WithRespawn,
                 WithLighthouse = move.WithLighthouse,
                 WithQuakeFirst = move.WithQuakeFirst,
                 WithQuakeLast = move.WithQuakeLast,
                 WithCannabis = game.CurrentTeamId != game.CurrentPlayerIndex,
-                From = pirate,
+                WithBuyTile = move.WithBuyTile,
+                From = new PiratePosition
+                {
+                    PirateIds = pirateIds,
+                    X = move.From.X,
+                    Y = move.From.Y,
+                    Level = move.From.Level
+                },
                 To = new PiratePosition
                 {
                     X = move.To.X,
@@ -243,6 +235,12 @@ public class DrawService : IDrawService
                 break;
             case TileType.BenGunn:
                 filename = tile.Used ? "bengunn_used" : "bengunn";
+                break;
+            case TileType.Friday:
+                filename = tile.Used ? "native_used" : "native";
+                break;
+            case TileType.Missioner:
+                filename = tile.Used ? "missioner_used" : "missioner";
                 break;
             case TileType.Caramba:
                 filename = "caramba";
