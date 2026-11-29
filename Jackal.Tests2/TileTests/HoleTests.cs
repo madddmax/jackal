@@ -182,4 +182,392 @@ public class HoleTests
         Assert.NotEqual(waitMove.From, moves.First().From);
         Assert.Equal(3, game.TurnNumber);
     }
+
+    [Fact]
+    public void OneHoleWithEnemyPirate_MoveOnHole_Turn_BothPiratesStayInHole()
+    {
+        // Arrange
+        var emptyHoleLineMap = new TwoTileMapGenerator(
+            TileParams.Empty(),
+            TileParams.Hole()
+        );
+        var game = new TestGame(emptyHoleLineMap);
+
+        // Act - высадка с корабля на пустое поле
+        game.Turn();
+
+        // открываем дыру и добавляем туда пирата противника
+        game.Board.OpenTile(new Position(2, 2));
+        game.AddEnemyTeamAndPirate(new TilePosition(2, 2));
+
+        // заходим на дыру с пиратом противника
+        game.SetMoveAndTurn(2, 2);
+
+        var moves = game.GetAvailableMoves();
+
+        // Assert - оба пирата остались в дыре, никто не атакован
+        var ownPirate = game.Board.Teams[0].Pirates.Single();
+        Assert.Equal(new TilePosition(2, 2), ownPirate.Position);
+        Assert.True(ownPirate.IsInHole);
+
+        var enemyPirate = game.Board.Teams[1].Pirates.Single();
+        Assert.Equal(new TilePosition(2, 2), enemyPirate.Position);
+
+        Assert.Null(game.Board.DeadPirates);
+        Assert.Empty(moves);
+        Assert.Equal(2, game.TurnNumber);
+    }
+
+    [Fact]
+    public void OneHoleWithEnemyMissioner_MoveOnHole_Turn_BothPiratesStayInHole()
+    {
+        // Arrange
+        var emptyHoleLineMap = new TwoTileMapGenerator(
+            TileParams.Empty(),
+            TileParams.Hole()
+        );
+        var game = new TestGame(emptyHoleLineMap);
+
+        // Act - высадка с корабля на пустое поле
+        game.Turn();
+
+        // открываем дыру и добавляем туда миссионера противника
+        game.Board.OpenTile(new Position(2, 2));
+        game.AddEnemyTeamAndPirate(new TilePosition(2, 2), type: PirateType.Missioner);
+
+        // заходим на дыру с миссионером противника
+        game.SetMoveAndTurn(2, 2);
+
+        // Assert - оба пирата остались в дыре, никто не погиб
+        var ownPirate = game.Board.Teams[0].Pirates.Single();
+        Assert.Equal(new TilePosition(2, 2), ownPirate.Position);
+        Assert.True(ownPirate.IsInHole);
+
+        var enemyMissioner = game.Board.Teams[1].Pirates.Single();
+        Assert.Equal(new TilePosition(2, 2), enemyMissioner.Position);
+
+        Assert.Null(game.Board.DeadPirates);
+        Assert.Equal(2, game.TurnNumber);
+    }
+
+    [Fact]
+    public void OneHoleWithEnemyFriday_MoveOnHole_Turn_FridayStaysWithEnemyTeam()
+    {
+        // Arrange
+        var emptyHoleLineMap = new TwoTileMapGenerator(
+            TileParams.Empty(),
+            TileParams.Hole()
+        );
+        var game = new TestGame(emptyHoleLineMap);
+
+        // Act - высадка с корабля на пустое поле
+        game.Turn();
+
+        // открываем дыру и добавляем туда Пятницу противника
+        game.Board.OpenTile(new Position(2, 2));
+        game.AddEnemyTeamAndPirate(new TilePosition(2, 2), type: PirateType.Friday);
+
+        // заходим на дыру с Пятницей противника
+        game.SetMoveAndTurn(2, 2);
+
+        // Assert - Пятница не захвачен, оба пирата остались в дыре
+        var enemyFriday = game.Board.Teams[1].Pirates.Single();
+        Assert.Equal(1, enemyFriday.TeamId);
+        Assert.Equal(new TilePosition(2, 2), enemyFriday.Position);
+
+        var ownPirate = game.Board.Teams[0].Pirates.Single();
+        Assert.Equal(new TilePosition(2, 2), ownPirate.Position);
+        Assert.True(ownPirate.IsInHole);
+
+        Assert.Null(game.Board.DeadPirates);
+        Assert.Equal(2, game.TurnNumber);
+    }
+
+    [Fact]
+    public void OwnFridayComesInOneHoleWithEnemy_Turn_FridayStaysAlive()
+    {
+        // Arrange
+        var emptyHoleLineMap = new TwoTileMapGenerator(
+            TileParams.Empty(),
+            TileParams.Hole()
+        );
+        var game = new TestGame(emptyHoleLineMap);
+
+        // Act - высадка с корабля на пустое поле
+        game.Turn();
+
+        // открываем дыру, добавляем туда пирата противника,
+        // своего Пятницу ставим рядом с дырой
+        game.Board.OpenTile(new Position(2, 2));
+        game.AddEnemyTeamAndPirate(new TilePosition(2, 2));
+        game.AddOwnTeamPirate(new TilePosition(2, 1), PirateType.Friday);
+        var friday = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Friday);
+
+        // Пятница заходит на дыру с пиратом противника
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2), friday);
+
+        // Assert - Пятница жив и остался в дыре вместе с противником
+        Assert.Equal(new TilePosition(2, 2), friday.Position);
+        Assert.True(friday.IsInHole);
+
+        var enemyPirate = game.Board.Teams[1].Pirates.Single();
+        Assert.Equal(new TilePosition(2, 2), enemyPirate.Position);
+
+        Assert.Null(game.Board.DeadPirates);
+        Assert.Equal(2, game.TurnNumber);
+    }
+
+    [Fact]
+    public void OwnFridayComesInOneHoleWithEnemyMissioner_Turn_BothAlive()
+    {
+        // Arrange
+        var emptyHoleLineMap = new TwoTileMapGenerator(
+            TileParams.Empty(),
+            TileParams.Hole()
+        );
+        var game = new TestGame(emptyHoleLineMap);
+
+        // Act - высадка с корабля на пустое поле
+        game.Turn();
+
+        // открываем дыру, добавляем туда миссионера противника,
+        // своего Пятницу ставим рядом с дырой
+        game.Board.OpenTile(new Position(2, 2));
+        game.AddEnemyTeamAndPirate(new TilePosition(2, 2), type: PirateType.Missioner);
+        game.AddOwnTeamPirate(new TilePosition(2, 1), PirateType.Friday);
+        var friday = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Friday);
+
+        // Пятница заходит на дыру с миссионером противника
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2), friday);
+
+        // Assert - в единственной дыре взаимоуничтожения нет, оба живы
+        Assert.Equal(new TilePosition(2, 2), friday.Position);
+        Assert.True(friday.IsInHole);
+
+        var enemyMissioner = game.Board.Teams[1].Pirates.Single();
+        Assert.Equal(new TilePosition(2, 2), enemyMissioner.Position);
+
+        Assert.Null(game.Board.DeadPirates);
+        Assert.Equal(2, game.TurnNumber);
+    }
+
+    [Fact]
+    public void OwnMissionerComesInOneHoleWithEnemyFriday_Turn_BothAlive()
+    {
+        // Arrange
+        var emptyHoleLineMap = new TwoTileMapGenerator(
+            TileParams.Empty(),
+            TileParams.Hole()
+        );
+        var game = new TestGame(emptyHoleLineMap);
+
+        // Act - высадка с корабля на пустое поле
+        game.Turn();
+
+        // открываем дыру, добавляем туда Пятницу противника,
+        // своего миссионера ставим рядом с дырой
+        game.Board.OpenTile(new Position(2, 2));
+        game.AddEnemyTeamAndPirate(new TilePosition(2, 2), type: PirateType.Friday);
+        game.AddOwnTeamPirate(new TilePosition(2, 1), PirateType.Missioner);
+        var missioner = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Missioner);
+
+        // миссионер заходит на дыру с Пятницей противника
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2), missioner);
+
+        // Assert - в единственной дыре взаимоуничтожения нет, оба живы
+        Assert.Equal(new TilePosition(2, 2), missioner.Position);
+        Assert.True(missioner.IsInHole);
+
+        var enemyFriday = game.Board.Teams[1].Pirates.Single();
+        Assert.Equal(new TilePosition(2, 2), enemyFriday.Position);
+
+        Assert.Null(game.Board.DeadPirates);
+        Assert.Equal(2, game.TurnNumber);
+    }
+
+    [Fact]
+    public void OwnAndEnemyPiratesInOneHoleThenSecondHole_Turn_AllStayingPiratesOnSecondHole()
+    {
+        // Arrange
+        var emptyHoleLineMap = new TwoTileMapGenerator(
+            TileParams.Empty(),
+            TileParams.Hole()
+        );
+        const int mapSize = 5;
+        const int piratesPerPlayer = 2;
+        var game = new TestGame(emptyHoleLineMap, mapSize, piratesPerPlayer);
+
+        // Act - высадка с корабля на пустое поле
+        game.Turn();
+
+        // первый пират заходит на дыру и застревает в ней
+        game.SetMoveAndTurn(2, 2);
+
+        // добавляем пирата противника в ту же дыру
+        game.AddEnemyTeamAndPirate(new TilePosition(2, 2));
+
+        // высадка с корабля вторым пиратом на пустое поле
+        game.Turn();
+
+        // второй пират открывает вторую дыру
+        game.SetMoveAndTurn(3, 2);
+
+        // Assert - застрявшие пираты перенесены на вторую дыру и не атакованы,
+        // открывший оказался на первой дыре
+        var firstPirate = game.Board.Teams[0].Pirates[0];
+        Assert.Equal(new TilePosition(3, 2), firstPirate.Position);
+        Assert.False(firstPirate.IsInHole);
+
+        var secondPirate = game.Board.Teams[0].Pirates[1];
+        Assert.Equal(new TilePosition(2, 2), secondPirate.Position);
+
+        var enemyPirate = game.Board.Teams[1].Pirates.Single();
+        Assert.Equal(new TilePosition(3, 2), enemyPirate.Position);
+
+        Assert.Null(game.Board.DeadPirates);
+        Assert.True(game.GetAvailableMoves().Count > 0);
+        Assert.Equal(4, game.TurnNumber);
+    }
+
+    [Fact]
+    public void FridayAndMissionerInOneHoleThenSecondHole_Turn_BothDie()
+    {
+        // Arrange
+        var emptyHoleLineMap = new TwoTileMapGenerator(
+            TileParams.Empty(),
+            TileParams.Hole()
+        );
+        const int mapSize = 5;
+        const int piratesPerPlayer = 2;
+        var game = new TestGame(emptyHoleLineMap, mapSize, piratesPerPlayer);
+
+        // Act - высадка с корабля на пустое поле
+        game.Turn();
+
+        // первый пират заходит на дыру и застревает в ней,
+        // вместе с ним в дыре оказываются свой миссионер и Пятница противника
+        game.SetMoveAndTurn(2, 2);
+        game.AddOwnTeamPirate(new TilePosition(2, 2), PirateType.Missioner);
+        game.AddEnemyTeamAndPirate(new TilePosition(2, 2), type: PirateType.Friday);
+
+        // высадка с корабля вторым пиратом на пустое поле
+        game.Turn();
+
+        // второй пират открывает вторую дыру, все переносится на неё
+        game.SetMoveAndTurn(3, 2);
+
+        // Assert - после переноса на второй дыре Пятница и миссионер
+        // в обычном состоянии погибли оба, Пятница не захвачен
+        Assert.Equal(2, game.Board.DeadPirates.Count);
+        Assert.Equal(1, game.Board.DeadPirates.Single(p => p.Type == PirateType.Friday).TeamId);
+        Assert.Contains(game.Board.DeadPirates, p => p.Type == PirateType.Missioner);
+
+        var firstPirate = game.Board.Teams[0].Pirates[0];
+        Assert.Equal(new TilePosition(3, 2), firstPirate.Position);
+
+        var secondPirate = game.Board.Teams[0].Pirates[1];
+        Assert.Equal(new TilePosition(2, 2), secondPirate.Position);
+
+        Assert.Empty(game.Board.Teams[1].Pirates);
+        Assert.Equal(4, game.TurnNumber);
+    }
+
+    [Fact]
+    public void OneHoleThenCaramba_Turn_StayingPiratesReturnToShips()
+    {
+        // Arrange - дыра впереди, карамба за ней
+        var holeCarambaMap = new FixedMapGenerator(new Dictionary<Position, TileParams>
+        {
+            [new Position(2, 2)] = TileParams.Hole(),
+            [new Position(2, 3)] = TileParams.Caramba(),
+        }, []);
+        const int piratesPerPlayer = 2;
+        var game = new TestGame(holeCarambaMap, piratesPerPlayer: piratesPerPlayer);
+
+        // Act - высадка с корабля на пустое поле
+        game.Turn();
+
+        // первый пират заходит на дыру и застревает в ней,
+        // вместе с ним в дыре оказывается пират противника
+        game.SetMoveAndTurn(2, 2);
+        game.AddEnemyTeamAndPirate(new TilePosition(2, 2));
+
+        // высадка с корабля вторым пиратом на пустое поле
+        game.Turn();
+
+        // второй пират обходит дыру и открывает карамбу
+        game.SetMoveAndTurn(1, 2);
+        game.SetMoveAndTurn(2, 3);
+
+        // Assert - карамба вернула всех с дыры на корабли
+        var firstPirate = game.Board.Teams[0].Pirates[0];
+        Assert.Equal(new TilePosition(2, 0), firstPirate.Position);
+        Assert.False(firstPirate.IsInHole);
+
+        var secondPirate = game.Board.Teams[0].Pirates[1];
+        Assert.Equal(new TilePosition(2, 0), secondPirate.Position);
+
+        var enemyPirate = game.Board.Teams[1].Pirates.Single();
+        Assert.Equal(new TilePosition(2, 4), enemyPirate.Position);
+
+        Assert.Null(game.Board.DeadPirates);
+        Assert.Equal(5, game.TurnNumber);
+    }
+
+    [Fact]
+    public void MissionerInOneHole_GetAvailableMoves_ReturnNoRumOnMissionerMoves()
+    {
+        // Arrange
+        var emptyHoleLineMap = new TwoTileMapGenerator(
+            TileParams.Empty(),
+            TileParams.Hole()
+        );
+        var game = new TestGame(emptyHoleLineMap);
+
+        // Act - высадка с корабля на пустое поле,
+        // добавляем миссионера рядом с пиратом и бутылку с ромом
+        game.Turn();
+        game.AddOwnTeamPirate(new TilePosition(2, 1), PirateType.Missioner);
+        game.Board.Teams[0].RumBottles = 1;
+
+        // Assert - пока миссионер не в пещере, ром на миссионера доступен
+        var moves = game.GetAvailableMoves();
+        Assert.Contains(moves, m => m.WithRumOnMissioner);
+
+        // Act - миссионер заходит в единственную пещеру и застревает
+        var missioner = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Missioner);
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2), missioner);
+
+        // Assert - застрявший миссионер не может быть целью использования рома
+        Assert.True(missioner.IsInHole);
+        moves = game.GetAvailableMoves();
+        Assert.DoesNotContain(moves, m => m.WithRumOnMissioner);
+        Assert.Equal(2, game.TurnNumber);
+    }
+
+    [Fact]
+    public void UsualPirateInOneHoleNearMissioner_GetAvailableMoves_ReturnNoRumOnMissionerMoves()
+    {
+        // Arrange
+        var emptyHoleLineMap = new TwoTileMapGenerator(
+            TileParams.Empty(),
+            TileParams.Hole()
+        );
+        var game = new TestGame(emptyHoleLineMap);
+
+        // Act - высадка с корабля на пустое поле,
+        // пират заходит в единственную пещеру и застревает,
+        // рядом с пещерой ставим миссионера в обычном состоянии и бутылку с ромом
+        game.Turn();
+        game.SetMoveAndTurn(2, 2);
+        game.AddOwnTeamPirate(new TilePosition(2, 1), PirateType.Missioner);
+        game.Board.Teams[0].RumBottles = 1;
+
+        // Assert - застрявший пират не может использовать ром на миссионере
+        var stuckPirate = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Usual);
+        Assert.True(stuckPirate.IsInHole);
+
+        var moves = game.GetAvailableMoves();
+        Assert.DoesNotContain(moves, m => m.WithRumOnMissioner);
+    }
 }

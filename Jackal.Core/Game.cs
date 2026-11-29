@@ -267,14 +267,15 @@ public class Game : ICompletable
         }
 
         // использование бутылки с ромом на миссионере в обычном состоянии,
-        // миссионер может быть как своей, так и чужой команды
+        // миссионер может быть как своей, так и чужой команды,
+        // застрявшие в пещере герои не могут ни тратить ром, ни получать его
         if (SubTurn.CannabisTurnCount == 0 &&
             ourTeam.RumBottles > 0 &&
             SubTurn.RumBottleUsed == false &&
             NeedSubTurnPirate == null)
         {
             var missioner = Board.AllPirates
-                .FirstOrDefault(x => x is { Type: PirateType.Missioner, IsFallen: false });
+                .FirstOrDefault(x => x is { Type: PirateType.Missioner, IsFallen: false, IsInHole: false });
             if (missioner != null)
             {
                 // бутылку на миссионера могут потратить обычный пират и Бен Ганн,
@@ -283,6 +284,7 @@ public class Game : ICompletable
                     .Where(x => x.IsActive)
                     .Where(x => x.Type is PirateType.Usual or PirateType.BenGunn)
                     .Where(x => x.IsInTrap == false)
+                    .Where(x => x.IsInHole == false)
                     .Where(x => Board.Distance(x.Position.Position, missioner.Position.Position) <= 1);
                 foreach (var pirate in piratesNearMissioner)
                 {
@@ -421,7 +423,8 @@ public class Game : ICompletable
     /// <summary>
     /// Проверка встречи миссионера в обычном состоянии и Пятницы:
     /// если после хода они оказались на одной клетке и на одном уровне,
-    /// в том числе на одном корабле или после срабатывания клетки Карамба - погибают оба
+    /// в том числе на одном корабле или после срабатывания клетки Карамба - погибают оба,
+    /// кроме случая, когда оба находятся в единственной открытой пещере
     /// </summary>
     private void CheckMissionerAndFriday()
     {
@@ -429,6 +432,13 @@ public class Game : ICompletable
         var missioner = Board.AllPirates.FirstOrDefault(x => x is { Type: PirateType.Missioner, IsFallen: false });
         if (friday != null && missioner != null && friday.Position == missioner.Position)
         {
+            // в единственной открытой пещере герои не атакуют друг друга
+            if (Board.Map[friday.Position.Position].Type == TileType.Hole &&
+                Board.AllTiles(x => x.Type == TileType.Hole).Count() == 1)
+            {
+                return;
+            }
+
             KillPirate(friday);
             KillPirate(missioner);
         }

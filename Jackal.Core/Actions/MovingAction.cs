@@ -265,23 +265,28 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
         }
         
         // заход в дыру, не из дыры
+        bool noAttackInHole = false;
         if (targetTile.Type == TileType.Hole && !game.SubTurn.FallingInTheHole)
         {
             var holeTiles = board.AllTiles(x => x.Type == TileType.Hole).ToList();
-            
+
             var freeHoleTiles = holeTiles
                 .Where(x => x.Position != targetTile.Position && x.HasNoEnemy(ourTeam.EnemyTeamIds))
                 .ToList();
-            
+
             if(holeTiles.Count == 1)
             {
-                // пират застрял в единственной дыре
+                // пират застрял в единственной дыре,
+                // герои разных команд находятся в ней, не атакуя друг друга
                 pirate.IsInHole = true;
+                noAttackInHole = true;
             }
             else if (newTile && holeTiles.Count == 2)
             {
-                // открыли вторую дыру - пираты меняются местами
+                // открыли вторую дыру - пираты меняются местами,
+                // при переносе герои разных команд не атакуют друг друга
                 game.SwapPiratePosition(holeTiles[0], holeTiles[1]);
+                noAttackInHole = true;
             }
             else if (freeHoleTiles.Count >= 1)
             {
@@ -353,7 +358,8 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
             return;
         }
         
-        if (targetTileLevel.Pirates.Any(x => x.TeamId == pirate.TeamId))
+        // в единственной пещере и при переносе между пещерами герои не атакуют друг друга
+        if (!noAttackInHole && targetTileLevel.Pirates.Any(x => x.TeamId == pirate.TeamId))
         {
             // убиваем чужих пиратов
             var enemyPirates = targetTileLevel.Pirates

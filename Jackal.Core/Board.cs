@@ -170,11 +170,16 @@ public class Board
                 .Any(p => p is { Type: PirateType.Missioner, IsFallen: false } &&
                           ourTeam.EnemyTeamIds.Contains(p.TeamId));
 
+            // единственная открытая пещера на карте -
+            // герои разных команд могут находиться в ней, не атакуя друг друга
+            bool singleHoleTarget = IsSingleOpenHole(newPosition.Position);
+
             // обычного миссионера нельзя атаковать (кроме Пятницы),
             // а с клетки, где стоит обычный миссионер, нельзя атаковать сразу
             bool attackBlocked =
-                (targetHasEnemyMissioner && isFriday == false) ||
-                (pacifiedSource && targetHasEnemy && isMissioner == false);
+                !singleHoleTarget &&
+                ((targetHasEnemyMissioner && isFriday == false) ||
+                 (pacifiedSource && targetHasEnemy && isMissioner == false));
 
             switch (newPositionTile.Type)
             {
@@ -260,6 +265,11 @@ public class Board
                     break;
                     
                 case TileType.Jungle:
+                    goodTargets.Add(usualMove);
+                    break;
+
+                case TileType.Hole when singleHoleTarget:
+                    // в единственной открытой пещере могут находиться герои разных команд
                     goodTargets.Add(usualMove);
                     break;
                 
@@ -424,24 +434,36 @@ public class Board
     }
 
     /// <summary>
-    /// Может ли Пятница зайти на клетку:
-    /// не атакует чужих пиратов (кроме миссионера) и не ходит за ромом
+    /// Единственная открытая пещера на карте -
+    /// герои разных команд могут находиться в ней, не атакуя друг друга
     /// </summary>
-    private static bool CanFridayEnter(Tile tile, TileLevel level, int[] enemyTeamIds) =>
-        tile.Type != TileType.RumBarrel &&
-        tile is not { Type: TileType.RumBottle, Used: false } &&
-        (level.HasNoEnemy(enemyTeamIds) ||
-         level.Pirates.Any(p => p is { Type: PirateType.Missioner, IsFallen: false }));
+    private bool IsSingleOpenHole(Position position) =>
+        Map[position].Type == TileType.Hole &&
+        AllTiles(x => x.Type == TileType.Hole).Count() == 1;
+
+    /// <summary>
+    /// Может ли Пятница зайти на клетку:
+    /// не атакует чужих пиратов (кроме миссионера) и не ходит за ромом,
+    /// в единственную открытую пещеру может зайти даже к врагам
+    /// </summary>
+    private bool CanFridayEnter(Tile tile, TileLevel level, int[] enemyTeamIds) =>
+        IsSingleOpenHole(tile.Position) ||
+        (tile.Type != TileType.RumBarrel &&
+         tile is not { Type: TileType.RumBottle, Used: false } &&
+         (level.HasNoEnemy(enemyTeamIds) ||
+          level.Pirates.Any(p => p is { Type: PirateType.Missioner, IsFallen: false })));
 
     /// <summary>
     /// Может ли миссионер в обычном состоянии зайти на клетку:
-    /// не атакует чужих пиратов (кроме Пятницы) и не ходит за ромом
+    /// не атакует чужих пиратов (кроме Пятницы) и не ходит за ромом,
+    /// в единственную открытую пещеру может зайти даже к врагам
     /// </summary>
-    private static bool CanMissionerEnter(Tile tile, TileLevel level, int[] enemyTeamIds) =>
-        tile.Type != TileType.RumBarrel &&
-        tile is not { Type: TileType.RumBottle, Used: false } &&
-        (level.HasNoEnemy(enemyTeamIds) ||
-         level.Pirates.Any(p => p.Type == PirateType.Friday));
+    private bool CanMissionerEnter(Tile tile, TileLevel level, int[] enemyTeamIds) =>
+        IsSingleOpenHole(tile.Position) ||
+        (tile.Type != TileType.RumBarrel &&
+         tile is not { Type: TileType.RumBottle, Used: false } &&
+         (level.HasNoEnemy(enemyTeamIds) ||
+          level.Pirates.Any(p => p.Type == PirateType.Friday)));
 
     /// <summary>
     /// Стоит ли на клетке живой миссионер в обычном состоянии из вражеской команды
