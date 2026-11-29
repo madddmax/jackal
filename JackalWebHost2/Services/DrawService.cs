@@ -237,7 +237,7 @@ public class DrawService : IDrawService
                 filename = tile.Used ? "bengunn_used" : "bengunn";
                 break;
             case TileType.Friday:
-                filename = tile.Used ? "friday_used" : "friday";
+                filename = tile.Used ? "native_used" : "native";
                 break;
             case TileType.Missioner:
                 filename = tile.Used ? "missioner_used" : "missioner";
