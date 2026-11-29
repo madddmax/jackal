@@ -644,6 +644,40 @@ public class FridayTests
     }
 
     [Fact]
+    public void TwoRumBottlesNextToLanding_FridayOpensRumBottles_Turn_FridayDiesAndSecondBottleStays()
+    {
+        // Arrange - случайная карта 7x7 на одну команду по 3 пирата:
+        // в месте высадки Пятница, рядом клетка рома с двумя бутылками
+        const int mapSize = 7;
+        var map = new TestMapGenerator(2122946606, mapSize)
+            .SetTile(new Position(3, 1), TileParams.Friday())
+            .SetTile(new Position(2, 1), TileParams.RumBottle(2));
+        var game = new TestGame(map, mapSize, piratesPerPlayer: 3);
+
+        // Act - высадка с корабля открывает Пятницу, Пятница идёт на бутылки с ромом
+        game.SetMoveAndTurn(3, 1);
+        var friday = game.Board.AllPirates.Single(p => p.Type == PirateType.Friday);
+        game.SetMoveAndTurn(new TilePosition(3, 1), new TilePosition(2, 1), friday);
+
+        // Assert - Пятница выпил одну бутылку и погиб,
+        // по правилам, если рома много, Пятница выпивает всего одну бутылку - вторая осталась на клетке
+        Assert.Equal(PirateType.Friday, game.Board.DeadPirates.Single().Type);
+        Assert.DoesNotContain(friday, game.Board.Teams[0].Pirates);
+        Assert.Equal(0, game.Board.Teams[0].RumBottles);
+        var rumTile = game.Board.Map[2, 1];
+        Assert.Equal(TileType.RumBottle, rumTile.Type);
+        Assert.Equal(1, rumTile.Code);
+        Assert.False(rumTile.Used);
+
+        // Act - обычный пират забирает оставшуюся бутылку
+        game.SetMoveAndTurn(new TilePosition(3, 1), new TilePosition(2, 1));
+
+        // Assert - оставшаяся бутылка настоящая: ушла в запас команды, клетка использована
+        Assert.Equal(1, game.Board.Teams[0].RumBottles);
+        Assert.True(rumTile.Used);
+    }
+
+    [Fact]
     public void FridayOpensRumBarrel_Turn_FridayDies()
     {
         // Arrange
