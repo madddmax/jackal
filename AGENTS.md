@@ -1,6 +1,6 @@
 # Jackal — notes for coding agents
 
-Online version of the board game "Jackal" (Шакал): a .NET 8 rules engine with an ASP.NET Core / SignalR host, and a React + TypeScript client. Production: https://jackal.team (also a Telegram web app). Comments, UI strings and many commit messages are Russian; identifiers are English. The README is three lines and there is no other design doc, so the code is the reference.
+Online version of the board game "Jackal" (Шакал): a .NET 11 rules engine with an ASP.NET Core / SignalR host, and a React + TypeScript client. Production: https://jackal.team (also a Telegram web app). Comments, UI strings and many commit messages are Russian; identifiers are English. The README is three lines and there is no other design doc, so the code is the reference.
 
 **No CI**: `.github/workflows` is empty, so nothing checks a change unless you run the commands below.
 
@@ -11,7 +11,7 @@ Online version of the board game "Jackal" (Шакал): a .NET 8 rules engine wi
 | Path | Role |
 | --- | --- |
 | `Jackal.Core/` | Game engine: rules, board, tiles, map generators, bot players. Its sole dependency is Newtonsoft.Json. |
-| `JackalWebHost2/` | ASP.NET Core 8 host: REST controllers, SignalR `GameHub`, services, EF Core/PostgreSQL, auth. |
+| `JackalWebHost2/` | ASP.NET Core 11 host: REST controllers, SignalR `GameHub`, services, EF Core/PostgreSQL, auth. |
 | `Jackal.Tests2/` | xUnit tests for `Jackal.Core` only. Nothing tests the host. |
 | `Jackal.BotArena/` | Console app that runs many bot-vs-bot games and prints win rates. |
 | `Front/` | React 18 + Vite + Redux Toolkit/redux-saga + react-bootstrap client. |
@@ -27,7 +27,7 @@ Host, tests and arena all reference `Jackal.Core`; `Jackal.Core` references none
 Backend, from the repo root:
 
 - `dotnet build Jackal.sln`
-- `dotnet test Jackal.Tests2/Jackal.Tests2.csproj` — baseline: 78 passed, 1 skipped
+- `dotnet test Jackal.Tests2/Jackal.Tests2.csproj` — baseline: 211 passed, 0 skipped
 - `dotnet test Jackal.Tests2/Jackal.Tests2.csproj --filter "FullyQualifiedName~CannonTests"` — one test class
 - `dotnet run --project JackalWebHost2` — API on http://localhost:5130 with Swagger at `/swagger`; add `--launch-profile WebApiTest` to use local PostgreSQL instead of in-memory storage
 - `dotnet run --project Jackal.BotArena` — bot benchmark
@@ -39,8 +39,8 @@ Frontend, from `Front/`:
 - `npm run build` — `tsc && vite build` into `Front/dist`, which is what nginx serves; `npm run build-dev` outputs `Front/dev`. In both, the generated JS/CSS sits in a nested `dist/` or `dev/` folder (`assetsDir` in `vite.config.ts`).
 - `npm run preview` — serves the existing `Front/dist` on http://localhost:4173 (needs a build first)
 - `npx tsc --noEmit` — strict mode, and unused locals/parameters are errors
-- `npm run lint` — **fails on master** (2026-11-24: 17 errors, 9 warnings, `--max-warnings 0`). A red lint is therefore not proof that your change broke something; don't bulk-fix unrelated files.
-- `npm test` — **broken**: Jest needs `ts-node` to load `jest.config.ts`, and it is missing from `package.json` and the lockfile. The fix is `npm i -D ts-node` (verified: 3 suites, 25 tests pass with it). Until that is done, pass the same config inline:
+- `npm run lint` — **fails on master** (2026-11-29: 17 errors, 9 warnings, `--max-warnings 0`). A red lint is therefore not proof that your change broke something; don't bulk-fix unrelated files.
+- `npm test` — **broken**: Jest needs `ts-node` to load `jest.config.ts`, and it is missing from `package.json` and the lockfile. The fix is `npm i -D ts-node` (verified: 3 suites, 31 tests pass with it). Until that is done, pass the same config inline:
 
 ```
 npx jest --config '{"roots":["<rootDir>/src"],"testMatch":["<rootDir>/src/**/*.test.ts"],"preset":"ts-jest","modulePaths":["<rootDir>/src"],"moduleNameMapper":{"/app/(.*)":["<rootDir>/src/app/$1"],"/common/(.*)":["<rootDir>/src/common/$1"],"/game/(.*)":["<rootDir>/src/game/$1"]}}'
@@ -48,10 +48,10 @@ npx jest --config '{"roots":["<rootDir>/src"],"testMatch":["<rootDir>/src/**/*.t
 
 Local environment (this machine):
 
-- `dotnet` prints Russian ("Сборка успешно завершена", "Пройден!"), so check exit codes rather than English output strings.
-- The build warns `NU1903` about `Microsoft.AspNetCore.SignalR.Common` 8.0.11. That warning is pre-existing; a package upgrade is a deliberate change, not a side effect.
+- `dotnet` may prints Russian ("Сборка успешно завершена", "Пройден!"), so check exit codes rather than English output strings.
+- The build warns `NU1510` that the explicit `Microsoft.AspNetCore.SignalR.Common` reference in `JackalWebHost2.csproj` is redundant, plus many pre-existing `CS8618`/`CS8602`/`CS8604` nullability warnings and a few `ASP0019`. They are pre-existing; a package upgrade is a deliberate change, not a side effect.
 - `global.json` rolls forward to the newest installed SDK (11.0.100); every project targets `net11.0`, and `LangVersion` is `latest`. Code that compiles here may fail in older-Docker images, so keep the Dockerfile base tags (`aspnet:11.0`, `sdk:11.0`) in sync with the target framework.
-- Global `vite` 8.0.1 and `tsc` 7.0.2 are on PATH, but the project pins Vite 5.4.21 and TypeScript 5.9.3 in `Front/node_modules`. A bare `vite build` or `tsc` uses the global ones and produces different bundles — use the `npm run …` scripts.
+- The project pins Vite 5.4.21 and TypeScript 5.9.3 in `Front/node_modules`. A bare `vite build` or `tsc` uses the global ones and produces different bundles — use the `npm run …` scripts.
 
 ## Backend (`JackalWebHost2`)
 
@@ -70,8 +70,8 @@ Flow: `Controllers/V1/*` (REST under `/api/v1/…`, mostly POST with `[FromBody]
 ## Engine (`Jackal.Core`)
 
 - Create `new Game(new GameRequest(mapSize, mapGenerator, players, gameMode, piratesPerPlayer))` and call `Turn()`. Each turn asks `IPlayer.OnMove(gameState)` for `(moveNum, pirateId)`, where `moveNum` indexes `gameState.AvailableMoves`. A human implements `IHumanPlayer.SetMove`, which the host calls before `Turn()`.
-- Maps are deterministic per `mapId` (`RandomMapGenerator(mapId, mapSize, tilesPackName)`); `OneTileMapGenerator` and `ThreeTileMapGenerator` give fixed layouts for tests. Tile packs are `extended` (the default), `basic`, `fast`, `imbalance` and `all-gold`.
-- Tile rules are spread over `Board.cs` (which moves are available), `Actions/*.cs` (what a move does) and `Domain/`. A new tile type usually touches the `TileType` enum, `TileParams`, the packs that should contain it, those rule files, the `TileType` → name `switch` in `DrawService.DrawTileBackground`, a `TileTests/<Type>Tests.cs` file and one image per image pack in `Front/public/fields*/`. The name from that `switch` is the image file name.
+- Maps are deterministic per `mapId` (`RandomMapGenerator(mapId, mapSize, tilesPackName)`); `OneTileMapGenerator` and `ThreeTileMapGenerator` give fixed layouts for tests, and `TestMapGenerator` (in `Jackal.Tests2`) wraps a random map with tiles pinned via `SetTile`. Tile packs are `extended` (the default), `basic`, `basic+expansion`, `treasury-island`, `fast`, `imbalance`, `all-gold` and `testing` (the last is only returned by `TilesPackFactory.GetAll` with `testingTilesPack: true`).
+- Tile rules are spread over `Board.cs` (which moves are available), `Actions/*.cs` (what a move does) and `Domain/`. A new tile type usually touches the `TileType` enum, `TileParams`, the packs that should contain it, those rule files, the `TileType` → name `switch` in `DrawService.DrawTileBackground` (`JackalWebHost2/Services/DrawService.cs`), a `TileTests/<Type>Tests.cs` file and one image per image pack in `Front/public/fields*/`. The name from that `switch` is the image file name.
 - On every turn `GameService` serializes the whole `Board` to typed JSON (`JsonHelper.SerializeWithType`, `$type` names) and deserializes it to diff against. New domain state has to survive that round-trip; `JsonHelperTests` covers the existing types.
 - Bots live here: `VeryEasyPlayer` is `robot`, `EasyPlayer` is `robot2`. Use `Jackal.BotArena` to rate a new bot against them.
 - Rule tests are built on the `TestGame` wrapper: one human team takes every turn, enemies are static pieces added with `AddEnemyTeamAndPirate`, and moves are made with `SetMoveAndTurn`.
@@ -96,4 +96,4 @@ Features live in `src/<feature>/` (`app`, `auth`, `common`, `docs`, `game`, `lob
 - C#: nullable enabled; file-scoped namespaces; `_camelCase` private fields; XML `<summary>` comments in Russian on public members of the engine, hub and controllers. Newer code uses collection expressions (`[]`) and primary constructors.
 - `.cs` files are CRLF in the working tree, and many start with a UTF-8 BOM while others don't. Keep whatever the file already has when rewriting it.
 - TypeScript: Prettier with 4 spaces, single quotes, trailing commas, semicolons and 120 columns; ESLint `sort-imports` wants import members alphabetical. Styling is Less modules plus react-bootstrap. User-facing text is Russian.
-- Git: work reaches `master` through PRs from short-lived `feature_*` branches. `origin` points at `mvter/jackal`; `madddmax` points at upstream `madddmax/jackal`, where those PRs are merged. Commit messages are a short single line, in Russian or English.
+- Git: work reaches `master` through PRs from short-lived `feature_*` branches. Commit messages are a short single line, in Russian or English.
