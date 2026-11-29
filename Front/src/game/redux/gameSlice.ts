@@ -209,10 +209,14 @@ export const gameSlice = createSlice({
         },
         setIncludeMovesWithRum: (state, action: PayloadAction<boolean>) => {
             state.includeMovesWithRum = action.payload;
+            // переключатели рома и покупки клетки взаимоисключающие
+            if (action.payload) state.buyTileForCoin = false;
             gameSlice.caseReducers.highlightHumanMoves(state, highlightHumanMoves({}));
         },
         setBuyTileForCoin: (state, action: PayloadAction<boolean>) => {
             state.buyTileForCoin = action.payload;
+            // переключатели покупки клетки и рома взаимоисключающие
+            if (action.payload) state.includeMovesWithRum = false;
             gameSlice.caseReducers.highlightHumanMoves(state, highlightHumanMoves({}));
         },
         chooseHumanPirate: (state, action: PayloadAction<ChooseHumanPirateActionProps>) => {
@@ -324,6 +328,9 @@ export const gameSlice = createSlice({
                     // ходы покупки клетки за монету показываются только при включенном переключателе,
                     // покупку выполняет любой пират команды - фильтры активного пирата и монеты их не касаются
                     if (move.withBuyTile) return state.buyTileForCoin;
+
+                    // при включенном режиме покупки клетки обычные ходы по движению не показываем
+                    if (state.buyTileForCoin) return false;
 
                     return (
                         move.from.pirateIds.includes(currentTeam.activePirate) &&
@@ -617,6 +624,8 @@ export const gameSlice = createSlice({
             return curScores?.rumBottles ?? 0;
         },
         getBuyTileForCoin: (state): boolean => state.buyTileForCoin,
+        getBuyTileMovesAvailable: (state): boolean =>
+            !!state.stat?.isCurrentUsersMove && state.lastMoves.some((move) => move.withBuyTile),
         getTeamCoins: (state): number => {
             const curTeam = gameSlice.getSelectors().getCurrentPlayerTeam(state);
             const curScores = state.teamScores?.find((it) => it.teamId === curTeam?.id);
@@ -669,6 +678,7 @@ export const {
     getPirateAutoChange,
     getIncludeMovesWithRum,
     getBuyTileForCoin,
+    getBuyTileMovesAvailable,
     getGameStatistics,
     getTeamScores,
     getRumBottles,

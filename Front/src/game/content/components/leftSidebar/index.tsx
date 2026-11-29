@@ -9,11 +9,11 @@ import { Tooltip, TooltipRefProps } from 'react-tooltip';
 import {
     chooseHumanPirate,
     getBuyTileForCoin,
+    getBuyTileMovesAvailable,
     getCurrentPlayerPirates,
     getIncludeMovesWithRum,
     getPirateAutoChange,
     getRumBottles,
-    getTeamCoins,
     getUserSettings,
     refreshMap,
     refreshTeamColors,
@@ -36,7 +36,7 @@ function LeftSidebar() {
     const includeMovesWithRum = useSelector(getIncludeMovesWithRum);
     const rumBottlesCount = useSelector(getRumBottles);
     const buyTileForCoin = useSelector(getBuyTileForCoin);
-    const teamCoins = useSelector(getTeamCoins);
+    const buyTileMovesAvailable = useSelector(getBuyTileMovesAvailable);
     const userSettings = useSelector(getUserSettings);
 
     const [isOpenSettings, setIsOpenSettings] = useState<boolean>(false);
@@ -178,24 +178,25 @@ function LeftSidebar() {
                     checked={includeMovesWithRum}
                     onChange={includeMovesWithRumToggle}
                 />
-                <Form.Check
-                    id="buy-tile-switch"
-                    className="photo-position float-end mb-3"
-                    type="switch"
-                    label={
-                        <div style={{ width: '83px' }}>
-                            <Image
-                                src="/pictures/ruble.png"
-                                className={cn('coin', 'me-1', 'mt-2', {
-                                    'coin-disabled': !buyTileForCoin,
-                                })}
-                            />
-                            x <span className="coins-count">{teamCoins}</span>
-                        </div>
-                    }
-                    checked={buyTileForCoin}
-                    onChange={buyTileForCoinToggle}
-                />
+                {buyTileMovesAvailable && (
+                    <Form.Check
+                        id="buy-tile-switch"
+                        className="photo-position float-end mb-3"
+                        type="switch"
+                        label={
+                            <div style={{ width: '83px' }}>
+                                <Image
+                                    src="/pictures/land_sale.png"
+                                    className={cn('coin', 'me-1', 'mt-2', {
+                                        'coin-disabled': !buyTileForCoin,
+                                    })}
+                                />
+                            </div>
+                        }
+                        checked={buyTileForCoin}
+                        onChange={buyTileForCoinToggle}
+                    />
+                )}
                 <Button variant="outline-secondary" size="sm" onClick={toggleSettings}>
                     Настройки
                 </Button>
