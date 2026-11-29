@@ -162,6 +162,16 @@ public class Board
                  !CanMissionerEnter(newPositionTile, Map[newPosition], ourTeam.EnemyTeamIds)))
                 continue;
 
+            // миссионер в обычном состоянии не выбирает ход на пушку, которая перенесёт его на соперника:
+            // ход откладываем, он доступен только если другого хода нет
+            if (isMissioner &&
+                newPositionTile.Type == TileType.Cannon &&
+                !CanMissionerEnterByCannon(ourTeam, newPositionTile))
+            {
+                task.ForcedCannonMoves.Add(usualMove);
+                continue;
+            }
+
             var newPositionTileLevel = Map[newPosition];
 
             // враги на клетке-цели
@@ -294,11 +304,12 @@ public class Board
             }
         }
 
-        // после открытия новой клетки другого хода нет -
-        // разрешаем принудительный нырок со льда в воду
-        if (source == task.Source && goodTargets.Count == 0 && task.ForcedWaterDives.Count > 0)
+        // другого доступного хода нет - разрешаем отложенные ходы:
+        // принудительный нырок со льда в воду и вынужденный ход миссионера на пушку
+        if (source == task.Source && goodTargets.Count == 0)
         {
             goodTargets.AddRange(task.ForcedWaterDives);
+            goodTargets.AddRange(task.ForcedCannonMoves);
         }
 
         return goodTargets;
@@ -466,6 +477,16 @@ public class Board
           level.Pirates.Any(p => p.Type == PirateType.Friday)));
 
     /// <summary>
+    /// Может ли миссионер в обычном состоянии зайти на пушку:
+    /// в клетке воды, куда пушка переносит героя, не должно быть чужих пиратов (кроме Пятницы)
+    /// </summary>
+    private bool CanMissionerEnterByCannon(Team ourTeam, Tile cannonTile)
+    {
+        var landing = GetCannonFly(cannonTile.Direction, cannonTile.Position, MapSize);
+        return CanMissionerEnter(Map[landing.Position], Map[landing], ourTeam.EnemyTeamIds);
+    }
+
+    /// <summary>
     /// Стоит ли на клетке живой миссионер в обычном состоянии из вражеской команды
     /// </summary>
     private bool HasEnemyNormalMissioner(Position position, int[] enemyTeamIds) =>
@@ -560,6 +581,12 @@ public class Board
             // клетки для разлома выбираются на расстоянии - миссионер на них не заходит
             if (move.WithQuakeFirst || move.WithQuakeLast)
                 return true;
+
+            // миссионер не выбирает ход на пушку, которая перенесёт его на соперника
+            // (вынужденный такой ход, когда других ходов нет, делает любой пират в клетке)
+            if (Map[move.To.Position].Type == TileType.Cannon &&
+                !CanMissionerEnterByCannon(ourTeam, Map[move.To.Position]))
+                return false;
 
             return CanMissionerEnter(Map[move.To.Position], Map[move.To], ourTeam.EnemyTeamIds) &&
                    IsEnemyShipPosition(ourTeam, move.To.Position) == false;
@@ -666,6 +693,19 @@ public class Board
             throw new Exception("Wrong ship position");
         }
     }
+
+    /// <summary>
+    /// Клетка воды, в которую попадает герой, зашедший на пушку
+    /// </summary>
+    public static TilePosition GetCannonFly(DirectionType direction, Position pos, int mapSize) =>
+        direction switch
+        {
+            DirectionType.Up => new TilePosition(pos.X, (pos.X == 1 || pos.X == mapSize - 2) ? mapSize - 2 : mapSize - 1),
+            DirectionType.Right => new TilePosition((pos.Y == 1 || pos.Y == mapSize - 2) ? mapSize - 2 : mapSize - 1, pos.Y),
+            DirectionType.Down => new TilePosition(pos.X, (pos.X == 1 || pos.X == mapSize - 2) ? 1 : 0),
+            //DirectionType.Left
+            _ => new TilePosition((pos.Y == 1 || pos.Y == mapSize - 2) ? 1 : 0, pos.Y)
+        };
 
     public Position GetShipLanding(Position pos)
     {

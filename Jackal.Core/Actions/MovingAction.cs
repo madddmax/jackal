@@ -42,7 +42,7 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
         // пушка выстреливает сразу в воду
         if (targetTile.Type == TileType.Cannon)
         {
-            To = GetCannonFly(targetTile.Direction, To.Position, board.MapSize);
+            To = Board.GetCannonFly(targetTile.Direction, To.Position, board.MapSize);
         }
             
         // ходим по задерживающей клетке
@@ -473,14 +473,4 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
                 return;
         }
     }
-
-    private static TilePosition GetCannonFly(DirectionType direction, Position pos, int mapSize) =>
-        direction switch
-        {
-            DirectionType.Up => new TilePosition(pos.X, (pos.X == 1 || pos.X == mapSize - 2) ? mapSize - 2 : mapSize - 1),
-            DirectionType.Right => new TilePosition((pos.Y == 1 || pos.Y == mapSize - 2) ? mapSize - 2 : mapSize - 1, pos.Y),
-            DirectionType.Down => new TilePosition(pos.X, (pos.X == 1 || pos.X == mapSize - 2) ? 1 : 0),
-            //DirectionType.Left
-            _ => new TilePosition((pos.Y == 1 || pos.Y == mapSize - 2) ? 1 : 0, pos.Y)
-        };
 }

@@ -28,4 +28,10 @@ public record AvailableMovesTask(
     /// добавляются в результат только если других ходов нет
     /// </summary>
     public List<AvailableMove> ForcedWaterDives = [];
+
+    /// <summary>
+    /// Отложенные ходы - ход миссионера на пушку с соперником в месте приземления,
+    /// добавляются в результат только если других ходов нет
+    /// </summary>
+    public List<AvailableMove> ForcedCannonMoves = [];
 }

@@ -940,6 +940,129 @@ public class MissionerTests
     }
 
     [Fact]
+    public void MissionerNearCannonWithEnemyOnLanding_GetAvailableMoves_ReturnNoCannonMove()
+    {
+        // Arrange - пушка слева от миссионера, в воде в месте приземления пушки плывёт соперник
+        var map = new FixedMapGenerator(new Dictionary<Position, TileParams>
+        {
+            [new Position(1, 2)] = TileParams.Cannon(DirectionType.Up),
+        });
+        var game = new TestGame(map);
+
+        // высадка с корабля и возврат обычного пирата на корабль
+        game.Turn();
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 0));
+        game.AddOwnTeamPirate(new TilePosition(2, 1), PirateType.Missioner);
+
+        // пушка на (1,2) стреляет вверх в воду на (1,3)
+        game.Board.OpenTile(new Position(1, 2));
+        game.AddEnemyTeamAndPirate(new TilePosition(1, 3));
+
+        // Act
+        var missionerMoves = game.GetAvailableMoves()
+            .Where(m => m.From == new TilePosition(2, 1))
+            .ToList();
+
+        // Assert - миссионеру доступны закрытые клетки и свой корабль,
+        // а ход на пушку, которая перенесёт его на соперника, не предлагается
+        Assert.Equal(3, missionerMoves.Count);
+        Assert.DoesNotContain(missionerMoves, m => m.To.Position == new Position(1, 2));
+        Assert.Contains(missionerMoves, m => m.To.Position == new Position(2, 2));
+        Assert.Contains(missionerMoves, m => m.To.Position == new Position(3, 2));
+        Assert.Contains(missionerMoves, m => m.To.Position == new Position(2, 0));
+    }
+
+    [Fact]
+    public void MissionerNearCannonWithNoEnemyOnLanding_Turn_MissionerFliesToWater()
+    {
+        // Arrange - пушка слева от миссионера, место приземления пушки свободно
+        var map = new FixedMapGenerator(new Dictionary<Position, TileParams>
+        {
+            [new Position(1, 2)] = TileParams.Cannon(DirectionType.Up),
+        });
+        var game = new TestGame(map);
+
+        game.Turn();
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 0));
+        game.AddOwnTeamPirate(new TilePosition(2, 1), PirateType.Missioner);
+        var missioner = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Missioner);
+
+        game.Board.OpenTile(new Position(1, 2));
+
+        // Act - миссионер заходит на пушку
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(1, 2), missioner);
+
+        // Assert - пушка перенесла миссионера в свободную воду, герой жив
+        Assert.Null(game.Board.DeadPirates);
+        Assert.Equal(new TilePosition(1, 3), missioner.Position);
+    }
+
+    [Fact]
+    public void MissionerOpensArrowToCannonWithEnemyOnLanding_Turn_MissionerDies()
+    {
+        // Arrange - за закрытой стрелкой миссионера открытая пушка,
+        // в воде в месте приземления пушки плывёт соперник
+        var map = new FixedMapGenerator(new Dictionary<Position, TileParams>
+        {
+            [new Position(2, 2)] = TileParams.OneArrowUp(),
+            [new Position(2, 3)] = TileParams.Cannon(DirectionType.Left),
+        });
+        var game = new TestGame(map);
+
+        game.Turn();
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 0));
+        game.AddOwnTeamPirate(new TilePosition(2, 1), PirateType.Missioner);
+        var missioner = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Missioner);
+
+        // пушка на (2,3) стреляет влево в воду на (1,3)
+        game.Board.OpenTile(new Position(2, 3));
+        game.AddEnemyTeamAndPirate(new TilePosition(1, 3));
+
+        // Act - миссионер открывает стрелку, которая ведёт только на пушку
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2), missioner);
+
+        // Assert - ход на пушку единственный доступный, миссионер вынужден атаковать
+        var forcedMove = Assert.Single(game.GetAvailableMoves());
+        Assert.Equal(new TilePosition(2, 2), forcedMove.From);
+        Assert.Equal(new TilePosition(2, 3), forcedMove.To);
+
+        game.SetMoveAndTurn(new TilePosition(2, 2), new TilePosition(2, 3), missioner);
+
+        // Assert - миссионер погиб, соперник в месте приземления пушки остался жив
+        Assert.Equal(PirateType.Missioner, game.Board.DeadPirates.Single().Type);
+        Assert.DoesNotContain(missioner, game.Board.Teams[0].Pirates);
+        var enemy = game.Board.Teams[1].Pirates.Single();
+        Assert.Equal(new TilePosition(1, 3), enemy.Position);
+    }
+
+    [Fact]
+    public void CannonMoveToEnemyOnLanding_CanMakeMove_FalseForMissioner()
+    {
+        // Arrange - миссионер и обычный пират на одной клетке,
+        // рядом открытая пушка, в воде в месте приземления плывёт соперник
+        var map = new FixedMapGenerator(new Dictionary<Position, TileParams>
+        {
+            [new Position(1, 2)] = TileParams.Cannon(DirectionType.Up),
+        });
+        var game = new TestGame(map);
+
+        game.Turn();
+        game.AddOwnTeamPirate(new TilePosition(2, 1), PirateType.Missioner);
+        var missioner = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Missioner);
+        var usual = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Usual);
+
+        game.Board.OpenTile(new Position(1, 2));
+        game.AddEnemyTeamAndPirate(new TilePosition(1, 3));
+
+        // Act - ход на пушку, которая перенесёт героя на соперника
+        var cannonMove = new Move(new TilePosition(2, 1), new TilePosition(1, 2), null);
+
+        // Assert - миссионеру в обычном состоянии такой ход не предлагается
+        Assert.False(game.Board.CanMakeMove(missioner, cannonMove));
+        Assert.True(game.Board.CanMakeMove(usual, cannonMove));
+    }
+
+    [Fact]
     public void TilesPacks_ReplaceOneEmptyTileWithMissioner()
     {
         AssertPack(new ExtendedTilesPack(), 120, 10);
