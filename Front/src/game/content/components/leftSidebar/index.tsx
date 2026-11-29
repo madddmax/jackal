@@ -1,5 +1,5 @@
 import cn from 'classnames';
-import { useRef, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { Button, Form, InputGroup, Modal } from 'react-bootstrap';
 import Image from 'react-bootstrap/Image';
 import { FaInfoCircle } from 'react-icons/fa';
@@ -114,9 +114,8 @@ function LeftSidebar() {
         <>
             {currentPlayerPirates &&
                 currentPlayerPirates.map((girl, index) => (
-                    <>
+                    <Fragment key={`pirate_${index}`}>
                         <PirateIcon
-                            key={`pirate_${index}`}
                             pirate={girl}
                             onClick={onClick(girl)}
                             onCoinClick={onCoinClick(girl)}
@@ -156,7 +155,7 @@ function LeftSidebar() {
                                 closeEvents={{ mouseleave: true }}
                             />
                         )}
-                    </>
+                    </Fragment>
                 ))}
 
             <Form.Group controlId="formBasicCheckbox">
@@ -216,7 +215,7 @@ function LeftSidebar() {
                                 onChange={switchImagesPackName}
                             >
                                 {Object.keys(Constants.imagesPacks).map((it) => (
-                                    <option value={it}>{it}</option>
+                                    <option key={it} value={it}>{it}</option>
                                 ))}
                             </Form.Select>
                         </Form.Group>
@@ -247,13 +246,13 @@ function LeftSidebar() {
                                 onChange={switchClassicTeamColors}
                             />
                         </Form.Group>
-                        <Form.Group className="mb-3" controlId="images-pack-change-switch">
+                        <Form.Group className="mb-3" controlId="turn-delay-change-switch">
                             <Form.Label>Задержка хода</Form.Label>
                             <InputGroup className="mb-3" size="sm">
                                 <Button variant="outline-secondary" onClick={decreaseSpeed} disabled={gameSpeed <= 0}>
                                     -
                                 </Button>
-                                <Form.Control value={gameSpeed / 10} />
+                                <Form.Control value={gameSpeed / 10} readOnly />
                                 <Button variant="outline-secondary" onClick={increaseSpeed} disabled={gameSpeed >= 10}>
                                     +
                                 </Button>
