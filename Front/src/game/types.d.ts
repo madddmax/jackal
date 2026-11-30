@@ -79,6 +79,8 @@ export interface AvailableMove {
     isRumBottle?: boolean;
     isRumOnMissioner?: boolean;
     isBuyTile?: boolean;
+    // отказ от полета - пират остается на клетке самолета
+    isAirplaneStay?: boolean;
     pirateId: string;
     prev?: {
         x: number;

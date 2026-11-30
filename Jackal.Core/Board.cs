@@ -140,6 +140,13 @@ public class Board
                 goodTargets.Add(quakeMove);
                 continue;
             }
+
+            // герой остается на клетке самолета, отказываясь от полета
+            if (newPosition == source && source == task.Source && sourceTile.Type == TileType.Airplane)
+            {
+                goodTargets.Add(AvailableMoveFactory.AirplaneStayMove(task.Source));
+                continue;
+            }
             
             // сдвиг своего или союзного корабля - только прямой ход с корабля,
             // нырок в воду по стрелке с корабля корабль не двигает
@@ -382,25 +389,28 @@ public class Board
                     .Select(IncomeTilePosition);
                 break;
             case TileType.Airplane:
-                // Пятница не управляет самолетом - ему доступны только соседние клетки
-                if (sourceTile.Used == false && !isFriday)
+                // неиспользованный самолет уносит на любую клетку острова,
+                // герой, только что зашедший на самолет, может остаться на клетке
+                if (sourceTile.Used == false)
                 {
-                    rez = GetAirplaneMoves(allyShips);
+                    rez = GetAirplaneMoves()
+                        .Where(x => x.Position != source.Position);
+
+                    if (subTurn.AirplaneEntered)
+                        rez = rez.Append(IncomeTilePosition(source.Position));
                 }
                 break;
             case TileType.Crocodile:
-                if (subTurn.AirplaneFlying)
-                {
-                    rez = GetAirplaneMoves(allyShips);
-                    break;
-                }
-                    
+                // крокодил возвращает пирата на клетку, с которой тот пришел, -
+                // при перелете на самолете это ход на ту же клетку
                 rez = new[] { IncomeTilePosition(prev.Position) };
                 break;
             case TileType.Ice:
                 if (subTurn.AirplaneFlying)
                 {
-                    rez = GetAirplaneMoves(allyShips);
+                    // самолетом открыли лёд - полет продолжается с клетки льда
+                    rez = GetAirplaneMoves()
+                        .Where(x => x.Position != source.Position);
                     break;
                 }
                 
@@ -638,16 +648,12 @@ public class Board
         return tile;
     }
 
-    private IEnumerable<TilePosition> GetAirplaneMoves(Position[] allyShips) =>
-        AllTiles(x =>
-                x.Type != TileType.Ice &&
-                x.Type != TileType.Crocodile &&
-                x.Type != TileType.Horse &&
-                (
-                    x.Type != TileType.Water ||
-                    allyShips.Contains(x.Position)
-                )
-            )
+    /// <summary>
+    /// Перелет на самолете - любая клетка острова, открытая или закрытая;
+    /// в воду и на корабли самолет не летает - туда можно попасть только по стрелке или через коня
+    /// </summary>
+    private IEnumerable<TilePosition> GetAirplaneMoves() =>
+        AllTiles(x => x.Type != TileType.Water)
             .Select(x => IncomeTilePosition(x.Position));
 
     private TilePosition IncomeTilePosition(Position pos)

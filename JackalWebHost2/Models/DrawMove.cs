@@ -17,4 +17,5 @@ public class DrawMove
     public bool WithQuakeLast;
     public bool WithCannabis;
     public bool WithBuyTile;
+    public bool WithAirplaneStay;
 }

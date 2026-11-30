@@ -362,6 +362,9 @@ export const gameSlice = createSlice({
                     const isRumMove = move.withRumBottle || move.withRumOnMissioner;
                     if (isRumMove !== state.includeMovesWithRum) return false;
 
+                    // отказ от полета показываем всегда - монету он не переносит
+                    if (move.withAirplaneStay) return true;
+
                     return (
                         (pirate?.withCoin && move.withCoin) ||
                         (pirate?.withBigCoin && move.withBigCoin) ||
@@ -380,6 +383,7 @@ export const gameSlice = createSlice({
                         isRumBottle: move.withRumBottle,
                         isRumOnMissioner: move.withRumOnMissioner,
                         isBuyTile: move.withBuyTile,
+                        isAirplaneStay: move.withAirplaneStay,
                         pirateId: move.withBuyTile ? move.from.pirateIds[0] : pirate.id,
                         prev: move.prev,
                         level: move.to.level,

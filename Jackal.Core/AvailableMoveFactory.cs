@@ -32,6 +32,15 @@ public static class AvailableMoveFactory
         };
     }
 
+    public static AvailableMove AirplaneStayMove(TilePosition from)
+    {
+        var airplaneStayAction = new AirplaneStayAction();
+        return new AvailableMove(from, from, airplaneStayAction)
+        {
+            MoveType = MoveType.WithAirplaneStay
+        };
+    }
+
     public static AvailableMove QuakeMove(TilePosition from, TilePosition to, TilePosition prev, int quakePhase)
     {
         var quakeAction = new QuakeAction(prev, to);

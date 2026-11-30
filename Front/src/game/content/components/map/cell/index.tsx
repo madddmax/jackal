@@ -71,6 +71,7 @@ const Cell = ({ row, col, tooltipRef }: CellProps) => {
             case TooltipTypes.GroundHole:
             case TooltipTypes.SkipMove:
             case TooltipTypes.Seajump:
+            case TooltipTypes.AirplaneStay:
                 tooltipRef.current?.open({
                     anchorSelect: `#cell_${col}_${row}`,
                     content: (
@@ -141,6 +142,40 @@ const Cell = ({ row, col, tooltipRef }: CellProps) => {
                                         />
                                     )}
                                     {it.levelName && <div style={{ fontSize: 12 }}>{it.levelName}</div>}
+                                </span>
+                            ))}
+                        </>
+                    ),
+                });
+                break;
+            }
+            case TooltipTypes.AirplaneActions: {
+                // отказ от полета - крестик,
+                // перелет с возвратом на ту же клетку (крокодил, стрелка) - песочные часы
+                const actions: { move: AvailableMove; className: string }[] = [];
+                const stayMove = field.availableMoves.find((it) => it.isAirplaneStay);
+                const returnMove = field.availableMoves.find((it) => !it.isAirplaneStay);
+                if (stayMove) actions.push({ move: stayMove, className: TooltipTypes.AirplaneStay });
+                if (returnMove) actions.push({ move: returnMove, className: TooltipTypes.SkipMove });
+
+                tooltipRef.current?.open({
+                    anchorSelect: `#cell_${col}_${row}`,
+                    content: (
+                        <>
+                            {actions.map((it) => (
+                                <span
+                                    key={`airplane-action-${it.move.num}`}
+                                    style={{
+                                        margin: '5px 3px',
+                                        cursor: 'pointer',
+                                        display: 'inline-block',
+                                    }}
+                                    onClick={tooltipOnClick(it.move)}
+                                >
+                                    <div
+                                        className={it.className}
+                                        style={{ width: pirateSize * 1.6, height: pirateSize * 1.6 }}
+                                    />
                                 </span>
                             ))}
                         </>

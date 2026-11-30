@@ -601,7 +601,7 @@ public class FridayTests
     }
 
     [Fact]
-    public void FridayOpensAirplane_Turn_NoExtraTurnAndOnlyNearestMoves()
+    public void FridayOpensAirplane_Turn_GivesFlightsAndStay()
     {
         // Arrange - Пятница в месте высадки, впереди клетка самолета
         var map = new ThreeTileMapGenerator(TileParams.Friday(), TileParams.Airplane(), TileParams.Empty());
@@ -614,69 +614,92 @@ public class FridayTests
         // Act - Пятница заходит на закрытый самолет
         game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2), friday);
 
-        // Assert - дополнительного хода нет, следующим ходом доступны только соседние клетки
+        // Assert - в тот же ход доступны перелеты на все клетки острова и отказ от полета,
+        // прямого перелета на корабль нет
         Assert.Equal(new TilePosition(2, 2), friday.Position);
-        Assert.Equal(2, game.TurnNumber);
+        Assert.Equal(1, game.TurnNumber);
 
         var fridayMoves = game.GetAvailableMoves()
             .Where(m => m.From == new TilePosition(2, 2))
             .ToList();
 
-        Assert.Equal(4, fridayMoves.Count);
+        Assert.Equal(5, fridayMoves.Count);
         Assert.Equivalent(new List<TilePosition>
             {
                 new(1, 2),
                 new(2, 1),
+                new(2, 2), // остаться на клетке самолета
                 new(2, 3),
                 new(3, 2)
             },
             fridayMoves.Select(m => m.To)
         );
+        Assert.True(Assert.Single(fridayMoves, m => m.To == new TilePosition(2, 2)).WithAirplaneStay);
+        Assert.DoesNotContain(fridayMoves, m => m.To == new TilePosition(2, 0));
     }
 
     [Fact]
-    public void FridayLeavesUnusedAirplane_Turn_AirplaneStaysUnused()
+    public void FridayStaysOnAirplaneThenFlies_Turn_AirplaneUsedOnlyByFlight()
     {
-        // Arrange - Пятница на неиспользованном самолете
+        // Arrange - Пятница в месте высадки, впереди клетка самолета
         var map = new ThreeTileMapGenerator(TileParams.Friday(), TileParams.Airplane(), TileParams.Empty());
         var game = new TestGame(map);
 
         game.Turn();
         var friday = game.Board.AllPirates.Single(p => p.Type == PirateType.Friday);
         game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2), friday);
-        Assert.False(game.Board.Map[2, 2].Used);
 
-        // Act - Пятница обычным ходом уходит с самолета
-        game.SetMoveAndTurn(new TilePosition(2, 2), new TilePosition(2, 3), friday);
+        // Act - Пятница остается на самолете, отказываясь от полета
+        game.SetMoveAndTurn(new TilePosition(2, 2), new TilePosition(2, 2), friday);
 
         // Assert - самолет остаётся неиспользованным
-        Assert.Equal(new TilePosition(2, 3), friday.Position);
+        Assert.Equal(new TilePosition(2, 2), friday.Position);
         Assert.False(game.Board.Map[2, 2].Used);
+        Assert.Equal(2, game.TurnNumber);
+
+        // Act - следующим ходом Пятница улетает
+        game.SetMoveAndTurn(new TilePosition(2, 2), new TilePosition(2, 3), friday);
+
+        // Assert - самолет использован
+        Assert.Equal(new TilePosition(2, 3), friday.Position);
+        Assert.True(game.Board.Map[2, 2].Used);
     }
 
     [Fact]
-    public void UsualPirateAfterFriday_AirplaneStillFlies()
+    public void UsualPirateAfterFriday_EntersAirplaneAndCanStay()
     {
-        // Arrange - Пятница ушёл с неиспользованного самолета, обычный пират заходит на него
+        // Arrange - Пятница остался на неиспользованном самолете, обычный пират заходит на него
         var map = new ThreeTileMapGenerator(TileParams.Friday(), TileParams.Airplane(), TileParams.Empty());
         var game = new TestGame(map);
 
         game.Turn();
         var friday = game.Board.AllPirates.Single(p => p.Type == PirateType.Friday);
         game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2), friday);
-        game.SetMoveAndTurn(new TilePosition(2, 2), new TilePosition(2, 3), friday);
+        game.SetMoveAndTurn(new TilePosition(2, 2), new TilePosition(2, 2), friday);
 
         var usual = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Usual);
         game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2), usual);
 
-        // Act + Assert - обычному пирату самолёт даёт дополнительный ход и полёты по всей карте
+        // Assert - обычный пират в тот же ход может улететь или остаться
+        Assert.Equal(2, game.TurnNumber);
+        Assert.False(game.Board.Map[2, 2].Used);
+
         var moves = game.GetAvailableMoves()
             .Where(m => m.From == new TilePosition(2, 2))
             .ToList();
 
-        Assert.Equal(3, game.TurnNumber);
-        Assert.Contains(moves, m => m.To == new TilePosition(2, 0)); // свой корабль
-        Assert.Contains(moves, m => m.To == new TilePosition(1, 2)); // соседний самолет
+        Assert.Equal(5, moves.Count);
+        Assert.Equivalent(new List<TilePosition>
+            {
+                new(1, 2),
+                new(2, 1),
+                new(2, 2), // остаться на клетке самолета
+                new(2, 3),
+                new(3, 2)
+            },
+            moves.Select(m => m.To)
+        );
+        Assert.True(Assert.Single(moves, m => m.To == new TilePosition(2, 2)).WithAirplaneStay);
     }
 
     [Fact]

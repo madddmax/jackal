@@ -342,7 +342,7 @@ public class Game : ICompletable
                 bool twoOpenHoles = Board.AllTiles(x => x.Type == TileType.Hole).Count() == 2;
 
                 // открытые клетки, на которых ничего не лежит и никто не стоит,
-                // неиспользованные клетки с ромом, Бен Ганном, Пятницей и миссионером,
+                // неиспользованные клетки с ромом, Бен Ганном, Пятницей, миссионером и самолетом,
                 // открытые с маяка, купить нельзя,
                 // а также пещеру, если открытых пещер на карте ровно две
                 IEnumerable<Tile> buyTiles = Board.AllTiles(x =>
@@ -352,7 +352,7 @@ public class Game : ICompletable
                     x.Coins == 0 &&
                     x.BigCoins == 0 &&
                     x.Levels.SelectMany(l => l.Pirates).Any() == false &&
-                    x is not { Used: false, Type: TileType.RumBottle or TileType.BenGunn or TileType.Friday or TileType.Missioner }
+                    x is not { Used: false, Type: TileType.RumBottle or TileType.BenGunn or TileType.Friday or TileType.Missioner or TileType.Airplane }
                 );
                 foreach (var tile in buyTiles)
                 {

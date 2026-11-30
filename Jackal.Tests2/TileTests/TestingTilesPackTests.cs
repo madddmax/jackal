@@ -31,10 +31,12 @@ public class TestingTilesPackTests
         {
             var map = new RandomMapGenerator(mapId, mapSize, TilesPackFactory.Testing);
 
-            // 1-я команда (верхний берег): Пятница на высадке, рядом бутылка и бочка рома
+            // 1-я команда (верхний берег): Пятница на высадке, рядом бутылка и бочка рома,
+            // самолет на клетку ближе к центру от высадки
             Assert.Equal(TileType.Friday, map.GetNext(new Position(mid, 1)).Type);
             Assert.Equal(TileType.RumBottle, map.GetNext(new Position(mid - 1, 1)).Type);
             Assert.Equal(TileType.RumBarrel, map.GetNext(new Position(mid + 1, 1)).Type);
+            Assert.Equal(TileType.Airplane, map.GetNext(new Position(mid, 2)).Type);
 
             // 2-я команда (левый берег): маяк на высадке, рядом по берегу две дыры
             Assert.Equal(TileType.Lighthouse, map.GetNext(new Position(1, mid)).Type);
@@ -128,10 +130,12 @@ public class TestingTilesPackTests
         // обмен клеток раскладки с колодой не меняет число монет на карте
         Assert.Equal(extendedMap.TotalCoins, testingMap.TotalCoins);
 
-        // 1-я команда (верхний берег): Пятница на высадке, рядом бутылка и бочка рома
+        // 1-я команда (верхний берег): Пятница на высадке, рядом бутылка и бочка рома,
+        // самолет на клетку ближе к центру от высадки
         Assert.Equal(TileType.Friday, testingMap.GetNext(new Position(mid, 1)).Type);
         Assert.Equal(TileType.RumBottle, testingMap.GetNext(new Position(mid - 1, 1)).Type);
         Assert.Equal(TileType.RumBarrel, testingMap.GetNext(new Position(mid + 1, 1)).Type);
+        Assert.Equal(TileType.Airplane, testingMap.GetNext(new Position(mid, 2)).Type);
 
         // 2-я команда (левый берег): маяк на высадке, рядом по берегу две дыры
         Assert.Equal(TileType.Lighthouse, testingMap.GetNext(new Position(1, mid)).Type);
@@ -144,6 +148,43 @@ public class TestingTilesPackTests
         Assert.Equal(TileType.RumBarrel, testingMap.GetNext(new Position(mid + 1, mapSize - 2)).Type);
 
         // 4-я команда (правый берег): трава на высадке, рядом по берегу лед и стрелка
+        Assert.Equal(TileType.Cannabis, testingMap.GetNext(new Position(mapSize - 2, mid)).Type);
+        Assert.Equal(TileType.Ice, testingMap.GetNext(new Position(mapSize - 2, mid - 1)).Type);
+        Assert.Equal(TileType.Arrow, testingMap.GetNext(new Position(mapSize - 2, mid + 1)).Type);
+    }
+
+    [Fact]
+    public void RandomMap_TestingTilesPack_NotEnoughTilesForExchange_OnSmallMap()
+    {
+        // регрессия: на карте 7x7 клеткам раскладки не хватило клеток вне раскладки для обмена с колодой
+        const int mapId = 34;
+        const int mapSize = 7;
+        var mid = (mapSize - 1) / 2;
+
+        var extendedMap = new RandomMapGenerator(mapId, mapSize, TilesPackFactory.Extended);
+        var testingMap = new RandomMapGenerator(mapId, mapSize, TilesPackFactory.Testing);
+
+        // обмен клеток раскладки с колодой не меняет число монет на карте
+        Assert.Equal(extendedMap.TotalCoins, testingMap.TotalCoins);
+
+        // 1-я команда: Пятница на высадке, рядом бутылка и бочка рома,
+        // самолет на клетку ближе к центру от высадки
+        Assert.Equal(TileType.Friday, testingMap.GetNext(new Position(mid, 1)).Type);
+        Assert.Equal(TileType.RumBottle, testingMap.GetNext(new Position(mid - 1, 1)).Type);
+        Assert.Equal(TileType.RumBarrel, testingMap.GetNext(new Position(mid + 1, 1)).Type);
+        Assert.Equal(TileType.Airplane, testingMap.GetNext(new Position(mid, 2)).Type);
+
+        // 2-я команда: маяк на высадке, рядом по берегу две дыры
+        Assert.Equal(TileType.Lighthouse, testingMap.GetNext(new Position(1, mid)).Type);
+        Assert.Equal(TileType.Hole, testingMap.GetNext(new Position(1, mid - 1)).Type);
+        Assert.Equal(TileType.Hole, testingMap.GetNext(new Position(1, mid + 1)).Type);
+
+        // 3-я команда: миссионер на высадке, рядом бутылка и бочка рома
+        Assert.Equal(TileType.Missioner, testingMap.GetNext(new Position(mid, mapSize - 2)).Type);
+        Assert.Equal(TileType.RumBottle, testingMap.GetNext(new Position(mid - 1, mapSize - 2)).Type);
+        Assert.Equal(TileType.RumBarrel, testingMap.GetNext(new Position(mid + 1, mapSize - 2)).Type);
+
+        // 4-я команда: трава на высадке, рядом по берегу лед и стрелка
         Assert.Equal(TileType.Cannabis, testingMap.GetNext(new Position(mapSize - 2, mid)).Type);
         Assert.Equal(TileType.Ice, testingMap.GetNext(new Position(mapSize - 2, mid - 1)).Type);
         Assert.Equal(TileType.Arrow, testingMap.GetNext(new Position(mapSize - 2, mid + 1)).Type);

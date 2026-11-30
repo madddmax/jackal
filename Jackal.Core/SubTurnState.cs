@@ -9,6 +9,12 @@ public class SubTurnState
     /// Полет на самолете
     /// </summary>
     public bool AirplaneFlying { get; set; }
+
+    /// <summary>
+    /// Пират только что зашел на неиспользованный самолет -
+    /// в этом ходе он может остаться на клетке, отказавшись от полета
+    /// </summary>
+    public bool AirplaneEntered { get; set; }
         
     /// <summary>
     /// Количество просмотров карты с маяка
@@ -59,6 +65,7 @@ public class SubTurnState
     public void Clear()
     {
         AirplaneFlying = false;
+        AirplaneEntered = false;
         LighthouseViewCount = 0;
         FallingInTheHole = false;
         QuakePhase = 0;

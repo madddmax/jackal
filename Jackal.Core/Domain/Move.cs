@@ -85,4 +85,9 @@ public record Move(TilePosition From, TilePosition To, Position? Prev, MoveType 
     /// Покупка новой клетки за монету
     /// </summary>
     public bool WithBuyTile => Type == MoveType.WithBuyTile;
+
+    /// <summary>
+    /// Отказ от полета на самолете - пират остается на клетке
+    /// </summary>
+    public bool WithAirplaneStay => Type == MoveType.WithAirplaneStay;
 }

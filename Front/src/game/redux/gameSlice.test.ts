@@ -344,6 +344,7 @@ describe('redux basic tests', () => {
                         withQuakeLast: false,
                         withCannabis: false,
                         withBuyTile: false,
+                        withAirplaneStay: false,
                         isShipMoving: false,
                     },
                 ],
@@ -379,6 +380,7 @@ describe('redux basic tests', () => {
                         withQuakeLast: false,
                         withCannabis: false,
                         withBuyTile: false,
+                        withAirplaneStay: false,
                         isShipMoving: false,
                     },
                 ],
@@ -485,6 +487,7 @@ describe('redux money actions tests', () => {
                         withQuakeLast: false,
                         withCannabis: false,
                         withBuyTile: false,
+                        withAirplaneStay: false,
                         isShipMoving: false,
                     },
                     {
@@ -501,6 +504,7 @@ describe('redux money actions tests', () => {
                         withQuakeLast: false,
                         withCannabis: false,
                         withBuyTile: false,
+                        withAirplaneStay: false,
                         isShipMoving: false,
                     },
                 ],
@@ -521,6 +525,48 @@ describe('redux money actions tests', () => {
             bigCoins: 0,
         });
         expect(hasFreeMoney(level)).toEqual(true);
+    });
+
+    test('Отказ от полета передается в ходы и виден даже с монетой у пирата', () => {
+        // пират 200 держит монету - видны только ходы с монетой
+        expect(previousState.pirates?.find((it) => it.id == '200')?.withCoin).toBeTruthy();
+
+        const getMove = (moveNum: number, to: { x: number; y: number }, flags: Partial<GameMove> = {}): GameMove => ({
+            moveNum,
+            from: { pirateIds: ['200'], level: 0, x: 2, y: 4 },
+            to: { pirateIds: [], level: 0, x: to.x, y: to.y },
+            withCoin: false,
+            withBigCoin: false,
+            withRumBottle: false,
+            withRumOnMissioner: false,
+            withRespawn: false,
+            withLighthouse: false,
+            withQuakeFirst: false,
+            withQuakeLast: false,
+            withCannabis: false,
+            withBuyTile: false,
+            withAirplaneStay: false,
+            isShipMoving: false,
+            ...flags,
+        });
+
+        const result = reducer(
+            previousState,
+            highlightHumanMoves({
+                moves: [
+                    getMove(1, { x: 2, y: 4 }, { withAirplaneStay: true }),
+                    getMove(2, { x: 2, y: 2 }),
+                    getMove(3, { x: 2, y: 3 }, { withCoin: true }),
+                ],
+            }),
+        );
+
+        // отказ от полета показываем всегда
+        expect(result.fields[4][2].availableMoves).toEqual([expect.objectContaining({ isAirplaneStay: true })]);
+
+        // обычный ход без монеты скрыт, ход с монетой виден
+        expect(result.fields[2][2].availableMoves).toHaveLength(0);
+        expect(result.fields[3][2].availableMoves).toEqual([expect.objectContaining({ isAirplaneStay: false })]);
     });
 
     test('Кладём монету', () => {
@@ -913,6 +959,7 @@ describe('переключатель рома', () => {
         withQuakeLast: false,
         withCannabis: false,
         withBuyTile: false,
+        withAirplaneStay: false,
         isShipMoving: false,
         ...flags,
     });

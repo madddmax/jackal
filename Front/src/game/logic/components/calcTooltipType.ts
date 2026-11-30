@@ -30,6 +30,14 @@ export const CalcTooltipType = ({ row, col, field, state }: CalcTooltipTypeProps
     if (field.levels.length == 1 && activePirate?.position.y === row && activePirate?.position.x === col) {
         if (move.isRespawn) return TooltipTypes.Respawn;
         if (field.tileType == 'hole') return TooltipTypes.GroundHole;
+
+        // на клетке самолета можно остаться, отказавшись от полета (крестик),
+        // или улететь и вернуться на ту же клетку - по крокодилу или стрелке (песочные часы)
+        const hasStay = field.availableMoves.some((it) => it.isAirplaneStay);
+        const hasReturn = field.availableMoves.some((it) => !it.isAirplaneStay);
+        if (hasStay && hasReturn) return TooltipTypes.AirplaneActions;
+        if (hasStay) return TooltipTypes.AirplaneStay;
+
         return TooltipTypes.SkipMove;
     }
 

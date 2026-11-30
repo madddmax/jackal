@@ -190,6 +190,7 @@ describe('CalcTooltipType tests', () => {
                         withQuakeLast: false,
                         withCannabis: false,
                         withBuyTile: false,
+                        withAirplaneStay: false,
                         isShipMoving: false,
                     },
                     {
@@ -206,6 +207,7 @@ describe('CalcTooltipType tests', () => {
                         withQuakeLast: false,
                         withCannabis: false,
                         withBuyTile: false,
+                        withAirplaneStay: false,
                         isShipMoving: false,
                     },
                     {
@@ -222,6 +224,7 @@ describe('CalcTooltipType tests', () => {
                         withQuakeLast: false,
                         withCannabis: false,
                         withBuyTile: false,
+                        withAirplaneStay: false,
                         isShipMoving: false,
                     },
                 ],
@@ -378,6 +381,35 @@ describe('CalcTooltipType tests', () => {
 
         const result = CalcTooltipType({ row: 2, col: 2, field: newState.fields[2][2], state: newState });
         expect(result).toEqual(TooltipTypes.RumActions);
+    });
+
+    test('Остаться на самолете подтверждается крестиком', () => {
+        // на клетке самолета единственный ход - отказ от полета
+        const fields = getFieldsWithoutMoves(defaultState);
+        fields[0][2].availableMoves = [getAvailableMove(1, { isAirplaneStay: true })];
+        const newState = { ...defaultState, fields };
+
+        const result = CalcTooltipType({ row: 0, col: 2, field: newState.fields[0][2], state: newState });
+        expect(result).toEqual(TooltipTypes.AirplaneStay);
+    });
+
+    test('Остаться на самолете или улететь с возвратом на ту же клетку - предлагаем выбор', () => {
+        // на клетке самолета отказ от полета и ход по крокодилу или стрелке назад
+        const fields = getFieldsWithoutMoves(defaultState);
+        fields[0][2].availableMoves = [getAvailableMove(1, { isAirplaneStay: true }), getAvailableMove(2)];
+        const newState = { ...defaultState, fields };
+
+        const result = CalcTooltipType({ row: 0, col: 2, field: newState.fields[0][2], state: newState });
+        expect(result).toEqual(TooltipTypes.AirplaneActions);
+    });
+
+    test('Возврат на ту же клетку без отказа от полета - песочные часы', () => {
+        const fields = getFieldsWithoutMoves(defaultState);
+        fields[0][2].availableMoves = [getAvailableMove(1)];
+        const newState = { ...defaultState, fields };
+
+        const result = CalcTooltipType({ row: 0, col: 2, field: newState.fields[0][2], state: newState });
+        expect(result).toEqual(TooltipTypes.SkipMove);
     });
 });
 

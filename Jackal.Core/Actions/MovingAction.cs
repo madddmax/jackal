@@ -251,11 +251,11 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
             targetTileLevel.Pirates.Add(pirate);
         }
 
-        // Пятница не управляет самолетом - после захода на неиспользованный самолет дополнительного хода нет
-        if (game.SubTurn.LighthouseViewCount > 0 ||
-            (targetTile is { Used: false, Type: TileType.Airplane } && 
-             from != To &&
-             pirate.Type != PirateType.Friday))
+        // после захода на неиспользованный самолет даем выбор: улететь или остаться
+        bool airplaneEntered = targetTile is { Used: false, Type: TileType.Airplane } &&
+                               from != To;
+
+        if (game.SubTurn.LighthouseViewCount > 0 || airplaneEntered)
         {
             game.NeedSubTurnPirate = pirate;
             game.PrevSubTurnPosition = prev;
@@ -298,9 +298,8 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
 
         if (newTile && targetTile.Type is TileType.Arrow or TileType.Horse or TileType.Ice or TileType.Crocodile)
         {
-            // Пятница с самолёта не летает - шаг с самолёта на лёд или крокодила не продолжает полёт
-            var airplaneFlying = pirate.Type != PirateType.Friday &&
-                                 targetTile.Type is TileType.Ice or TileType.Crocodile &&
+            // самолетом открыли лёд - полет продолжается, с клетки льда можно улететь дальше
+            var airplaneFlying = targetTile.Type == TileType.Ice &&
                                  (prevTile is { Type: TileType.Airplane, Used: false } ||
                                   game.SubTurn.AirplaneFlying);
 
@@ -329,22 +328,22 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
             game.PrevSubTurnPosition = prev;
             game.SubTurn.AirplaneFlying = airplaneFlying;
             game.SubTurn.TileJustOpened = true;
+            game.SubTurn.AirplaneEntered = false;
         }
         else
         {
             game.SubTurn.AirplaneFlying = false;
             game.SubTurn.TileJustOpened = false;
+            game.SubTurn.AirplaneEntered = airplaneEntered;
         }
             
-        // отмечаем, что мы использовали самолет (Пятница не летает - самолет остаётся неиспользованным)
-        if (from != To && pirate.Type != PirateType.Friday)
-        {
-            if(sourceTile is { Type: TileType.Airplane, Used: false })
-                sourceTile.Used = true;
+        // отмечаем, что мы использовали самолет - любой уход с него, включая перелет с возвратом
+        // на ту же клетку; отказ от полета идет отдельным действием и самолет не расходует
+        if(sourceTile is { Type: TileType.Airplane, Used: false })
+            sourceTile.Used = true;
                 
-            if(prevTile is { Type: TileType.Airplane, Used: false })
-                prevTile.Used = true;
-        }
+        if(prevTile is { Type: TileType.Airplane, Used: false })
+            prevTile.Used = true;
 
         // проверяем, не попадаем ли мы на чужой корабль - тогда мы погибли
         IEnumerable<Position> enemyShips = game.Board.Teams

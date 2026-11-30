@@ -247,14 +247,15 @@ public class BuyTileTests
     [Fact]
     public void TileOpenedFromLighthouse_GetAvailableMoves_ReturnNoBuyTileMoves()
     {
-        // Arrange - клетки с ромом, Бен Ганном, Пятницей и миссионером,
+        // Arrange - клетки с ромом, Бен Ганном, Пятницей, миссионером и самолетом,
         // открытые с маяка и ещё не использованные, купить нельзя
         var pendingTiles = new[]
         {
             TileParams.RumBottle(),
             TileParams.BenGunn(),
             TileParams.Friday(),
-            TileParams.Missioner()
+            TileParams.Missioner(),
+            TileParams.Airplane()
         };
         foreach (var pendingTile in pendingTiles)
         {
@@ -291,6 +292,21 @@ public class BuyTileTests
 
         var movesWithCannabis = gameWithCannabis.GetAvailableMoves();
         Assert.Contains(movesWithCannabis, m => m.WithBuyTile && m.To == new TilePosition(2, 2));
+
+        // а использованный самолет, с которого уже улетели, купить можно
+        var airplaneMap = new FixedMapGenerator(
+            [],
+            [TileParams.Coin(5)]
+        );
+        airplaneMap.SetTile(new Position(2, 2), TileParams.Airplane());
+
+        var gameWithAirplane = new TestGame(airplaneMap);
+        gameWithAirplane.Board.OpenTile(new Position(2, 2));
+        gameWithAirplane.Board.Map[new Position(2, 2)].Used = true; // с самолета уже улетели
+        gameWithAirplane.Board.Teams[0].Coins = 1;
+
+        var movesWithAirplane = gameWithAirplane.GetAvailableMoves();
+        Assert.Contains(movesWithAirplane, m => m.WithBuyTile && m.To == new TilePosition(2, 2));
     }
 
     [Fact]

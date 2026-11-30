@@ -17,6 +17,7 @@ interface GameMove {
     withQuakeLast: boolean;
     withCannabis: boolean;
     withBuyTile: boolean;
+    withAirplaneStay: boolean;
 }
 
 interface GameMovePosition {
