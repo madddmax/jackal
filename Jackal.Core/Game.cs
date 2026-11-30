@@ -319,8 +319,9 @@ public class Game : ICompletable
         // покупка новой клетки за монету:
         // ход доступен в начале хода (не сабтёрн, не трава и не ход после рома на миссионере),
         // только если у команды есть другие ходы, не более одного раза за игру,
-        // у команды (или команды-союзника) есть монета на счету
-        // и в колоде остались нераспределенные клетки
+        // у команды (или команды-союзника) есть монета на счету,
+        // в колоде остались нераспределенные клетки
+        // и на карте ещё есть закрытая клетка
         if (SubTurn.CannabisTurnCount == 0 &&
             SubTurn.RumBottleUsed == false &&
             NeedSubTurnPirate == null &&
@@ -329,7 +330,8 @@ public class Game : ICompletable
             ourTeam.BuyTileUsed == false &&
             (allyTeam == null || allyTeam.BuyTileUsed == false) &&
             (ourTeam.Coins > 0 || (allyTeam != null && allyTeam.Coins > 0)) &&
-            Board.Generator.HasUnassignedTiles)
+            Board.Generator.HasUnassignedTiles &&
+            Board.AllTiles(x => x.Type == TileType.Unknown).Any())
         {
             // ход делает любой активный пират команды, сама покупка его не перемещает
             var actor = ourTeam.Pirates.FirstOrDefault(x => x.IsActive);

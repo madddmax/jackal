@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Jackal.Core.Domain;
 
 namespace Jackal.Core.Actions;
@@ -34,6 +35,9 @@ public class BuyTileAction(TilePosition to) : IGameAction
 
         if (board.Generator.HasUnassignedTiles == false)
             throw new Exception("No unassigned tiles");
+
+        if (board.AllTiles(x => x.Type == TileType.Unknown).Any() == false)
+            throw new Exception("No unknown tiles");
 
         if (ourTeam.Coins > 0)
             ourTeam.Coins -= 1;

@@ -102,6 +102,34 @@ public class BuyTileTests
     }
 
     [Fact]
+    public void NoUnknownTiles_GetAvailableMoves_ReturnNoBuyTileMoves()
+    {
+        // Arrange - монета на счету и клетка в колоде есть,
+        // на карте открыта одна клетка из пяти
+        var game = new TestGame(new OneTileMapGenerator(TileParams.Empty(), [TileParams.Coin(5)]));
+        game.Board.Teams[0].Coins = 1;
+        game.Board.OpenTile(new Position(2, 1));
+
+        // Act - пока на карте остались закрытые клетки
+        var movesWithUnknownTiles = game.GetAvailableMoves();
+
+        // Assert - покупка доступна
+        Assert.Contains(movesWithUnknownTiles, m => m.WithBuyTile && m.To == new TilePosition(2, 1));
+
+        // Act - открываем все остальные клетки карты
+        game.Board.OpenTile(new Position(1, 2));
+        game.Board.OpenTile(new Position(2, 2));
+        game.Board.OpenTile(new Position(2, 3));
+        game.Board.OpenTile(new Position(3, 2));
+        var moves = game.GetAvailableMoves();
+
+        // Assert - если закрытых клеток на карте нет, покупка недоступна,
+        // при этом обычные ходы остались
+        Assert.DoesNotContain(moves, m => m.WithBuyTile);
+        Assert.Contains(moves, m => m.WithBuyTile == false);
+    }
+
+    [Fact]
     public void NoOtherMoves_GetAvailableMoves_ReturnNoBuyTileMoves()
     {
         // Arrange - единственный пират попал в ловушку, бутылок с ромом нет,
