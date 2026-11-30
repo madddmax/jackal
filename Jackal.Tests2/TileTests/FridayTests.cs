@@ -99,7 +99,7 @@ public class FridayTests
         game.Turn();
         game.Turn();
 
-        // Assert - пиратов не прибавилось: 1 обычный, Пятница осталась на клетке
+        // Assert - пиратов не прибавилось: 1 обычный, Пятница остался на клетке
         Assert.Single(game.Board.AllPirates);
         Assert.Equal(TileType.Friday, game.Board.Map[2, 2].Type);
         Assert.False(game.Board.Map[2, 2].Used);
@@ -253,7 +253,7 @@ public class FridayTests
         game.Turn();
         game.SetMoveAndTurn(2, 2);
 
-        // Assert - людоед съел нападающего, Пятница осталась у противника
+        // Assert - людоед съел нападающего, Пятница остался у противника
         Assert.Equal(PirateType.Usual, game.Board.DeadPirates.Single().Type);
         Assert.Equal(1, friday.TeamId);
         Assert.Equal(new TilePosition(2, 2), friday.Position);
