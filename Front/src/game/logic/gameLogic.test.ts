@@ -1,5 +1,6 @@
 import { TooltipTypes } from '../constants';
 import reducer, {
+    applyChanges,
     applyPirateChanges,
     highlightHumanMoves,
     initMap,
@@ -8,7 +9,8 @@ import reducer, {
     setCurrentHumanTeam,
 } from '../redux/gameSlice';
 import { getMapData } from '../redux/mapDataForTests';
-import { GameState } from '../types';
+import { getLevelNumeral, getMoveVariantImage, getRumActionImage } from '../logic/gameLogic';
+import { AvailableMove, FieldState, GameState } from '../types';
 import { GameTeamResponse } from '../types/gameSaga';
 import { CalcTooltipType } from './components/calcTooltipType';
 import { InitPirate } from './components/initPirate';
@@ -95,6 +97,72 @@ const getState = (pirates: GamePirate[]): GameState => ({
     buyTileForCoin: false,
 });
 
+// ход активного пирата на клетку без промежуточных клеток
+const getAvailableMove = (num: number, flags: Partial<AvailableMove> = {}): AvailableMove => ({
+    num,
+    isRespawn: false,
+    isQuakeBegin: false,
+    isQuakeEnd: false,
+    isLighthouse: false,
+    pirateId: '100',
+    level: 0,
+    isShipMoving: false,
+    ...flags,
+});
+
+// копия карты с очищенными ходами
+const getFieldsWithoutMoves = (state: GameState): FieldState[][] =>
+    state.fields.map((row) => row.map((cell) => ({ ...cell, availableMoves: [] })));
+
+describe('варианты хода в подсказке выбора', () => {
+    test('Номер уровня вертушки обратный внутреннему: вход на гору - I, уровень перед выходом - V', () => {
+        // гора - 5 уровней, внутренний уровень - сколько ходов осталось до выхода
+        expect(getLevelNumeral(5, 4)).toEqual('I');
+        expect(getLevelNumeral(5, 3)).toEqual('II');
+        expect(getLevelNumeral(5, 0)).toEqual('V');
+
+        // лес - 2 уровня
+        expect(getLevelNumeral(2, 1)).toEqual('I');
+        expect(getLevelNumeral(2, 0)).toEqual('II');
+    });
+
+    test('Значок прыжка - только для хода в воду, остальные ходы показываются клеткой, через которую проходят', () => {
+        const getField = (tileType: string, image: string): FieldState => ({
+            tileType,
+            image,
+            levels: [],
+            availableMoves: [],
+        });
+        const spinning = getField('mount', 'mount.png');
+        const crocodile = getField('croc', 'croc.png');
+        const water = getField('water', 'water.png');
+        const ship = getField('water', 'ship_1.png');
+
+        // прямой ход Пятницы на вертушке - картинка самой вертушки
+        expect(getMoveVariantImage(spinning, getAvailableMove(1, { level: 3 }), spinning)).toEqual('mount.png');
+
+        // ход через промежуточную клетку - её картинка
+        expect(getMoveVariantImage(spinning, getAvailableMove(2), crocodile)).toEqual('croc.png');
+
+        // прыжок в воду без сдвига корабля - значок прыжка
+        expect(getMoveVariantImage(water, getAvailableMove(3), spinning)).toBeUndefined();
+
+        // сдвиг корабля - картинка корабля
+        expect(getMoveVariantImage(water, getAvailableMove(4, { isShipMoving: true }), ship)).toEqual('ship_1.png');
+    });
+
+    test('Ром на миссионере - жёлудь, выход за бутылку - клетка-цель, покупка клетки - договор, обычный ход - след', () => {
+        const field: FieldState = { tileType: 'empty', image: 'empty.png', levels: [], availableMoves: [] };
+
+        expect(getRumActionImage(field, getAvailableMove(1, { isRumOnMissioner: true }))).toEqual(
+            '/pictures/common_missioners/missioner_1.jpg',
+        );
+        expect(getRumActionImage(field, getAvailableMove(2, { isRumBottle: true }))).toEqual('empty.png');
+        expect(getRumActionImage(field, getAvailableMove(3, { isBuyTile: true }))).toEqual('/pictures/land_sale.png');
+        expect(getRumActionImage(field, getAvailableMove(4))).toBeUndefined();
+    });
+});
+
 describe('CalcTooltipType tests', () => {
     let defaultState: GameState;
 
@@ -122,6 +190,7 @@ describe('CalcTooltipType tests', () => {
                         withQuakeLast: false,
                         withCannabis: false,
                         withBuyTile: false,
+                        isShipMoving: false,
                     },
                     {
                         moveNum: 2,
@@ -137,6 +206,7 @@ describe('CalcTooltipType tests', () => {
                         withQuakeLast: false,
                         withCannabis: false,
                         withBuyTile: false,
+                        isShipMoving: false,
                     },
                     {
                         moveNum: 3,
@@ -152,6 +222,7 @@ describe('CalcTooltipType tests', () => {
                         withQuakeLast: false,
                         withCannabis: false,
                         withBuyTile: false,
+                        isShipMoving: false,
                     },
                 ],
             }),
@@ -219,6 +290,94 @@ describe('CalcTooltipType tests', () => {
             state: defaultState,
         });
         expect(result).toEqual(TooltipTypes.NoTooltip);
+    });
+
+    test('Выбираем между сдвигом корабля и нырком в воду', () => {
+        // на клетке воды рядом с кораблём два хода на одни и те же координаты
+        const fields = getFieldsWithoutMoves(defaultState);
+        fields[1][2].availableMoves = [getAvailableMove(1, { isShipMoving: true }), getAvailableMove(2)];
+        const newState = { ...defaultState, fields };
+
+        const result = CalcTooltipType({ row: 1, col: 2, field: newState.fields[1][2], state: newState });
+        expect(result).toEqual(TooltipTypes.SomeFields);
+    });
+
+    test('Выбираем между уровнями вертушки, на которые приводят ходы', () => {
+        // на клетке-вертушке два хода: спуск на уровень ниже и выход с возвратом на верхний уровень
+        const withSpinning = reducer(
+            defaultState,
+            applyChanges([
+                {
+                    tileType: 'mount',
+                    rotate: 0,
+                    levels: [0, 1, 2, 3, 4].map((level) => ({ level, coins: 0, bigCoins: 0 })),
+                    x: 2,
+                    y: 0,
+                },
+            ]),
+        );
+        const fields = getFieldsWithoutMoves(withSpinning);
+        fields[0][2].availableMoves = [getAvailableMove(1, { level: 3 }), getAvailableMove(2, { level: 4 })];
+        const newState = { ...withSpinning, fields };
+
+        const result = CalcTooltipType({ row: 0, col: 2, field: newState.fields[0][2], state: newState });
+        expect(result).toEqual(TooltipTypes.SomeFields);
+    });
+
+    test('Одинаковые варианты хода не предлагают выбор', () => {
+        const fields = getFieldsWithoutMoves(defaultState);
+        fields[2][2].availableMoves = [getAvailableMove(1), getAvailableMove(2)];
+        const newState = { ...defaultState, fields };
+
+        const result = CalcTooltipType({ row: 2, col: 2, field: newState.fields[2][2], state: newState });
+        expect(result).toEqual(TooltipTypes.NoTooltip);
+    });
+
+    test('Использование рома на миссионере всегда подтверждается выбором', () => {
+        // на клетке-цели единственный ход - использование рома на миссионере
+        const fields = getFieldsWithoutMoves(defaultState);
+        fields[2][2].availableMoves = [getAvailableMove(1, { isRumOnMissioner: true })];
+        const newState = { ...defaultState, fields };
+
+        const targetResult = CalcTooltipType({ row: 2, col: 2, field: newState.fields[2][2], state: newState });
+        expect(targetResult).toEqual(TooltipTypes.RumActions);
+
+        // миссионер на одной клетке с пиратом
+        fields[0][2].availableMoves = [getAvailableMove(2, { isRumOnMissioner: true })];
+
+        const ownResult = CalcTooltipType({ row: 0, col: 2, field: newState.fields[0][2], state: newState });
+        expect(ownResult).toEqual(TooltipTypes.RumActions);
+    });
+
+    test('Ром на миссионере и выход за бутылку на одну клетку - предлагаем выбор', () => {
+        const fields = getFieldsWithoutMoves(defaultState);
+        fields[2][2].availableMoves = [
+            getAvailableMove(1, { isRumOnMissioner: true }),
+            getAvailableMove(2, { isRumBottle: true }),
+        ];
+        const newState = { ...defaultState, fields };
+
+        const result = CalcTooltipType({ row: 2, col: 2, field: newState.fields[2][2], state: newState });
+        expect(result).toEqual(TooltipTypes.RumActions);
+    });
+
+    test('Единственный выход за бутылку выполняется без подтверждения', () => {
+        const fields = getFieldsWithoutMoves(defaultState);
+        fields[2][2].availableMoves = [getAvailableMove(1, { isRumBottle: true })];
+        const newState = { ...defaultState, fields };
+
+        const result = CalcTooltipType({ row: 2, col: 2, field: newState.fields[2][2], state: newState });
+        expect(result).toEqual(TooltipTypes.NoTooltip);
+    });
+
+    test('Покупка клетки за монету всегда подтверждается выбором', () => {
+        // в режиме покупки на клетке ровно один ход
+        const fields = getFieldsWithoutMoves(defaultState);
+        fields[2][2].availableMoves = [getAvailableMove(1, { isBuyTile: true })];
+        const newState = { ...defaultState, fields };
+
+        const result = CalcTooltipType({ row: 2, col: 2, field: newState.fields[2][2], state: newState });
+        expect(result).toEqual(TooltipTypes.RumActions);
     });
 });
 

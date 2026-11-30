@@ -6,6 +6,7 @@ interface GameMove {
         x: number;
         y: number;
     };
+    isShipMoving: boolean;
     withCoin: boolean;
     withBigCoin: boolean;
     withRumBottle: boolean;

@@ -6,6 +6,7 @@ public class DrawMove
     public PiratePosition From;
     public PiratePosition To;
     public DrawPosition? Prev;
+    public bool IsShipMoving;
     public bool WithCoin;
     public bool WithBigCoin;
     public bool WithRumBottle;

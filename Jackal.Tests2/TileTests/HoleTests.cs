@@ -570,4 +570,156 @@ public class HoleTests
         var moves = game.GetAvailableMoves();
         Assert.DoesNotContain(moves, m => m.WithRumOnMissioner);
     }
+
+    [Fact]
+    public void OneHoleWithCoin_GetAvailableMoves_ReturnMovesWithAndWithoutCoin()
+    {
+        // Arrange - пустые клетки в месте высадки, впереди единственная открытая пещера,
+        // монета лежит под пиратом
+        var emptyHoleLineMap = new TwoTileMapGenerator(
+            TileParams.Empty(),
+            TileParams.Hole()
+        );
+        var game = new TestGame(emptyHoleLineMap);
+
+        // Act - высадка с корабля на пустое поле
+        game.Turn();
+        game.Board.OpenTile(new Position(2, 2));
+        game.AddCoin(new TilePosition(2, 1));
+
+        var moves = game.GetAvailableMoves()
+            .Where(m => m.To == new TilePosition(2, 2))
+            .ToList();
+
+        // Assert - в единственную пещеру можно зайти с монетой и без монеты
+        Assert.Equal(2, moves.Count);
+        Assert.Single(moves, m => m.WithCoin);
+        Assert.Single(moves, m => !m.WithCoin && !m.WithBigCoin);
+    }
+
+    [Fact]
+    public void OneHoleWithEnemy_BringCoin_Turn_PirateStuckAndCoinInHole()
+    {
+        // Arrange - в единственной открытой пещере пират противника, под нашим пиратом монета
+        var emptyHoleLineMap = new TwoTileMapGenerator(
+            TileParams.Empty(),
+            TileParams.Hole()
+        );
+        var game = new TestGame(emptyHoleLineMap);
+
+        // Act - высадка с корабля на пустое поле
+        game.Turn();
+        game.Board.OpenTile(new Position(2, 2));
+        game.AddEnemyTeamAndPirate(new TilePosition(2, 2));
+        game.AddCoin(new TilePosition(2, 1));
+
+        // заходим в пещеру с монетой
+        game.SetMoveAndTurn(2, 2, withCoin: true);
+
+        // Assert - пират застрял в пещере вместе с соперником, монета занесена на клетку пещеры
+        var ownPirate = game.Board.Teams[0].Pirates.Single();
+        Assert.Equal(new TilePosition(2, 2), ownPirate.Position);
+        Assert.True(ownPirate.IsInHole);
+        Assert.Equal(0, game.Board.Map[new TilePosition(2, 1)].Coins);
+        Assert.Equal(1, game.Board.Map[new TilePosition(2, 2)].Coins);
+
+        var enemyPirate = game.Board.Teams[1].Pirates.Single();
+        Assert.Equal(new TilePosition(2, 2), enemyPirate.Position);
+        Assert.Null(game.Board.DeadPirates);
+    }
+
+    [Fact]
+    public void OneHoleWithEnemy_BringBigCoin_Turn_PirateStuckAndBigCoinInHole()
+    {
+        // Arrange - в единственной открытой пещере пират противника, под нашим пиратом большая монета
+        var emptyHoleLineMap = new TwoTileMapGenerator(
+            TileParams.Empty(),
+            TileParams.Hole()
+        );
+        var game = new TestGame(emptyHoleLineMap);
+
+        // Act - высадка с корабля на пустое поле
+        game.Turn();
+        game.Board.OpenTile(new Position(2, 2));
+        game.AddEnemyTeamAndPirate(new TilePosition(2, 2));
+        game.Board.Map[new TilePosition(2, 1)].BigCoins++;
+
+        // Assert - большая монета тоже заносится в пещеру
+        var moves = game.GetAvailableMoves();
+        Assert.Single(moves, m => m.To == new TilePosition(2, 2) && m.WithBigCoin);
+
+        // Act - заходим в пещеру с большой монетой
+        game.SetMoveAndTurn(2, 2, withBigCoin: true);
+
+        // Assert - пират застрял в пещере, большая монета на клетке пещеры
+        var ownPirate = game.Board.Teams[0].Pirates.Single();
+        Assert.True(ownPirate.IsInHole);
+        Assert.Equal(0, game.Board.Map[new TilePosition(2, 1)].BigCoins);
+        Assert.Equal(1, game.Board.Map[new TilePosition(2, 2)].BigCoins);
+    }
+
+    [Fact]
+    public void OneHoleWithCoinThenSecondHole_Turn_CoinStaysOnFirstHole()
+    {
+        // Arrange
+        var emptyHoleLineMap = new TwoTileMapGenerator(
+            TileParams.Empty(),
+            TileParams.Hole()
+        );
+        const int mapSize = 5;
+        const int piratesPerPlayer = 2;
+        var game = new TestGame(emptyHoleLineMap, mapSize, piratesPerPlayer);
+
+        // Act - высадка с корабля первым пиратом
+        game.Turn();
+
+        // первый пират заносит монету в единственную открытую пещеру и застревает в ней
+        game.Board.OpenTile(new Position(2, 2));
+        game.AddCoin(new TilePosition(2, 1));
+        game.SetMoveAndTurn(2, 2, withCoin: true);
+
+        // высадка с корабля вторым пиратом
+        game.Turn();
+
+        // второй пират открывает вторую пещеру
+        game.SetMoveAndTurn(3, 2);
+
+        // Assert - застрявший пират перенесён на вторую пещеру, монета осталась на первой
+        var firstPirate = game.Board.Teams[0].Pirates[0];
+        Assert.Equal(new TilePosition(3, 2), firstPirate.Position);
+        Assert.False(firstPirate.IsInHole);
+
+        Assert.Equal(1, game.Board.Map[new TilePosition(2, 2)].Coins);
+        Assert.Equal(0, game.Board.Map[new TilePosition(3, 2)].Coins);
+    }
+
+    [Fact]
+    public void OwnFridayBringsCoinInOneHoleWithEnemy_Turn_FridayStuckAndCoinInHole()
+    {
+        // Arrange - в единственной открытой пещере пират противника,
+        // свой Пятница стоит рядом с монетой
+        var emptyHoleLineMap = new TwoTileMapGenerator(
+            TileParams.Empty(),
+            TileParams.Hole()
+        );
+        var game = new TestGame(emptyHoleLineMap);
+
+        // Act - высадка с корабля на пустое поле
+        game.Turn();
+        game.Board.OpenTile(new Position(2, 2));
+        game.AddEnemyTeamAndPirate(new TilePosition(2, 2));
+        game.AddOwnTeamPirate(new TilePosition(2, 1), PirateType.Friday);
+        var friday = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Friday);
+        game.AddCoin(new TilePosition(2, 1));
+
+        // Пятница заносит монету в пещеру к сопернику
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2), friday, withCoin: true);
+
+        // Assert - Пятница жив и застрял в пещере, монета на клетке пещеры
+        Assert.Equal(new TilePosition(2, 2), friday.Position);
+        Assert.True(friday.IsInHole);
+        Assert.Null(game.Board.DeadPirates);
+        Assert.Equal(0, game.Board.Map[new TilePosition(2, 1)].Coins);
+        Assert.Equal(1, game.Board.Map[new TilePosition(2, 2)].Coins);
+    }
 }

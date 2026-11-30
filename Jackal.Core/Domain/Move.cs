@@ -7,7 +7,8 @@ namespace Jackal.Core.Domain;
 /// Ход
 /// </summary>
 [method: JsonConstructor]
-public record Move(TilePosition From, TilePosition To, Position? Prev, MoveType Type = MoveType.Usual)
+public record Move(TilePosition From, TilePosition To, Position? Prev, MoveType Type = MoveType.Usual,
+    bool IsShipMoving = false)
 {
     /// <summary>
     /// Откуда идем
@@ -32,6 +33,12 @@ public record Move(TilePosition From, TilePosition To, Position? Prev, MoveType 
     /// </summary>
     [JsonProperty]
     public readonly MoveType Type = Type;
+
+    /// <summary>
+    /// Сдвиг своего или союзного корабля
+    /// </summary>
+    [JsonProperty]
+    public readonly bool IsShipMoving = IsShipMoving;
 
     /// <summary>
     /// Использовать бутылку с ромом

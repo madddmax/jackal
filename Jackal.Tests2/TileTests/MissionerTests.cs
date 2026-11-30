@@ -794,6 +794,40 @@ public class MissionerTests
     }
 
     [Fact]
+    public void EnemyMissionerInWater_PirateWithCoinOnArrow_GetAvailableMoves_ReturnNoCoinDive()
+    {
+        // Arrange - стрелка ведёт в воду, наш пират стоит на стрелке с монетой
+        var map = new FixedMapGenerator(new Dictionary<Position, TileParams>
+        {
+            [new Position(2, 3)] = TileParams.OneArrowUp(),
+        });
+        var game = new TestGame(map);
+
+        game.Turn();
+        game.Board.OpenTile(new Position(2, 3));
+        game.AddOwnTeamPirate(new TilePosition(2, 3), PirateType.Usual);
+        game.AddCoin(new TilePosition(2, 3));
+        var diver = game.Board.Teams[0].Pirates.Single(p => p.Position == new TilePosition(2, 3));
+
+        // Assert - пока вода свободна, нырок по стрелке доступен с монетой и без монеты
+        var moves = game.GetAvailableMoves()
+            .Where(m => m.From == diver.Position)
+            .ToList();
+        Assert.Contains(moves, m => m.To.Position == new Position(2, 4) && m.WithCoin);
+        Assert.Contains(moves, m => m.To.Position == new Position(2, 4) && !m.WithCoin && !m.WithBigCoin);
+
+        // Act - в воде миссионер противника в обычном состоянии
+        game.AddEnemyTeamAndPirate(new TilePosition(2, 4), type: PirateType.Missioner);
+
+        moves = game.GetAvailableMoves()
+            .Where(m => m.From == diver.Position)
+            .ToList();
+
+        // Assert - обычного миссионера нельзя атаковать даже с монетой: хода в воду нет
+        Assert.DoesNotContain(moves, m => m.To.Position == new Position(2, 4));
+    }
+
+    [Fact]
     public void FallenMissioner_GetAvailableMoves_ReturnNoRumOnMissionerMove()
     {
         // Arrange - миссионер уже спился

@@ -75,6 +75,7 @@ export const gameSlice = createSlice({
             state.gameSettings.mapId = action.payload.mapId;
             state.pirates = action.payload.pirates;
             state.lastMoves = [];
+            state.includeMovesWithRum = false;
             state.highlight_x = 0;
             state.highlight_y = 0;
 
@@ -289,6 +290,36 @@ export const gameSlice = createSlice({
                 gameSlice.caseReducers.highlightHumanMoves(state, highlightHumanMoves({}));
             }
         },
+        // Начало хода: при включённом автовыборе персонажа, если у активного пирата нет ходов,
+        // активным становится пират, у которого ходы есть;
+        // режим рома включается, только если у активного пирата нет ходов без рома
+        // (покупка клетки за монету не в счёт - такой ход делает любой пират команды)
+        selectActivePirateByMoves: (state) => {
+            const selectors = gameSlice.getSelectors();
+            const currentTeam = state.teams.find((it) => it.id == state.stat?.currentTeamId);
+            if (!currentTeam) return;
+
+            const ownMoves = (pirateId: string) =>
+                state.lastMoves.filter((move) => !move.withBuyTile && move.from.pirateIds.includes(pirateId));
+
+            if (state.hasPirateAutoChange && ownMoves(currentTeam.activePirate).length === 0) {
+                const nextPirateId = state.lastMoves.find((move) => !move.withBuyTile)?.from.pirateIds[0];
+                const nextPirate = nextPirateId ? selectors.getPirateById(state, nextPirateId) : undefined;
+                if (nextPirateId && nextPirate) {
+                    const prevPirate = selectors.getPirateById(state, currentTeam.activePirate);
+                    if (prevPirate) prevPirate.isActive = false;
+
+                    currentTeam.activePirate = nextPirateId;
+                }
+            }
+
+            const activePirateMoves = ownMoves(currentTeam.activePirate);
+            if (activePirateMoves.length > 0) {
+                state.includeMovesWithRum = activePirateMoves.every(
+                    (move) => move.withRumBottle || move.withRumOnMissioner,
+                );
+            }
+        },
         highlightHumanMoves: (state, action: PayloadAction<HighlightHumanMovesActionProps>) => {
             const selectors = gameSlice.getSelectors();
             const currentTeam = state.teams.find((it) => it.id == state.stat?.currentTeamId)!;
@@ -303,17 +334,10 @@ export const gameSlice = createSlice({
 
             if (action.payload.moves) {
                 state.lastMoves = action.payload.moves;
-            }
 
-            if (
-                state.hasPirateAutoChange &&
-                state.lastMoves.length > 0 &&
-                !state.lastMoves.some((move) => move.from.pirateIds.includes(currentTeam.activePirate))
-            ) {
-                const prevPirate = selectors.getPirateById(state, currentTeam.activePirate);
-                if (prevPirate) prevPirate.isActive = false;
-
-                currentTeam.activePirate = state.lastMoves[0].from.pirateIds[0];
+                // начало хода: выбираем активного пирата и режим рома,
+                // дальше их меняет только пользователь
+                gameSlice.caseReducers.selectActivePirateByMoves(state);
             }
 
             const pirate = selectors.getPirateById(state, currentTeam.activePirate);
@@ -332,15 +356,17 @@ export const gameSlice = createSlice({
                     // при включенном режиме покупки клетки обычные ходы по движению не показываем
                     if (state.buyTileForCoin) return false;
 
+                    if (!move.from.pirateIds.includes(currentTeam.activePirate)) return false;
+
+                    // в режиме рома показываем только ходы за бутылку, вне режима - только ходы без рома
+                    const isRumMove = move.withRumBottle || move.withRumOnMissioner;
+                    if (isRumMove !== state.includeMovesWithRum) return false;
+
                     return (
-                        move.from.pirateIds.includes(currentTeam.activePirate) &&
-                        (!move.withRumBottle || (move.withRumBottle && state.includeMovesWithRum)) &&
-                        (!move.withRumOnMissioner ||
-                            (move.withRumOnMissioner && state.includeMovesWithRum)) &&
-                        ((pirate?.withCoin && move.withCoin) ||
-                            (pirate?.withBigCoin && move.withBigCoin) ||
-                            (pirate?.withCoin === undefined && pirate?.withBigCoin === undefined) ||
-                            (!pirate?.withCoin && !pirate?.withBigCoin && !move.withCoin && !move.withBigCoin))
+                        (pirate?.withCoin && move.withCoin) ||
+                        (pirate?.withBigCoin && move.withBigCoin) ||
+                        (pirate?.withCoin === undefined && pirate?.withBigCoin === undefined) ||
+                        (!pirate?.withCoin && !pirate?.withBigCoin && !move.withCoin && !move.withBigCoin)
                     );
                 })
                 .forEach((move) => {
@@ -356,6 +382,8 @@ export const gameSlice = createSlice({
                         isBuyTile: move.withBuyTile,
                         pirateId: move.withBuyTile ? move.from.pirateIds[0] : pirate.id,
                         prev: move.prev,
+                        level: move.to.level,
+                        isShipMoving: move.isShipMoving,
                     });
                 });
         },
@@ -551,11 +579,8 @@ export const gameSlice = createSlice({
             const curScores = state.teamScores?.find((it) => it.teamId === curTeam?.id);
             const newScores = action.payload?.find((it) => it.teamId === curTeam?.id);
 
-            if (curScores && newScores && curScores.rumBottles > newScores.rumBottles) {
-                state.includeMovesWithRum = false;
-            }
-
             // после покупки клетки за монету переключатель гасим сам
+            // (режим рома определяется по новым ходам в highlightHumanMoves)
             if (curScores && newScores && curScores.coins > newScores.coins) {
                 state.buyTileForCoin = false;
             }

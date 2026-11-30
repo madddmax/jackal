@@ -13,13 +13,15 @@ import { showMessage } from '/common/redux/commonSlice';
 import { TooltipTypes } from '/game/constants';
 import gameHub from '/game/hub/gameHub';
 import { CalcTooltipType } from '/game/logic/components/calcTooltipType';
-import { hasFreeMoney } from '/game/logic/gameLogic';
+import { getLevelNumeral, getMoveVariantImage, getRumActionImage, hasFreeMoney } from '/game/logic/gameLogic';
 import { getGameField, getGameSettings, getGameStatistics } from '/game/redux/gameSlice';
 import { AvailableMove, FieldState, GameState } from '/game/types';
 
 interface CellAvailableMove extends AvailableMove {
     img?: string;
     rotate?: number;
+    // номер уровня римской цифрой - для многоуровневых клеток
+    levelName?: string;
 }
 
 interface CellProps {
@@ -85,14 +87,22 @@ const Cell = ({ row, col, tooltipRef }: CellProps) => {
                 });
                 break;
             case TooltipTypes.SomeFields: {
-                const moves = [] as CellAvailableMove[];
-                field.availableMoves.forEach((it) => {
-                    const cell = gameState.fields[it.prev!.y][it.prev!.x];
-                    moves.push({
+                const team = gameState.teams.find((it) => it.id == gameState.currentHumanTeamId);
+                const activePirate = gameState.pirates?.find((it) => it.id == team?.activePirate);
+                const pirateField = activePirate && gameState.fields[activePirate.position.y][activePirate.position.x];
+
+                // вариант хода показываем клеткой, через которую он проходит:
+                // ход через промежуточную клетку - её изображением, сдвиг корабля и прямой ход - клеткой пирата;
+                // для многоуровневой клетки подписываем уровень, на который приводит ход
+                const moves: CellAvailableMove[] = field.availableMoves.map((it) => {
+                    const viaField = it.prev ? gameState.fields[it.prev.y][it.prev.x] : pirateField;
+                    return {
                         ...it,
-                        img: cell.image!,
-                        rotate: cell.rotate,
-                    });
+                        img: getMoveVariantImage(field, it, viaField),
+                        rotate: viaField?.rotate,
+                        levelName:
+                            field.levels.length > 1 ? getLevelNumeral(field.levels.length, it.level) : undefined,
+                    };
                 });
 
                 tooltipRef.current?.open({
@@ -100,17 +110,38 @@ const Cell = ({ row, col, tooltipRef }: CellProps) => {
                     content: (
                         <>
                             {moves.map((it) => (
-                                <img
+                                <span
+                                    key={`move-variant-${it.num}`}
                                     style={{
-                                        transform: it.rotate && it.rotate > 0 ? `rotate(${it.rotate * 90}deg)` : 'none',
                                         margin: '5px 3px',
-                                        width: pirateSize * 1.6,
-                                        height: pirateSize * 1.6,
                                         cursor: 'pointer',
+                                        display: 'inline-block',
+                                        textAlign: 'center',
+                                        color: 'black',
                                     }}
-                                    src={it.img}
                                     onClick={tooltipOnClick(it)}
-                                />
+                                >
+                                    {it.img ? (
+                                        <img
+                                            style={{
+                                                transform:
+                                                    it.rotate && it.rotate > 0 ? `rotate(${it.rotate * 90}deg)` : 'none',
+                                                width: pirateSize * 1.6,
+                                                height: pirateSize * 1.6,
+                                                cursor: 'pointer',
+                                                display: 'block',
+                                            }}
+                                            src={it.img}
+                                        />
+                                    ) : (
+                                        // прыжок в воду без сдвига корабля
+                                        <div
+                                            className="seajump"
+                                            style={{ width: pirateSize * 1.6, height: pirateSize * 1.6 }}
+                                        />
+                                    )}
+                                    {it.levelName && <div style={{ fontSize: 12 }}>{it.levelName}</div>}
+                                </span>
                             ))}
                         </>
                     ),
@@ -118,42 +149,44 @@ const Cell = ({ row, col, tooltipRef }: CellProps) => {
                 break;
             }
             case TooltipTypes.RumActions: {
-                // на клетке несколько вариантов хода, связанных с бутылкой с ромом или покупкой клетки,
-                // предлагаем выбор: использование рома на миссионере, выход за бутылку,
-                // покупку клетки за монету или обычный ход
+                // использование рома на миссионере и покупку клетки за монету всегда подтверждаем,
+                // вместе с ромом на миссионера может быть доступен выход за бутылку - предлагаем выбор;
+                // обычный ход показываем следом
                 tooltipRef.current?.open({
                     anchorSelect: `#cell_${col}_${row}`,
                     content: (
                         <>
-                            {field.availableMoves.map((it) => (
-                                <span
-                                    key={`rum-action-${it.num}`}
-                                    style={{ margin: '5px 3px', cursor: 'pointer' }}
-                                    onClick={tooltipOnClick(it)}
-                                >
-                                    {it.isRumOnMissioner ? (
-                                        <img
-                                            src="/pictures/common_missioners/missioner_1.jpg"
-                                            style={{ width: pirateSize, height: pirateSize, cursor: 'pointer' }}
-                                        />
-                                    ) : it.isRumBottle ? (
-                                        <img
-                                            src="/pictures/rum-slim.png"
-                                            style={{ width: pirateSize, height: pirateSize, cursor: 'pointer' }}
-                                        />
-                                    ) : it.isBuyTile ? (
-                                        <img
-                                            src="/pictures/ruble.png"
-                                            style={{ width: pirateSize, height: pirateSize, cursor: 'pointer' }}
-                                        />
-                                    ) : (
-                                        <GiFootprint
-                                            size={pirateSize}
-                                            style={{ color: 'dimGray', cursor: 'pointer' }}
-                                        />
-                                    )}
-                                </span>
-                            ))}
+                            {field.availableMoves.map((it) => {
+                                // выход за бутылку показываем клеткой-целью, повёрнутой как на карте
+                                const rotate = it.isRumBottle ? field.rotate : undefined;
+                                const img = getRumActionImage(field, it);
+
+                                return (
+                                    <span
+                                        key={`rum-action-${it.num}`}
+                                        style={{ margin: '5px 3px', cursor: 'pointer' }}
+                                        onClick={tooltipOnClick(it)}
+                                    >
+                                        {img ? (
+                                            <img
+                                                src={img}
+                                                style={{
+                                                    transform:
+                                                        rotate && rotate > 0 ? `rotate(${rotate * 90}deg)` : 'none',
+                                                    width: pirateSize,
+                                                    height: pirateSize,
+                                                    cursor: 'pointer',
+                                                }}
+                                            />
+                                        ) : (
+                                            <GiFootprint
+                                                size={pirateSize}
+                                                style={{ color: 'dimGray', cursor: 'pointer' }}
+                                            />
+                                        )}
+                                    </span>
+                                );
+                            })}
                         </>
                     ),
                 });

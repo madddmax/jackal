@@ -84,6 +84,9 @@ export interface AvailableMove {
         x: number;
         y: number;
     };
+    // уровень клетки, на который приводит ход
+    level: number;
+    isShipMoving: boolean;
 }
 
 export interface HighlightHumanMovesActionProps {

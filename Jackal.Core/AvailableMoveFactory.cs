@@ -41,10 +41,13 @@ public static class AvailableMoveFactory
         };
     }
 
-    public static AvailableMove UsualMove(TilePosition from, TilePosition to, TilePosition prev)
+    public static AvailableMove UsualMove(TilePosition from, TilePosition to, TilePosition prev, bool isShipMoving = false)
     {
-        var moving = new MovingAction(from, to, prev);
-        return new AvailableMove(from, to, moving);
+        var moving = new MovingAction(from, to, prev, isShipMoving);
+        return new AvailableMove(from, to, moving)
+        {
+            IsShipMoving = isShipMoving
+        };
     }
 
     public static AvailableMove CoinMove(TilePosition from, TilePosition to, TilePosition prev)
