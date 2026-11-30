@@ -39,6 +39,10 @@ public class BuyTileAction(TilePosition to) : IGameAction
         if (board.AllTiles(x => x.Type == TileType.Unknown).Any() == false)
             throw new Exception("No unknown tiles");
 
+        if (board.Map[To.Position].Type == TileType.Hole &&
+            board.AllTiles(x => x.Type == TileType.Hole).Count() == 2)
+            throw new Exception("Hole with two open holes");
+
         if (ourTeam.Coins > 0)
             ourTeam.Coins -= 1;
 

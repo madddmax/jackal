@@ -337,12 +337,18 @@ public class Game : ICompletable
             var actor = ourTeam.Pirates.FirstOrDefault(x => x.IsActive);
             if (actor != null)
             {
+                // открытых пещер на карте ровно две - купить одну из них нельзя,
+                // иначе оставшаяся станет единственной открытой пещерой
+                bool twoOpenHoles = Board.AllTiles(x => x.Type == TileType.Hole).Count() == 2;
+
                 // открытые клетки, на которых ничего не лежит и никто не стоит,
                 // неиспользованные клетки с ромом, Бен Ганном, Пятницей и миссионером,
-                // открытые с маяка, купить нельзя
+                // открытые с маяка, купить нельзя,
+                // а также пещеру, если открытых пещер на карте ровно две
                 IEnumerable<Tile> buyTiles = Board.AllTiles(x =>
                     x.Type != TileType.Unknown &&
                     x.Type != TileType.Water &&
+                    (x.Type != TileType.Hole || twoOpenHoles == false) &&
                     x.Coins == 0 &&
                     x.BigCoins == 0 &&
                     x.Levels.SelectMany(l => l.Pirates).Any() == false &&

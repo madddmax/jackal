@@ -292,4 +292,57 @@ public class BuyTileTests
         var movesWithCannabis = gameWithCannabis.GetAvailableMoves();
         Assert.Contains(movesWithCannabis, m => m.WithBuyTile && m.To == new TilePosition(2, 2));
     }
+
+    [Fact]
+    public void TwoOpenHoles_GetAvailableMoves_ReturnNoBuyTileMovesForHoles()
+    {
+        // Arrange - на карте ровно две открытые пещеры, монета на счету и клетка в колоде есть
+        var map = new FixedMapGenerator([], [TileParams.Coin(5)]);
+        map.SetTile(new Position(1, 2), TileParams.Hole());
+        map.SetTile(new Position(3, 2), TileParams.Hole());
+        var game = new TestGame(map);
+        game.Board.Teams[0].Coins = 1;
+        game.Board.OpenTile(new Position(2, 1));
+        game.Board.OpenTile(new Position(1, 2));
+        game.Board.OpenTile(new Position(3, 2));
+
+        // Act
+        var moves = game.GetAvailableMoves();
+
+        // Assert - пещеры купить нельзя, иначе оставшаяся станет единственной открытой пещерой,
+        // при этом пустую клетку купить можно и обычные ходы остались
+        Assert.DoesNotContain(moves, m => m.WithBuyTile && m.To.Position == new Position(1, 2));
+        Assert.DoesNotContain(moves, m => m.WithBuyTile && m.To.Position == new Position(3, 2));
+        Assert.Contains(moves, m => m.WithBuyTile && m.To == new TilePosition(2, 1));
+        Assert.Contains(moves, m => m.WithBuyTile == false);
+    }
+
+    [Fact]
+    public void OneOrThreeOpenHoles_GetAvailableMoves_ReturnBuyTileMovesForHoles()
+    {
+        // Arrange - запрет действует только при ровно двух открытых пещерах,
+        // при одной или трёх пещеры купить можно
+        Position[] holePositions = [new Position(1, 2), new Position(3, 2), new Position(2, 2)];
+        foreach (var holesCount in new[] { 1, 3 })
+        {
+            var map = new FixedMapGenerator([], [TileParams.Coin(5)]);
+            var game = new TestGame(map);
+            game.Board.Teams[0].Coins = 1;
+            game.Board.OpenTile(new Position(2, 1));
+            foreach (var holePosition in holePositions.Take(holesCount))
+            {
+                map.SetTile(holePosition, TileParams.Hole());
+                game.Board.OpenTile(holePosition);
+            }
+
+            // Act
+            var moves = game.GetAvailableMoves();
+
+            // Assert
+            foreach (var holePosition in holePositions.Take(holesCount))
+            {
+                Assert.Contains(moves, m => m.WithBuyTile && m.To.Position == holePosition);
+            }
+        }
+    }
 }
