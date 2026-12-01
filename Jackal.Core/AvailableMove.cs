@@ -46,7 +46,16 @@ public class AvailableMove(TilePosition from, TilePosition to, params IGameActio
     public Guid? TargetPirateId;
 
     /// <summary>
+    /// Ход идёт через проходную клетку (стрелку, коня, льда, крокодила)
+    /// </summary>
+    public bool ViaPassThrough;
+
+    /// <summary>
     /// Ход
     /// </summary>
-    public Move ToMove => new(From, To, Prev, MoveType, IsShipMoving) { TargetPirateId = TargetPirateId };
+    public Move ToMove => new(From, To, Prev, MoveType, IsShipMoving)
+    {
+        TargetPirateId = TargetPirateId,
+        ViaPassThrough = ViaPassThrough
+    };
 }

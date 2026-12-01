@@ -47,6 +47,33 @@ public record Move(TilePosition From, TilePosition To, Position? Prev, MoveType 
     public Guid? TargetPirateId { get; init; }
 
     /// <summary>
+    /// Ход идёт через проходную клетку (стрелку, коня, льда, крокодила):
+    /// с клетки, где стоит миссионер в обычном состоянии, запрещена только прямая атака.
+    /// Заполняется при генерации ходов, на равенство ходов не влияет, клиенту не передаётся
+    /// </summary>
+    [JsonIgnore]
+    public bool ViaPassThrough { get; init; }
+
+    /// <summary>
+    /// Ходы равны, если совпадают клетки, тип и цель рома:
+    /// прямой ход и ход через проходную клетку в ту же клетку - это один ход
+    /// </summary>
+    public virtual bool Equals(Move? other)
+    {
+        if (ReferenceEquals(this, other)) return true;
+        return other != null &&
+               EqualityContract == other.EqualityContract &&
+               From == other.From &&
+               To == other.To &&
+               Prev == other.Prev &&
+               Type == other.Type &&
+               IsShipMoving == other.IsShipMoving &&
+               TargetPirateId == other.TargetPirateId;
+    }
+
+    public override int GetHashCode() => HashCode.Combine(From, To, Prev, Type, IsShipMoving, TargetPirateId);
+
+    /// <summary>
     /// Использовать бутылку с ромом
     /// </summary>
     public bool WithRumBottle =>

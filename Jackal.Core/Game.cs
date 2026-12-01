@@ -389,8 +389,15 @@ public class Game : ICompletable
         foreach (var availableMove in targets)
         {
             var move = availableMove.ToMove;
-            if (result.AvailableMoves.Exists(x => x == move))
+            int existingMoveIndex = result.AvailableMoves.FindIndex(x => x == move);
+            if (existingMoveIndex >= 0)
+            {
+                // прямой ход и ход через проходную клетку в одну клетку - это один ход,
+                // но для запрета атак помним, что пройти можно и через проходную клетку
+                if (move.ViaPassThrough)
+                    result.AvailableMoves[existingMoveIndex] = move;
                 continue;
+            }
 
             result.AvailableMoves.Add(move);
             result.Actions.Add(availableMove.ActionList);

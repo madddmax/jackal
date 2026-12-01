@@ -158,6 +158,155 @@ public class MissionerTests
     }
 
     [Fact]
+    public void UsualOnMissionerCell_EnemyFridayNearby_GetAvailableMoves_ReturnNoAttackMoveForUsual()
+    {
+        // Arrange - обычный пират и миссионер на одной клетке, рядом Пятница противника
+        var game = CreateGameWithUsualAndMissionerOnLanding(
+            TileParams.Empty(), TileParams.Empty(), out var usual, out var missioner);
+        game.Board.OpenTile(new Position(2, 2));
+        game.AddEnemyTeamAndPirate(new TilePosition(2, 2), type: PirateType.Friday);
+
+        // Act
+        var moveToFriday = Assert.Single(game.GetAvailableMoves(),
+            m => m.From == usual.Position && m.To.Position == new Position(2, 2));
+
+        // Assert - ход на Пятницу предложен только миссионеру:
+        // обычный пират с клетки, где стоит миссионер, не атакует
+        Assert.Equal([missioner], game.Board.GetMoveActors(0, moveToFriday));
+        Assert.False(game.Board.CanMakeMove(usual, moveToFriday));
+        Assert.True(game.Board.CanMakeMove(missioner, moveToFriday));
+
+        // Act - ход сделан - его делает миссионер
+        game.SetMoveAndTurn(usual.Position, new TilePosition(2, 2), usual);
+
+        // Assert - погибли миссионер и Пятница, обычный пират остался на месте и не переманил Пятницу
+        Assert.Equal(new TilePosition(2, 1), usual.Position);
+        Assert.Equal(2, game.Board.DeadPirates.Count);
+        Assert.DoesNotContain(missioner, game.Board.Teams[0].Pirates);
+        Assert.Empty(game.Board.Teams[1].Pirates);
+    }
+
+    [Fact]
+    public void UsualOnMissionerCell_ArrowLeadsToEnemyFriday_GetAvailableMoves_ReturnAttackMoveForUsual()
+    {
+        // Arrange - обычный пират и миссионер в месте высадки, за стрелкой Пятница противника
+        var game = CreateGameWithUsualAndMissionerOnLanding(
+            TileParams.Empty(), TileParams.OneArrowUp(), out var usual, out var missioner);
+        game.Board.OpenTile(new Position(2, 2));
+        game.Board.OpenTile(new Position(2, 3));
+        game.AddEnemyTeamAndPirate(new TilePosition(2, 3), type: PirateType.Friday);
+
+        // Act
+        var compositeMove = Assert.Single(game.GetAvailableMoves(),
+            m => m.From == usual.Position && m.To.Position == new Position(2, 3));
+
+        // Assert - через стрелку атаковать можно: ход доступен обоим
+        Assert.Contains(usual, game.Board.GetMoveActors(0, compositeMove));
+        Assert.Contains(missioner, game.Board.GetMoveActors(0, compositeMove));
+    }
+
+    [Fact]
+    public void UsualOnMissionerCell_ArrowLeadsToAdjacentEnemyFriday_GetAvailableMoves_ReturnOneAttackMoveForBoth()
+    {
+        // Arrange - карта 7x7: обычный пират и миссионер в месте высадки,
+        // слева стрелка по диагонали вправо-вверх - она ведёт на клетку над пиратами,
+        // где стоит Пятница противника: в эту клетку есть и прямой ход, и ход через стрелку
+        var map = new FixedMapGenerator(new Dictionary<Position, TileParams>
+        {
+            [new Position(2, 1)] = TileParams.OneArrowDiagonal(),
+        });
+        var game = new TestGame(map, 7);
+        game.SetMoveAndTurn(3, 1);
+        game.AddOwnTeamPirate(new TilePosition(3, 1), PirateType.Missioner);
+        var usual = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Usual);
+        var missioner = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Missioner);
+        game.Board.OpenTile(new Position(2, 1));
+        game.Board.OpenTile(new Position(3, 2));
+        game.AddEnemyTeamAndPirate(new TilePosition(3, 2), type: PirateType.Friday);
+
+        // Act
+        var movesToFriday = game.GetAvailableMoves()
+            .Where(m => m.From == usual.Position && m.To.Position == new Position(3, 2))
+            .ToList();
+
+        // Assert - прямой ход и ход через стрелку - это один ход, и он доступен обоим:
+        // обычному пирату - через стрелку, миссионеру - напрямую
+        var move = Assert.Single(movesToFriday);
+        Assert.Contains(usual, game.Board.GetMoveActors(0, move));
+        Assert.Contains(missioner, game.Board.GetMoveActors(0, move));
+    }
+
+    [Fact]
+    public void UsualOnMissionerCell_HorseLeadsToAdjacentEnemyFriday_DirectMoveListedFirst_ReturnAttackMoveForUsual()
+    {
+        // Arrange - карта 7x7: обычный пират и миссионер в месте высадки, справа конь,
+        // его прыжок ведёт на соседнюю по диагонали клетку с Пятницей противника:
+        // в эту клетку есть и прямой ход, и ход через коня.
+        // Миссионер в списке пиратов стоит раньше обычного (так бывает у возрождённого пирата),
+        // поэтому прямой ход попадает в список ходов первым, а ход через коня - вторым
+        var map = new FixedMapGenerator(new Dictionary<Position, TileParams>
+        {
+            [new Position(4, 1)] = TileParams.Horse(),
+        });
+        var game = new TestGame(map, 7);
+        game.SetMoveAndTurn(3, 1);
+        game.AddOwnTeamPirate(new TilePosition(3, 1), PirateType.Missioner);
+        var usual = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Usual);
+        var missioner = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Missioner);
+        game.Board.Teams[0].Pirates = [missioner, usual];
+        game.Board.OpenTile(new Position(4, 1));
+        game.Board.OpenTile(new Position(2, 2));
+        game.AddEnemyTeamAndPirate(new TilePosition(2, 2), type: PirateType.Friday);
+
+        // Act
+        var movesToFriday = game.GetAvailableMoves()
+            .Where(m => m.From == usual.Position && m.To.Position == new Position(2, 2))
+            .ToList();
+
+        // Assert - ходы объединились в один, и он доступен обоим:
+        // обычному пирату - через коня, миссионеру - напрямую
+        var move = Assert.Single(movesToFriday);
+        Assert.Contains(usual, game.Board.GetMoveActors(0, move));
+        Assert.Contains(missioner, game.Board.GetMoveActors(0, move));
+    }
+
+    [Fact]
+    public void UsualAndFridayOnCell_EnemyMissionerNearby_GetAvailableMoves_ReturnNoAttackMoveForUsual()
+    {
+        // Arrange - обычный пират и Пятница в месте высадки, рядом миссионер противника в обычном состоянии
+        var game = new TestGame(new ThreeTileMapGenerator(
+            TileParams.Empty(),
+            TileParams.Empty(),
+            TileParams.Empty()
+        ));
+        game.Turn();
+        var usual = game.Board.Teams[0].Pirates.Single();
+        game.AddOwnTeamPirate(new TilePosition(2, 1), PirateType.Friday);
+        var friday = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Friday);
+        game.Board.OpenTile(new Position(2, 2));
+        game.AddEnemyTeamAndPirate(new TilePosition(2, 2), type: PirateType.Missioner);
+        var enemyMissioner = game.Board.Teams[1].Pirates.Single();
+
+        // Act
+        var moveToMissioner = Assert.Single(game.GetAvailableMoves(),
+            m => m.From == usual.Position && m.To.Position == new Position(2, 2));
+
+        // Assert - ход на миссионер предложен только Пятнице:
+        // обычный пират, напав на миссионера, погиб бы
+        Assert.Equal([friday], game.Board.GetMoveActors(0, moveToMissioner));
+        Assert.False(game.Board.CanMakeMove(usual, moveToMissioner));
+        Assert.True(game.Board.CanMakeMove(friday, moveToMissioner));
+
+        // Act - ход сделан - его делает Пятница
+        game.SetMoveAndTurn(usual.Position, new TilePosition(2, 2), usual);
+
+        // Assert - погибли Пятница и миссионер, обычный пират жив
+        Assert.Equal(new TilePosition(2, 1), usual.Position);
+        Assert.Equal(2, game.Board.DeadPirates.Count);
+        Assert.DoesNotContain(enemyMissioner, game.Board.Teams[1].Pirates);
+    }
+
+    [Fact]
     public void EnemyMissionerNearby_GetAvailableMoves_ReturnNoAttackMoveToHim()
     {
         // Arrange
@@ -441,6 +590,106 @@ public class MissionerTests
         Assert.DoesNotContain(missionerMoves, m => m.WithCoin);
         Assert.DoesNotContain(missionerMoves, m => m.WithBigCoin);
         Assert.Contains(missionerMoves, m => m.To.Position == new Position(1, 2));
+    }
+
+    [Fact]
+    public void MissionerReturnsToLandingWithCoins_GetAvailableMoves_ReturnNoCoinMoveForMissioner()
+    {
+        // Arrange - карта extended на одну команду: в месте высадки 2 монеты,
+        // ближе к центру - миссионер
+        const int mapSize = 13;
+        var landing = new Position((mapSize - 1) / 2, 1);
+        var map = new TestMapGenerator(1, mapSize, TilesPackFactory.Extended)
+            .SetTile(landing, TileParams.Coin(2))
+            .SetTile(new Position(landing.X, landing.Y + 1), TileParams.Missioner());
+        var game = new TestGame(map, mapSize);
+        var landingPosition = new TilePosition(landing);
+        var missionerPosition = new TilePosition(landing.X, landing.Y + 1);
+
+        // Act - высадка открывает 2 монеты
+        game.SetMoveAndTurn(landing.X, landing.Y);
+        var usual = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Usual);
+
+        // тем же пиратом без монеты ближе к центру - открываем миссионера
+        game.SetMoveAndTurn(landingPosition, missionerPosition, usual);
+        var missioner = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Missioner);
+
+        // пират возвращается на клетку высадки
+        game.SetMoveAndTurn(missionerPosition, landingPosition, usual);
+
+        // миссионер возвращается на клетку высадки
+        game.SetMoveAndTurn(missionerPosition, landingPosition, missioner);
+
+        var moves = game.GetAvailableMoves();
+
+        // Assert - оба героя на клетке высадки, монеты на месте, миссионер в обычном состоянии
+        Assert.Equal(landingPosition, usual.Position);
+        Assert.Equal(landingPosition, missioner.Position);
+        Assert.False(missioner.IsFallen);
+        Assert.Equal(2, game.Board.Map[landing].Coins);
+
+        // обычному пирату перенос монеты на корабль предлагается
+        var coinMoves = moves.Where(m => m.From == landingPosition && (m.WithCoin || m.WithBigCoin)).ToList();
+        Assert.Contains(coinMoves, m => m.To.Position == game.Board.Teams[0].ShipPosition);
+        Assert.All(coinMoves, m => Assert.Contains(usual, game.Board.GetMoveActors(0, m)));
+
+        // миссионеру предлагаются только ходы без монеты
+        var missionerMoves = moves.Where(m => game.Board.GetMoveActors(0, m).Contains(missioner)).ToList();
+        Assert.Contains(missionerMoves, m => m.To.Position == game.Board.Teams[0].ShipPosition);
+        Assert.DoesNotContain(missionerMoves, m => m.WithCoin);
+        Assert.DoesNotContain(missionerMoves, m => m.WithBigCoin);
+    }
+
+    [Fact]
+    public void UsualAndMissionerOnBigCoinTile_GetAvailableMoves_ReturnNoBigCoinMoveForMissioner()
+    {
+        // Arrange - обычный пират и миссионер на клетке высадки с большой монетой
+        var game = CreateGameWithUsualAndMissionerOnLanding(
+            TileParams.BigCoin(), TileParams.Empty(), out var usual, out var missioner);
+
+        // Act + Assert - большая монета на корабль доступна только обычному пирату
+        AssertCoinMovesNotForMissioner(game, usual, missioner, game.Board.Teams[0].ShipPosition);
+    }
+
+    [Fact]
+    public void UsualAndMissionerWithCoinNearBalloon_GetAvailableMoves_ReturnNoCoinMoveForMissioner()
+    {
+        // Arrange - обычный пират с монетой и миссионер в месте высадки, рядом воздушный шар
+        var game = CreateGameWithUsualAndMissionerOnLanding(
+            TileParams.Empty(), TileParams.Balloon(), out var usual, out var missioner);
+        game.Board.OpenTile(new Position(2, 2));
+        game.AddCoin(usual.Position);
+
+        // Act + Assert - ход с монетой на шар доступен только обычному пирату
+        AssertCoinMovesNotForMissioner(game, usual, missioner, new Position(2, 2));
+    }
+
+    [Fact]
+    public void UsualAndMissionerWithCoinNearCannon_GetAvailableMoves_ReturnNoCoinMoveForMissioner()
+    {
+        // Arrange - обычный пират с монетой и миссионер в месте высадки, рядом пушка
+        var game = CreateGameWithUsualAndMissionerOnLanding(
+            TileParams.Empty(), TileParams.Cannon(DirectionType.Up), out var usual, out var missioner);
+        game.Board.OpenTile(new Position(2, 2));
+        game.AddCoin(usual.Position);
+
+        // Act + Assert - ход с монетой на пушку доступен только обычному пирату
+        AssertCoinMovesNotForMissioner(game, usual, missioner, new Position(2, 2));
+    }
+
+    [Fact]
+    public void UsualAndMissionerWithCoinNearArrow_GetAvailableMoves_ReturnNoCoinMoveForMissioner()
+    {
+        // Arrange - обычный пират с монетой и миссионер в месте высадки,
+        // рядом стрелка, за ней открытая клетка
+        var game = CreateGameWithUsualAndMissionerOnLanding(
+            TileParams.Empty(), TileParams.OneArrowUp(), out var usual, out var missioner);
+        game.Board.OpenTile(new Position(2, 2));
+        game.Board.OpenTile(new Position(2, 3));
+        game.AddCoin(usual.Position);
+
+        // Act + Assert - составной ход с монетой через стрелку доступен только обычному пирату
+        AssertCoinMovesNotForMissioner(game, usual, missioner, new Position(2, 3));
     }
 
     [Fact]
@@ -1060,19 +1309,27 @@ public class MissionerTests
     [Fact]
     public void ShipAttackMove_CanMakeMove_FalseForMissioner()
     {
-        // Arrange - миссионер на нашем корабле, вражеский пловец рядом
+        // Arrange - наш корабль, рядом вражеский пловец
         var game = new TestGame(new OneTileMapGenerator(TileParams.Empty()), 7, 2);
         game.AddEnemyTeamAndPirate(new TilePosition(2, 0));
-        game.AddOwnTeamPirate(new TilePosition(3, 0), PirateType.Missioner);
-        var missioner = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Missioner);
         var usual = game.Board.Teams[0].Pirates.First(p => p.Type == PirateType.Usual);
 
         // Act - сдвиг корабля на клетку с вражеским пловцом - это атака кораблём
         var shipAttackMove = new Move(new TilePosition(3, 0), new TilePosition(2, 0), null);
 
-        // Assert - миссионер в обычном состоянии не может быть актёром такого хода
-        Assert.False(game.Board.CanMakeMove(missioner, shipAttackMove));
+        // Assert - обычный пират может быть актёром такого хода
         Assert.True(game.Board.CanMakeMove(usual, shipAttackMove));
+        Assert.Contains(game.GetAvailableMoves(), m => m.IsShipMoving && m.To.Position == new Position(2, 0));
+
+        // Arrange - миссионер в обычном состоянии на нашем корабле
+        game.AddOwnTeamPirate(new TilePosition(3, 0), PirateType.Missioner);
+        var missioner = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Missioner);
+
+        // Assert - миссионер не может быть актёром такого хода,
+        // а корабль с миссионером на борту не атакует - обычному пирату ход тоже не предлагается
+        Assert.False(game.Board.CanMakeMove(missioner, shipAttackMove));
+        Assert.False(game.Board.CanMakeMove(usual, shipAttackMove));
+        Assert.DoesNotContain(game.GetAvailableMoves(), m => m.IsShipMoving && m.To.Position == new Position(2, 0));
     }
 
     [Fact]
@@ -1454,6 +1711,50 @@ public class MissionerTests
 
         missioner = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Missioner);
         return game;
+    }
+
+    /// <summary>
+    /// Игра, где обычный пират высадился на клетку landingTile в месте высадки
+    /// и там же стоит миссионер в обычном состоянии,
+    /// центральная линия карты состоит из клеток secondLineTile
+    /// </summary>
+    private static TestGame CreateGameWithUsualAndMissionerOnLanding(
+        TileParams landingTile, TileParams secondLineTile, out Pirate usual, out Pirate missioner)
+    {
+        var game = new TestGame(new ThreeTileMapGenerator(landingTile, secondLineTile, TileParams.Empty()));
+
+        // высадка с корабля открывает клетку в месте высадки
+        game.Turn();
+        game.AddOwnTeamPirate(new TilePosition(2, 1), PirateType.Missioner);
+
+        usual = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Usual);
+        missioner = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Missioner);
+        return game;
+    }
+
+    /// <summary>
+    /// Проверить ходы с монетой (обычной и большой) с клетки, где стоят обычный пират и миссионер:
+    /// ход с монетой на клетку coinTarget предлагается обычному пирату и не предлагается миссионеру,
+    /// а тот же ход без монеты доступен обоим
+    /// </summary>
+    private static void AssertCoinMovesNotForMissioner(TestGame game, Pirate usual, Pirate missioner, Position coinTarget)
+    {
+        var moves = game.GetAvailableMoves();
+
+        // Act
+        var coinMove = Assert.Single(moves, m => m.From == usual.Position && m.To.Position == coinTarget &&
+                                                (m.WithCoin || m.WithBigCoin));
+
+        // Assert - исполнитель хода с монетой только обычный пират
+        Assert.Contains(usual, game.Board.GetMoveActors(0, coinMove));
+        Assert.DoesNotContain(missioner, game.Board.GetMoveActors(0, coinMove));
+        Assert.False(game.Board.CanMakeMove(missioner, coinMove));
+
+        // тот же путь без монеты доступен обоим
+        var plainMove = Assert.Single(moves, m => m.From == usual.Position && m.To.Position == coinTarget &&
+                                                 !m.WithCoin && !m.WithBigCoin);
+        Assert.Contains(usual, game.Board.GetMoveActors(0, plainMove));
+        Assert.Contains(missioner, game.Board.GetMoveActors(0, plainMove));
     }
 
     /// <summary>

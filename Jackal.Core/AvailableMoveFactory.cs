@@ -62,30 +62,34 @@ public static class AvailableMoveFactory
         };
     }
 
-    public static AvailableMove UsualMove(TilePosition from, TilePosition to, TilePosition prev, bool isShipMoving = false)
+    public static AvailableMove UsualMove(
+        TilePosition from, TilePosition to, TilePosition prev, bool isShipMoving = false, bool viaPassThrough = false)
     {
         var moving = new MovingAction(from, to, prev, isShipMoving);
         return new AvailableMove(from, to, moving)
         {
-            IsShipMoving = isShipMoving
+            IsShipMoving = isShipMoving,
+            ViaPassThrough = viaPassThrough
         };
     }
 
-    public static AvailableMove CoinMove(TilePosition from, TilePosition to, TilePosition prev)
+    public static AvailableMove CoinMove(TilePosition from, TilePosition to, TilePosition prev, bool viaPassThrough = false)
     {
         var movingWithCoin = new MovingWithCoinAction(from, to, prev);
         return new AvailableMove(from, to, movingWithCoin)
         {
-            MoveType = MoveType.WithCoin
+            MoveType = MoveType.WithCoin,
+            ViaPassThrough = viaPassThrough
         };
     }
     
-    public static AvailableMove BigCoinMove(TilePosition from, TilePosition to, TilePosition prev)
+    public static AvailableMove BigCoinMove(TilePosition from, TilePosition to, TilePosition prev, bool viaPassThrough = false)
     {
         var movingWithBigCoin = new MovingWithBigCoinAction(from, to, prev);
         return new AvailableMove(from, to, movingWithBigCoin)
         {
-            MoveType = MoveType.WithBigCoin
+            MoveType = MoveType.WithBigCoin,
+            ViaPassThrough = viaPassThrough
         };
     }
 }
