@@ -1,3 +1,4 @@
+using System;
 using Jackal.Core.Actions;
 using Jackal.Core.Domain;
 
@@ -14,21 +15,23 @@ public static class AvailableMoveFactory
         };
     }
 
-    public static AvailableMove RumOnMissionerMove(TilePosition from, TilePosition to)
+    public static AvailableMove RumOnMissionerMove(TilePosition from, TilePosition to, Guid targetPirateId)
     {
-        var useRumOnMissionerAction = new UseRumOnMissionerAction();
+        var useRumOnMissionerAction = new UseRumOnMissionerAction(targetPirateId);
         return new AvailableMove(from, to, useRumOnMissionerAction)
         {
-            MoveType = MoveType.WithRumOnMissioner
+            MoveType = MoveType.WithRumOnMissioner,
+            TargetPirateId = targetPirateId
         };
     }
 
-    public static AvailableMove RumOnFridayMove(TilePosition from, TilePosition to)
+    public static AvailableMove RumOnFridayMove(TilePosition from, TilePosition to, Guid targetPirateId)
     {
-        var useRumOnFridayAction = new UseRumOnFridayAction();
+        var useRumOnFridayAction = new UseRumOnFridayAction(targetPirateId);
         return new AvailableMove(from, to, useRumOnFridayAction)
         {
-            MoveType = MoveType.WithRumOnFriday
+            MoveType = MoveType.WithRumOnFriday,
+            TargetPirateId = targetPirateId
         };
     }
 

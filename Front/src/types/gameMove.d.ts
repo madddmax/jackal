@@ -19,6 +19,8 @@ interface GameMove {
     withCannabis: boolean;
     withBuyTile: boolean;
     withAirplaneStay: boolean;
+    // Пятница или миссионер, на которого тратится ром - на клетке их может быть несколько
+    targetPirateId?: string;
 }
 
 interface GameMovePosition {

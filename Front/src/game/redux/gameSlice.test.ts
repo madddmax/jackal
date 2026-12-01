@@ -1046,6 +1046,25 @@ describe('переключатель рома', () => {
         expect(result.fields[3][2].availableMoves).toEqual([expect.objectContaining({ isRumOnFriday: true })]);
     });
 
+    test('Ром на двух Пятницах на одной клетке - в подсказке два варианта, каждый со своей целью', () => {
+        const result = reducer(
+            getInitialState(),
+            highlightHumanMoves({
+                moves: [
+                    getMove(1, '200', { x: 2, y: 3 }, { withRumOnFriday: true, targetPirateId: '500' }),
+                    getMove(2, '200', { x: 2, y: 3 }, { withRumOnFriday: true, targetPirateId: '501' }),
+                ],
+            }),
+        );
+
+        // оба варианта попадают в подсказку на клетке целей, каждый ведёт на свой ход
+        expect(result.includeMovesWithRum).toBeTruthy();
+        expect(result.fields[3][2].availableMoves).toEqual([
+            expect.objectContaining({ num: 1, isRumOnFriday: true, targetPirateId: '500', pirateId: '200' }),
+            expect.objectContaining({ num: 2, isRumOnFriday: true, targetPirateId: '501', pirateId: '200' }),
+        ]);
+    });
+
     test('Покупка клетки за монету не считается ходом без рома', () => {
         const result = reducer(
             getInitialState(),

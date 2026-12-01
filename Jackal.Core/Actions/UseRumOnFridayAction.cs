@@ -5,12 +5,14 @@ using Jackal.Core.Domain;
 namespace Jackal.Core.Actions;
 
 /// <summary>
-/// Использование бутылки с ромом на Пятнице:
+/// Использование бутылки с ромом на выбранной Пятнице:
 /// бутылка тратится, Пятница исчезает,
 /// а команда получает еще один ход без возможности тратить бутылки
 /// </summary>
-public class UseRumOnFridayAction : IGameAction
+public class UseRumOnFridayAction(Guid targetPirateId) : IGameAction
 {
+    private readonly Guid TargetPirateId = targetPirateId;
+
     public void Act(Game game, Pirate pirate)
     {
         Board board = game.Board;
@@ -24,8 +26,9 @@ public class UseRumOnFridayAction : IGameAction
         if (ourTeam.RumBottles == 0 && (allyTeam == null || allyTeam.RumBottles == 0))
             throw new Exception("No rum bottles");
 
+        // на одной клетке может стоять несколько Пятниц - ром тратится на выбранную
         var friday = board.AllPirates
-            .Single(x => x.Type == PirateType.Friday);
+            .Single(x => x.Id == TargetPirateId && x.Type == PirateType.Friday);
 
         if (ourTeam.RumBottles > 0)
             ourTeam.RumBottles -= 1;

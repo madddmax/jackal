@@ -19,4 +19,5 @@ public class DrawMove
     public bool WithCannabis;
     public bool WithBuyTile;
     public bool WithAirplaneStay;
+    public Guid? TargetPirateId;
 }

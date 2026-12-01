@@ -58,14 +58,9 @@ public class BuyTileAction(TilePosition to) : IGameAction
         // потраченная монета выбывает из игры
         game.LostCoins += 1;
 
-        var newTile = board.Generator.TakeNextUnassignedTile(To.Position);
-        if (newTile.Type == TileType.Friday)
-        {
-            // клетка Пятницы попала на карту из колоды
-            game.FridayTileExists = true;
-        }
-
-        // выбранная клетка заменяется закрытой клеткой
+        // выбранная клетка заменяется закрытой клеткой из колоды -
+        // когда её откроют, она возьмётся из генератора уже с новым содержимым
+        board.Generator.TakeNextUnassignedTile(To.Position);
         board.Map[To.Position] = new Tile(TileParams.Unknown(To.Position.X, To.Position.Y));
     }
 }

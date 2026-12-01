@@ -1,6 +1,9 @@
 using System.Linq;
+using Jackal.Core;
 using Jackal.Core.Domain;
 using Jackal.Core.MapGenerator;
+using Jackal.Core.MapGenerator.TilesPack;
+using Jackal.Core.Players;
 using Xunit;
 
 namespace Jackal.Tests2.GameTests;
@@ -224,6 +227,7 @@ public class GameOverTests
 
         // Act - открываем всю карту, Пятница погибает, монета остается лежать на людоеде
         game.Board.ShowUnknownTiles();
+        game.Board.Map[new Position(2, 3)].Used = true; // Пятница появился с клетки
         game.AddOwnTeamPirate(new TilePosition(2, 2), PirateType.Friday);
         var friday = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Friday);
         game.KillPirate(friday);
@@ -249,6 +253,7 @@ public class GameOverTests
 
         // Act - открываем всю карту, монета остается лежать на людоеде у Пятницы
         game.Board.ShowUnknownTiles();
+        game.Board.Map[new Position(2, 3)].Used = true; // Пятница появился с клетки
         game.AddOwnTeamPirate(new TilePosition(2, 2), PirateType.Friday);
         game.AddCoin(new TilePosition(2, 2));
         game.Board.Teams[0].RumBottles = 1;
@@ -289,5 +294,159 @@ public class GameOverTests
         Assert.True(game.IsGameOver);
         Assert.Equal("Победа дружбы путём доминирования по золоту!", game.GameMessage);
         Assert.Equal(2, game.TurnNumber);
+    }
+
+    [Fact]
+    public void OneOfTwoFridaysKilled_CoinOnCannibal_AllTilesOpen_ReturnNoGameOver()
+    {
+        // Arrange - людоед на карте, у него стояли две Пятницы, одна из них погибла
+        var map = new FixedMapGenerator([], []);
+        map.SetTile(new Position(2, 2), TileParams.Cannibal());
+        var game = new TestGame(map);
+        game.Turn();
+        game.Board.OpenTile(new Position(2, 2));
+        game.AddOwnTeamPirate(new TilePosition(2, 2), PirateType.Friday);
+        game.AddOwnTeamPirate(new TilePosition(2, 2), PirateType.Friday);
+        var fridays = game.Board.Teams[0].Pirates.Where(p => p.Type == PirateType.Friday).ToList();
+        game.KillPirate(fridays[0]);
+
+        // Act - открываем всю карту, монета остается лежать на людоеде у живой Пятницы
+        game.Board.ShowUnknownTiles();
+        game.AddCoin(new TilePosition(2, 2));
+        game.SetMoveAndTurn(2, 0);
+
+        // Assert - одна Пятница жива, золото на людоеде может забрать <> конца игры нет
+        Assert.False(game.IsGameOver);
+
+        // Act - погибает и вторая Пятница, клетки Пятницы на карте нет
+        game.KillPirate(fridays[1]);
+        game.SetMoveAndTurn(2, 1);
+
+        // Assert - золото на людоеде недоступно = конец игры
+        Assert.True(game.IsGameOver);
+        Assert.Equal("Победа HumanPlayer путём исследования карты!", game.GameMessage);
+    }
+
+    [Fact]
+    public void FridayDeadAnotherFridayTileNotUsed_CoinOnCannibal_AllTilesOpen_ReturnNoGameOver()
+    {
+        // Arrange - людоед на карте, Пятница погиб, клетка другой Пятницы ещё не использована
+        var map = new FixedMapGenerator([], []);
+        map.SetTile(new Position(1, 2), TileParams.Friday());
+        map.SetTile(new Position(2, 2), TileParams.Cannibal());
+        map.SetTile(new Position(3, 2), TileParams.Friday());
+        var game = new TestGame(map);
+        game.Turn();
+        game.Board.OpenTile(new Position(1, 2));
+        game.AddOwnTeamPirate(new TilePosition(1, 2), PirateType.Friday);
+        var friday = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Friday);
+        game.Board.Map[new Position(1, 2)].Used = true; // Пятница появился с клетки
+        game.KillPirate(friday);
+
+        // Act - открываем всю карту, монета остается лежать на людоеде
+        game.Board.ShowUnknownTiles();
+        game.AddCoin(new TilePosition(2, 2));
+        game.SetMoveAndTurn(2, 0);
+
+        // Assert - с неиспользованной клетки может появиться новая Пятница <> конца игры нет
+        Assert.Equal(TileType.Friday, game.Board.Map[new Position(3, 2)].Type);
+        Assert.False(game.IsGameOver);
+    }
+
+    [Fact]
+    public void FridayTileBoughtOver_NoFridayTileLeft_CoinOnCannibal_ReturnGameOverByMapExploration()
+    {
+        // Arrange - людоед на карте, Пятница погиб, в колоде пустая клетка
+        var map = new FixedMapGenerator([], [TileParams.Empty()]);
+        map.SetTile(new Position(1, 2), TileParams.Friday());
+        map.SetTile(new Position(2, 2), TileParams.Cannibal());
+        var game = new TestGame(map);
+        game.Turn();
+        game.Board.OpenTile(new Position(1, 2));
+        game.AddOwnTeamPirate(new TilePosition(1, 2), PirateType.Friday);
+        var friday = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Friday);
+        game.Board.Map[new Position(1, 2)].Used = true; // Пятница появился с клетки
+        game.KillPirate(friday);
+        game.Board.Teams[0].Coins = 1;
+
+        // Act - покупаем использованную клетку Пятницы, на её место из колоды приходит пустая клетка
+        game.BuyTileAndTurn(1, 2);
+
+        // Assert - клетка Пятницы ушла с карты
+        Assert.Equal(TileType.Unknown, game.Board.Map[new Position(1, 2)].Type);
+
+        // Act - открываем всю карту, монета остается лежать на людоеде
+        game.Board.ShowUnknownTiles();
+        Assert.Equal(TileType.Empty, game.Board.Map[new Position(1, 2)].Type);
+        game.AddCoin(new TilePosition(2, 2));
+        game.SetMoveAndTurn(2, 0);
+
+        // Assert - Пятницы и клетки Пятницы на карте нет - золото на людоеде недоступно = конец игры
+        Assert.True(game.IsGameOver);
+        Assert.Equal("Победа HumanPlayer путём исследования карты!", game.GameMessage);
+    }
+
+    [Fact]
+    public void FridayTileFromDeckAfterBuy_NoActiveFriday_CoinOnCannibal_ReturnNoGameOver()
+    {
+        // Arrange - людоед на карте, клетки Пятницы нет, в колоде осталась клетка Пятницы
+        var map = new FixedMapGenerator([], [TileParams.Friday()]);
+        map.SetTile(new Position(2, 2), TileParams.Cannibal());
+        var game = new TestGame(map);
+        game.Turn();
+        game.Board.OpenTile(new Position(1, 2));
+        game.Board.Teams[0].Coins = 1;
+
+        // Act - покупаем пустую клетку, из колоды приходит закрытая клетка Пятницы
+        game.BuyTileAndTurn(1, 2);
+        game.Board.ShowUnknownTiles();
+        game.AddCoin(new TilePosition(2, 2));
+        game.SetMoveAndTurn(2, 0);
+
+        // Assert - на карте есть неиспользованная клетка Пятницы <> конца игры нет
+        Assert.Equal(TileType.Friday, game.Board.Map[new Position(1, 2)].Type);
+        Assert.False(game.IsGameOver);
+    }
+
+    [Fact]
+    public void ImbalancePack_BotsPlayFullGame_GameIsOver()
+    {
+        // Arrange - партия ботов на несбалансированном наборе, на карте по несколько Пятниц и миссионеров
+        const int mapSize = 9;
+        var mapId = Enumerable.Range(1, 50)
+            .First(id => CountHeroTiles(new RandomMapGenerator(id, mapSize, TilesPackFactory.Imbalance), mapSize) >= 2);
+        var map = new RandomMapGenerator(mapId, mapSize, TilesPackFactory.Imbalance);
+
+        IPlayer[] players = [new VeryEasyPlayer(), new VeryEasyPlayer()];
+        var game = new Game(new GameRequest(mapSize, map, players));
+
+        // Act - боты играют до конца партии
+        for (var turn = 0; turn < 2000 && game.IsGameOver == false; turn++)
+        {
+            game.Turn();
+        }
+
+        // Assert - партия доиграна до конца, без исключений при нескольких героях на карте
+        Assert.True(game.IsGameOver);
+    }
+
+    /// <summary>
+    /// Число клеток Пятницы и миссионера на карте
+    /// </summary>
+    private static int CountHeroTiles(IMapGenerator map, int mapSize)
+    {
+        var count = 0;
+        for (var x = 1; x <= mapSize - 2; x++)
+        {
+            for (var y = 1; y <= mapSize - 2; y++)
+            {
+                var position = new Position(x, y);
+                if (Utils.InCorners(position, 1, mapSize - 2))
+                    continue;
+                if (map.GetNext(position).Type is TileType.Friday or TileType.Missioner)
+                    count++;
+            }
+        }
+        return count;
     }
 }

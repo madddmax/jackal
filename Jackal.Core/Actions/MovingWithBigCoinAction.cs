@@ -51,7 +51,7 @@ internal class MovingWithBigCoinAction(TilePosition from, TilePosition to, TileP
         {
             // монета на людоеде остается, так как Пятница теперь реализован
             targetTileLevel.BigCoins++;
-            if (game.FridayWasFound == false || game.FridayWasKilled)
+            if (game.FridayIsActive == false)
                 game.LastActionTurnNumber = game.TurnNumber;
         }
         else

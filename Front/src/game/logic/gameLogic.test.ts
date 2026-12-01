@@ -9,7 +9,7 @@ import reducer, {
     setCurrentHumanTeam,
 } from '../redux/gameSlice';
 import { getMapData } from '../redux/mapDataForTests';
-import { getLevelNumeral, getMoveVariantImage, getRumActionImage } from '../logic/gameLogic';
+import { getLevelNumeral, getMoveVariantImage, getRumActionImage, getRumTarget } from '../logic/gameLogic';
 import { AvailableMove, FieldState, GameState } from '../types';
 import { GameTeamResponse } from '../types/gameSaga';
 import { CalcTooltipType } from './components/calcTooltipType';
@@ -163,6 +163,32 @@ describe('варианты хода в подсказке выбора', () => {
         expect(getRumActionImage(field, getAvailableMove(3, { isRumBottle: true }))).toEqual('empty.png');
         expect(getRumActionImage(field, getAvailableMove(4, { isBuyTile: true }))).toEqual('/pictures/land_sale.png');
         expect(getRumActionImage(field, getAvailableMove(5))).toBeUndefined();
+    });
+
+    test('Цель рома - фотография героя с карты, пока героя нет в состоянии - типовая картинка', () => {
+        const field: FieldState = { tileType: 'empty', image: 'empty.png', levels: [], availableMoves: [] };
+        const friday: GamePirate = {
+            id: '500',
+            teamId: testTeamId,
+            photo: 'commonfridays/friday_2.jpg',
+            photoId: 2,
+            name: 'Крысобелка',
+            type: Constants.pirateTypes.Friday,
+            position: { level: 0, x: 2, y: 3 },
+        };
+        const state = getState([...testPirates, friday]);
+
+        // цель находится по идентификатору из хода
+        const rumMove = getAvailableMove(2, { isRumOnFriday: true, targetPirateId: '500' });
+        expect(getRumTarget(state, rumMove)).toEqual(friday);
+        expect(getRumActionImage(field, rumMove, friday)).toEqual('/pictures/commonfridays/friday_2.jpg');
+
+        // цель не найдена или ход без цели - типовая картинка
+        expect(
+            getRumTarget(state, getAvailableMove(3, { isRumOnFriday: true, targetPirateId: '999' })),
+        ).toBeUndefined();
+        expect(getRumTarget(state, getAvailableMove(4, { isRumOnFriday: true }))).toBeUndefined();
+        expect(getRumActionImage(field, rumMove, undefined)).toEqual('/pictures/commonfridays/friday_1.jpg');
     });
 });
 

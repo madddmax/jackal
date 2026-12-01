@@ -1,3 +1,4 @@
+using System;
 using Jackal.Core.Actions;
 using Jackal.Core.Domain;
 
@@ -40,7 +41,12 @@ public class AvailableMove(TilePosition from, TilePosition to, params IGameActio
     public bool IsShipMoving;
 
     /// <summary>
+    /// ИД пирата-цели (Пятницы или миссионера), на которого тратится ром
+    /// </summary>
+    public Guid? TargetPirateId;
+
+    /// <summary>
     /// Ход
     /// </summary>
-    public Move ToMove => new(From, To, Prev, MoveType, IsShipMoving);
+    public Move ToMove => new(From, To, Prev, MoveType, IsShipMoving) { TargetPirateId = TargetPirateId };
 }

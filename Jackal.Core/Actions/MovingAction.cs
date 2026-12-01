@@ -365,18 +365,21 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
                 .ToList();
 
             // обычного миссионера нельзя атаковать:
-            // напавший на него случайно погибает, а Пятница - вместе с миссионером
-            var enemyNormalMissioner = enemyPirates
-                .FirstOrDefault(x => x is { Type: PirateType.Missioner, IsFallen: false });
-            if (enemyNormalMissioner != null && targetTile.Type != TileType.Jungle)
+            // напавший на него случайно погибает,
+            // а Пятница - вместе со всеми Пятницами и миссионерами в обычном состоянии на клетке
+            bool targetHasEnemyNormalMissioner = enemyPirates
+                .Any(x => x is { Type: PirateType.Missioner, IsFallen: false });
+            if (targetHasEnemyNormalMissioner && targetTile.Type != TileType.Jungle)
             {
-                game.KillPirate(pirate);
-
                 if (pirate.Type == PirateType.Friday)
                 {
-                    game.KillPirate(enemyNormalMissioner);
+                    // Пятница атакует миссионера - на клетке погибают все Пятницы
+                    // и все миссионеры в обычном состоянии
+                    game.KillFridaysAndNormalMissioners(targetTileLevel.Pirates);
+                    return;
                 }
 
+                game.KillPirate(pirate);
                 return;
             }
 
@@ -390,15 +393,19 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
             }
 
             // миссионер в обычном состоянии не умеет атаковать:
-            // оказавшись на клетке с врагами, он гибнет вместе с врагом-Пятницей
+            // оказавшись на клетке с врагами, он гибнет,
+            // а вместе с врагом-Пятницей - на клетке погибают все Пятницы
+            // и все миссионеры в обычном состоянии
             if (pirate is { Type: PirateType.Missioner, IsFallen: false } &&
                 enemyPirates.Count > 0 &&
                 targetTile.Type != TileType.Jungle)
             {
-                var enemyFriday = enemyPirates.FirstOrDefault(x => x.Type == PirateType.Friday);
-                if (enemyFriday != null)
+                if (enemyPirates.Any(x => x.Type == PirateType.Friday))
                 {
-                    game.KillPirate(enemyFriday);
+                    // миссионер атакует Пятницу - на клетке погибают все Пятницы
+                    // и все миссионеры в обычном состоянии
+                    game.KillFridaysAndNormalMissioners(targetTileLevel.Pirates);
+                    return;
                 }
 
                 game.KillPirate(pirate);

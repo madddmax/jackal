@@ -41,6 +41,12 @@ public record Move(TilePosition From, TilePosition To, Position? Prev, MoveType 
     public readonly bool IsShipMoving = IsShipMoving;
 
     /// <summary>
+    /// ИД пирата-цели (Пятницы или миссионера), на которого тратится ром
+    /// </summary>
+    [JsonProperty]
+    public Guid? TargetPirateId { get; init; }
+
+    /// <summary>
     /// Использовать бутылку с ромом
     /// </summary>
     public bool WithRumBottle =>

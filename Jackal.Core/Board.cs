@@ -475,7 +475,7 @@ public class Board
     /// Единственная открытая пещера на карте -
     /// герои разных команд могут находиться в ней, не атакуя друг друга
     /// </summary>
-    private bool IsSingleOpenHole(Position position) =>
+    public bool IsSingleOpenHole(Position position) =>
         Map[position].Type == TileType.Hole &&
         AllTiles(x => x.Type == TileType.Hole).Count() == 1;
 

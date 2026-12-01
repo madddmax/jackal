@@ -385,6 +385,7 @@ export const gameSlice = createSlice({
                         isRumOnFriday: move.withRumOnFriday,
                         isBuyTile: move.withBuyTile,
                         isAirplaneStay: move.withAirplaneStay,
+                        targetPirateId: move.targetPirateId,
                         pirateId: move.withBuyTile ? move.from.pirateIds[0] : pirate.id,
                         prev: move.prev,
                         level: move.to.level,

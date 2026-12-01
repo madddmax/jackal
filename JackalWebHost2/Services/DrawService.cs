@@ -110,6 +110,8 @@ public class DrawService : IDrawService
                 WithBuyTile = move.WithBuyTile,
                 WithAirplaneStay = move.WithAirplaneStay,
                 IsShipMoving = move.IsShipMoving,
+                // Пятница или миссионер, на которого тратится ром - на клетке их может быть несколько
+                TargetPirateId = move.TargetPirateId,
                 From = new PiratePosition
                 {
                     PirateIds = pirateIds,

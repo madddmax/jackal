@@ -13,7 +13,13 @@ import { showMessage } from '/common/redux/commonSlice';
 import { TooltipTypes } from '/game/constants';
 import gameHub from '/game/hub/gameHub';
 import { CalcTooltipType } from '/game/logic/components/calcTooltipType';
-import { getLevelNumeral, getMoveVariantImage, getRumActionImage, hasFreeMoney } from '/game/logic/gameLogic';
+import {
+    getLevelNumeral,
+    getMoveVariantImage,
+    getRumActionImage,
+    getRumTarget,
+    hasFreeMoney,
+} from '/game/logic/gameLogic';
 import { getGameField, getGameSettings, getGameStatistics } from '/game/redux/gameSlice';
 import { AvailableMove, FieldState, GameState } from '/game/types';
 
@@ -186,6 +192,8 @@ const Cell = ({ row, col, tooltipRef }: CellProps) => {
             case TooltipTypes.RumActions: {
                 // использование рома на миссионере или Пятнице и покупку клетки за монету всегда подтверждаем,
                 // вместе с ромом на миссионера может быть доступен выход за бутылку - предлагаем выбор;
+                // на клетке может быть несколько Пятниц или миссионеров - каждой цели рома свой вариант:
+                // фотография героя с рамкой цвета его команды и его имя;
                 // обычный ход показываем следом
                 tooltipRef.current?.open({
                     anchorSelect: `#cell_${col}_${row}`,
@@ -194,12 +202,24 @@ const Cell = ({ row, col, tooltipRef }: CellProps) => {
                             {field.availableMoves.map((it) => {
                                 // выход за бутылку показываем клеткой-целью, повёрнутой как на карте
                                 const rotate = it.isRumBottle ? field.rotate : undefined;
-                                const img = getRumActionImage(field, it);
+                                const target = getRumTarget(gameState, it);
+                                const img = getRumActionImage(field, it, target);
+                                // для многоуровневой клетки подписываем уровень, на котором стоит цель
+                                const levelName =
+                                    target && field.levels.length > 1
+                                        ? getLevelNumeral(field.levels.length, it.level)
+                                        : undefined;
 
                                 return (
                                     <span
                                         key={`rum-action-${it.num}`}
-                                        style={{ margin: '5px 3px', cursor: 'pointer' }}
+                                        style={{
+                                            margin: '5px 3px',
+                                            cursor: 'pointer',
+                                            display: 'inline-block',
+                                            textAlign: 'center',
+                                            color: 'black',
+                                        }}
                                         onClick={tooltipOnClick(it)}
                                     >
                                         {img ? (
@@ -211,6 +231,11 @@ const Cell = ({ row, col, tooltipRef }: CellProps) => {
                                                     width: pirateSize,
                                                     height: pirateSize,
                                                     cursor: 'pointer',
+                                                    // цель рома показываем как пирата на карте - с рамкой цвета команды
+                                                    borderRadius: target ? '50%' : undefined,
+                                                    border: target
+                                                        ? `3px ${target.backgroundColor || 'transparent'} solid`
+                                                        : undefined,
                                                 }}
                                             />
                                         ) : (
@@ -218,6 +243,12 @@ const Cell = ({ row, col, tooltipRef }: CellProps) => {
                                                 size={pirateSize}
                                                 style={{ color: 'dimGray', cursor: 'pointer' }}
                                             />
+                                        )}
+                                        {target && (
+                                            <div style={{ fontSize: 12 }}>
+                                                {target.name}
+                                                {levelName && ` ${levelName}`}
+                                            </div>
                                         )}
                                     </span>
                                 );

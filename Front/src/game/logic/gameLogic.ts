@@ -1,4 +1,4 @@
-import { AvailableMove, FieldState } from '../types';
+import { AvailableMove, FieldState, GameState } from '../types';
 import { GameLevel } from '../types/gameContent';
 import { LevelInfoResponse } from '../types/gameSaga';
 import girlsMap from './components/girlsMap';
@@ -33,13 +33,24 @@ export const getMoveVariantImage = (
     return viaField?.image;
 };
 
-// Картинка варианта хода в подсказке выбора: использование рома на миссионере - миссионер,
-// на Пятницу - Пятница, выход за бутылку - клетка, на которую ход ведёт,
+// Цель использования рома - Пятница или миссионер, на которого тратится бутылка:
+// на одной клетке их может быть несколько, каждый вариант хода указывает своего героя
+export const getRumTarget = (state: GameState, move: AvailableMove): GamePirate | undefined => {
+    if (move.targetPirateId == undefined) return undefined;
+    return state.pirates?.find((it) => it.id == move.targetPirateId);
+};
+
+// Фото героя-цели как на карте; пока героя нет в состоянии (например, после перезагрузки) - типовая картинка
+const getRumTargetPhoto = (target: GamePirate | undefined, defaultPhoto: string): string =>
+    target?.photo ? `/pictures/${target.photo}` : defaultPhoto;
+
+// Картинка варианта хода в подсказке выбора: использование рома на миссионере - фото цели-миссионера,
+// на Пятницу - фото цели-Пятницы, выход за бутылку - клетка, на которую ход ведёт,
 // покупка клетки за монету - договор купли-продажи (та же картинка, что на переключателе покупки);
 // обычный ход показывается следом (без картинки)
-export const getRumActionImage = (field: FieldState, move: AvailableMove): string | undefined => {
-    if (move.isRumOnMissioner) return '/pictures/common_missioners/missioner_1.jpg';
-    if (move.isRumOnFriday) return '/pictures/commonfridays/friday_1.jpg';
+export const getRumActionImage = (field: FieldState, move: AvailableMove, target?: GamePirate): string | undefined => {
+    if (move.isRumOnMissioner) return getRumTargetPhoto(target, '/pictures/common_missioners/missioner_1.jpg');
+    if (move.isRumOnFriday) return getRumTargetPhoto(target, '/pictures/commonfridays/friday_1.jpg');
     if (move.isRumBottle) return field.image;
     if (move.isBuyTile) return '/pictures/land_sale.png';
     return undefined;
