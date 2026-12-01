@@ -164,9 +164,20 @@ public class GameService : IGameService
                 throw new PlayerNotFoundException();
             }
 
-            if (request.MoveNum.HasValue)
+            // если ходов нет, ход пропускается;
+            // иначе номер хода обязателен и должен быть из списка доступных ходов,
+            // без проверки повторился бы номер с прошлого хода этого игрока
+            var availableMoves = game.GetAvailableMoves();
+            if (availableMoves.Count > 0)
             {
-                humanPlayer.SetMove(request.MoveNum.Value, request.PirateId);
+                if (request.MoveNum is not int moveNum ||
+                    moveNum < 0 ||
+                    moveNum >= availableMoves.Count)
+                {
+                    throw new InvalidMoveException();
+                }
+
+                humanPlayer.SetMove(moveNum, request.PirateId);
             }
         }
 

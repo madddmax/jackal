@@ -108,9 +108,8 @@ public class Game : ICompletable
     {
         var result = GetAvailableMoves(CurrentTeamId);
 
-        NeedSubTurnPirate = null;
-        PrevSubTurnPosition = null;
-
+        int moveNum = 0;
+        Guid? pirateId = null;
         if (result.AvailableMoves.Count > 0)
         {
             // есть возможные ходы
@@ -122,8 +121,21 @@ public class Game : ICompletable
                 UserId = Board.Teams[CurrentPlayerIndex].UserId,
                 PlayerName = Board.Teams[CurrentPlayerIndex].PlayerName
             };
-            var (moveNum, pirateId) = CurrentPlayer.OnMove(gameState);
+            (moveNum, pirateId) = CurrentPlayer.OnMove(gameState);
 
+            // номер хода проверяем до любого изменения состояния игры:
+            // иначе при неверном номере сбросится принудительное продолжение хода
+            if (moveNum < 0 || moveNum >= result.AvailableMoves.Count)
+            {
+                throw new ArgumentOutOfRangeException(nameof(moveNum), moveNum, "Move number is out of available moves range");
+            }
+        }
+
+        NeedSubTurnPirate = null;
+        PrevSubTurnPosition = null;
+
+        if (result.AvailableMoves.Count > 0)
+        {
             var move = result.AvailableMoves[moveNum];
             var currentTeamPirates = Board.GetMoveActors(CurrentTeamId, move);
 
