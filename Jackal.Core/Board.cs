@@ -594,28 +594,35 @@ public class Board
     }
 
     /// <summary>
+    /// Может ли герой потратить бутылку с ромом на Пятнице или миссионере:
+    /// любой герой команды, кроме самой Пятницы и миссионера в обычном состоянии, -
+    /// в том числе стоящий в ловушке и пьяный,
+    /// но не застрявший в пещере
+    /// </summary>
+    public static bool CanSpendRumOnHero(Pirate pirate) =>
+        pirate.IsInHole == false &&
+        pirate.Type != PirateType.Friday &&
+        pirate is not { Type: PirateType.Missioner, IsFallen: false };
+
+    /// <summary>
     /// Может ли пират выполнить ход
     /// </summary>
     public bool CanMakeMove(Pirate pirate, Move move)
     {
-        if (pirate.IsDrunk || pirate.IsInHole || pirate.Position != move.From)
+        // пьяный герой не ходит, но бутылку на Пятнице или миссионере потратить может
+        bool isRumOnHero = move.WithRumOnFriday || move.WithRumOnMissioner;
+
+        if ((pirate.IsDrunk && !isRumOnHero) || pirate.IsInHole || pirate.Position != move.From)
             return false;
 
         // нового пирата на деревне может выставить только обычный пират
         if (move.WithRespawn && pirate.Type != PirateType.Usual)
             return false;
 
-        // бутылку на миссионера могут потратить обычный пират и Бен Ганн
-        if (move.WithRumOnMissioner)
-            return pirate.IsInTrap == false &&
-                   pirate.Type is PirateType.Usual or PirateType.BenGunn;
-
-        // бутылку на Пятницу может потратить любой герой, кроме самой Пятницы
-        // и миссионера в обычном состоянии
-        if (move.WithRumOnFriday)
-            return pirate.IsInTrap == false &&
-                   pirate.Type != PirateType.Friday &&
-                   pirate is not { Type: PirateType.Missioner, IsFallen: false };
+        // бутылку на Пятницу или миссионера может потратить любой герой команды,
+        // кроме самой Пятницы и миссионера в обычном состоянии
+        if (isRumOnHero)
+            return CanSpendRumOnHero(pirate);
 
         // клетку за монету покупает любой пират команды, сама покупка его не перемещает
         if (move.WithBuyTile)

@@ -1210,7 +1210,7 @@ public class MissionerTests
     }
 
     [Fact]
-    public void TrappedPirate_GetAvailableMoves_ReturnNoRumOnMissionerMove()
+    public void TrappedPirateNearMissioner_GetAvailableMoves_ReturnRumOnMissionerMove()
     {
         // Arrange - обычный пират в ловушке рядом с миссионером
         var game = new TestGame(new ThreeTileMapGenerator(
@@ -1222,17 +1222,138 @@ public class MissionerTests
         // высадка с корабля и заход в ловушку
         game.Turn();
         game.SetMoveAndTurn(2, 2);
-        Assert.True(game.Board.Teams[0].Pirates.Single().IsInTrap);
+        var trapped = game.Board.Teams[0].Pirates.Single();
+        Assert.True(trapped.IsInTrap);
 
         // миссионер на соседней клетке
         game.AddOwnTeamPirate(new TilePosition(2, 1), PirateType.Missioner);
+        var missioner = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Missioner);
         game.Board.Teams[0].RumBottles = 1;
 
         // Act
         var moves = game.GetAvailableMoves();
 
-        // Assert - пират в ловушке не может потратить бутылку на миссионера
-        Assert.DoesNotContain(moves, m => m.WithRumOnMissioner);
+        // Assert - пират в ловушке может потратить бутылку на миссионера
+        var rumMove = Assert.Single(moves, m => m.WithRumOnMissioner);
+        Assert.Equal(new TilePosition(2, 2), rumMove.From);
+        Assert.Equal(new TilePosition(2, 1), rumMove.To);
+        Assert.Equal(missioner.Id, rumMove.TargetPirateId);
+        Assert.True(game.Board.CanMakeMove(trapped, rumMove));
+    }
+
+    [Fact]
+    public void DrunkPirateUsesRumOnMissioner_Turn_MissionerFallsAndTeamGetsExtraTurn()
+    {
+        // Arrange - обычный пират на бочке с ромом, миссионер на соседней клетке, у команды бутылка
+        var game = new TestGame(new ThreeTileMapGenerator(
+            TileParams.Empty(),
+            TileParams.RumBarrel(),
+            TileParams.Empty()
+        ), piratesPerPlayer: 2);
+
+        // высадка с корабля и заход на бочку
+        game.Turn();
+        game.SetMoveAndTurn(2, 2);
+        var drunk = game.Board.Teams[0].Pirates.Single(p => p.IsDrunk);
+
+        // миссионер на соседней клетке
+        game.AddOwnTeamPirate(new TilePosition(2, 1), PirateType.Missioner);
+        var missioner = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Missioner);
+        game.Board.Teams[0].RumBottles = 1;
+
+        // Act - пьяный пират тратит бутылку на миссионера
+        var moves = game.GetAvailableMoves();
+        var rumMove = Assert.Single(moves, m => m.From == new TilePosition(2, 2));
+        Assert.True(rumMove.WithRumOnMissioner);
+        Assert.Equal(missioner.Id, rumMove.TargetPirateId);
+
+        var turnNumberBefore = game.TurnNumber;
+        game.Turn(moves.IndexOf(rumMove), drunk.Id);
+
+        // Assert - миссионер спился, бутылка потрачена, пират остался пьяным,
+        // очередь хода не меняется - та же команда ходит снова
+        Assert.True(missioner.IsFallen);
+        Assert.Equal(0, game.Board.Teams[0].RumBottles);
+        Assert.True(drunk.IsDrunk);
+        Assert.Equal(turnNumberBefore, game.TurnNumber);
+
+        // Act - дополнительный ход: второй пират высаживается
+        game.SetMoveAndTurn(2, 1);
+
+        // Assert - после дополнительного хода очередь ушла дальше, пьяный протрезвел
+        Assert.Equal(turnNumberBefore + 1, game.TurnNumber);
+        Assert.False(drunk.IsDrunk);
+    }
+
+    [Fact]
+    public void FallenMissionerNearMissioner_GetAvailableMoves_ReturnRumOnMissionerMove()
+    {
+        // Arrange - спившийся миссионер на бочке, обычный пират в месте высадки,
+        // у команды бутылка
+        var game = CreateGameWithMissioner(TileParams.RumBarrel(), out var fallen);
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2), fallen);
+        Assert.True(fallen.IsFallen);
+
+        game.SetMoveAndTurn(2, 1);
+        Assert.False(fallen.IsDrunk);
+
+        // обычный миссионер рядом со спившимся, в двух клетках от обычного пирата
+        game.Board.OpenTile(new Position(2, 3));
+        game.AddOwnTeamPirate(new TilePosition(2, 3), PirateType.Missioner);
+        var missioner = game.Board.Teams[0].Pirates.Single(p => p is { Type: PirateType.Missioner, IsFallen: false });
+        game.Board.Teams[0].RumBottles = 1;
+
+        // Act
+        var moves = game.GetAvailableMoves();
+
+        // Assert - спившийся миссионер играет как обычный пират
+        // и может потратить бутылку на другом миссионере
+        var rumMove = Assert.Single(moves, m => m.WithRumOnMissioner);
+        Assert.Equal(new TilePosition(2, 2), rumMove.From);
+        Assert.Equal(new TilePosition(2, 3), rumMove.To);
+        Assert.Equal(missioner.Id, rumMove.TargetPirateId);
+        Assert.True(game.Board.CanMakeMove(fallen, rumMove));
+    }
+
+    [Fact]
+    public void TrappedPirateNearEnemyMissioner_NoUsualMoves_GetAvailableMoves_ReturnNoRumOnMissionerMove()
+    {
+        // Arrange - обычный пират в ловушке, рядом миссионер противника, у команды бутылка:
+        // других ходов, кроме выходов из ловушки за бутылку, у команды нет
+        var game = new TestGame(new ThreeTileMapGenerator(
+            TileParams.Empty(),
+            TileParams.Trap(),
+            TileParams.Empty()
+        ));
+
+        // высадка с корабля и заход в ловушку
+        game.Turn();
+        game.SetMoveAndTurn(2, 2);
+        Assert.True(game.Board.Teams[0].Pirates.Single().IsInTrap);
+
+        // миссионер противника на соседней клетке
+        game.Board.OpenTile(new Position(1, 2));
+        game.AddEnemyTeamAndPirate(new TilePosition(1, 2), type: PirateType.Missioner);
+        game.Board.Teams[0].RumBottles = 1;
+
+        // Act
+        var moves = game.GetAvailableMoves();
+
+        // Assert - за бутылку предлагаются только выходы из ловушки:
+        // обычных ходов у команды нет, тратить бутылку на миссионера нельзя
+        Assert.NotEmpty(moves);
+        Assert.All(moves, m => Assert.True(m.WithRumBottle));
+
+        // Arrange - на корабль встаёт второй пират
+        game.AddOwnTeamPirate(new TilePosition(2, 0), PirateType.Usual);
+
+        // Act
+        moves = game.GetAvailableMoves();
+
+        // Assert - у команды появились обычные ходы, ром на миссионера предлагается
+        Assert.Contains(moves, m => m.WithRumBottle);
+        Assert.Contains(moves, m => m.WithRumOnMissioner);
+        Assert.Contains(moves, m => !m.WithRumBottle && !m.WithRumOnMissioner);
     }
 
     [Fact]

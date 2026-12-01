@@ -219,6 +219,12 @@ public class Game : ICompletable
     {
         var result = new AvailableMoveResult();
         var targets = new List<AvailableMove>();
+
+        // обычные ходы команды (без бутылки рома) и ходы с бутылкой на Пятнице или миссионере
+        // собираем отдельно: вторые попадают в общий список между ходами за бутылку и обычными ходами,
+        // но только если у команды есть обычные ходы
+        var usualTargets = new List<AvailableMove>();
+        var rumOnHeroTargets = new List<AvailableMove>();
             
         Team ourTeam = Board.Teams[teamId];
         Team? allyTeam = ourTeam.AllyTeamId.HasValue 
@@ -267,7 +273,10 @@ public class Game : ICompletable
             }
         }
 
-        // использование бутылки с ромом на миссионере в обычном состоянии,
+        // использование бутылки с ромом на миссионере в обычном состоянии -
+        // только в начале хода команды: не в продолжении составного хода,
+        // не в дополнительном ходе после использования рома и не в ход за чужую команду при траве, -
+        // и только если у команды есть обычные ходы;
         // миссионеров на карте может быть несколько, каждый из них может быть как своей, так и чужой команды,
         // застрявшие в пещере герои не могут ни тратить ром, ни получать его
         if (SubTurn.CannabisTurnCount == 0 &&
@@ -279,22 +288,22 @@ public class Game : ICompletable
                 .Where(x => x is { Type: PirateType.Missioner, IsFallen: false, IsInHole: false });
             foreach (var missioner in missioners)
             {
-                // бутылку на миссионера могут потратить обычный пират и Бен Ганн,
-                // находящиеся на той же клетке (без учета уровней) или на соседней клетке
+                // бутылку на миссионера может потратить любой герой команды, кроме Пятницы
+                // и миссионера в обычном состоянии, -
+                // находящийся на той же клетке (без учета уровней) или на соседней клетке
                 IEnumerable<Pirate> piratesNearMissioner = ourTeam.Pirates
-                    .Where(x => x.IsActive)
-                    .Where(x => x.Type is PirateType.Usual or PirateType.BenGunn)
-                    .Where(x => x.IsInTrap == false)
-                    .Where(x => x.IsInHole == false)
+                    .Where(Board.CanSpendRumOnHero)
                     .Where(x => Board.Distance(x.Position.Position, missioner.Position.Position) <= 1);
                 foreach (var pirate in piratesNearMissioner)
                 {
-                    targets.Add(AvailableMoveFactory.RumOnMissionerMove(pirate.Position, missioner.Position, missioner.Id));
+                    rumOnHeroTargets.Add(AvailableMoveFactory.RumOnMissionerMove(pirate.Position, missioner.Position, missioner.Id));
                 }
             }
         }
 
-        // использование бутылки с ромом на Пятнице: бутылка тратится, выбранная Пятница исчезает,
+        // использование бутылки с ромом на Пятнице: бутылка тратится, выбранная Пятница исчезает, -
+        // только в начале хода команды и только если у команды есть обычные ходы,
+        // как и использование рома на миссионере;
         // Пятниц на карте может быть несколько, каждая из них может быть как своей (дружественной),
         // так и чужой команды,
         // застрявшие в пещере герои не могут ни тратить ром, ни получать его
@@ -308,16 +317,14 @@ public class Game : ICompletable
             foreach (var friday in fridays)
             {
                 // бутылку на Пятницу может потратить любой герой команды, кроме самой Пятницы
-                // и миссионера в обычном состоянии,
+                // и миссионера в обычном состоянии, -
                 // находящийся на той же клетке (без учета уровней) или на соседней клетке
                 IEnumerable<Pirate> piratesNearFriday = ourTeam.Pirates
-                    .Where(x => x.IsActive)
-                    .Where(x => x.Type != PirateType.Friday)
-                    .Where(x => x is not { Type: PirateType.Missioner, IsFallen: false })
+                    .Where(Board.CanSpendRumOnHero)
                     .Where(x => Board.Distance(x.Position.Position, friday.Position.Position) <= 1);
                 foreach (var pirate in piratesNearFriday)
                 {
-                    targets.Add(AvailableMoveFactory.RumOnFridayMove(pirate.Position, friday.Position, friday.Id));
+                    rumOnHeroTargets.Add(AvailableMoveFactory.RumOnFridayMove(pirate.Position, friday.Position, friday.Id));
                 }
             }
         }
@@ -342,8 +349,16 @@ public class Game : ICompletable
                 SubTurn,
                 allyShips
             );
-            targets.AddRange(moves);
+            usualTargets.AddRange(moves);
         }
+
+        // бутылку на Пятницу или миссионера можно потратить, только если у команды есть обычные ходы:
+        // бутылка тратится за ход один раз, поэтому после такого хода дополнительный ход
+        // не должен оставаться с одними лишь ходами за бутылку
+        if (usualTargets.Count > 0)
+            targets.AddRange(rumOnHeroTargets);
+
+        targets.AddRange(usualTargets);
 
         // покупка новой клетки за монету:
         // ход доступен в начале хода (не сабтёрн, не трава и не ход после использования рома на миссионере или Пятнице),
