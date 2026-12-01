@@ -9,7 +9,13 @@ import reducer, {
     setCurrentHumanTeam,
 } from '../redux/gameSlice';
 import { getMapData } from '../redux/mapDataForTests';
-import { getLevelNumeral, getMoveVariantImage, getRumActionImage, getRumTarget } from '../logic/gameLogic';
+import {
+    getLevelNumeral,
+    getMoveVariantImage,
+    getRumActionImage,
+    getRumTarget,
+    getRumTargetsCount,
+} from '../logic/gameLogic';
 import { AvailableMove, FieldState, GameState } from '../types';
 import { GameTeamResponse } from '../types/gameSaga';
 import { CalcTooltipType } from './components/calcTooltipType';
@@ -151,22 +157,21 @@ describe('варианты хода в подсказке выбора', () => {
         expect(getMoveVariantImage(water, getAvailableMove(4, { isShipMoving: true }), ship)).toEqual('ship_1.png');
     });
 
-    test('Ром на миссионере - жёлудь, на Пятницу - крысобелка, выход за бутылку - клетка-цель, покупка клетки - договор, обычный ход - след', () => {
+    test('Ром на миссионере и на Пятнице - ром в подарок, выход за бутылку - клетка-цель, покупка клетки - договор, обычный ход - след', () => {
         const field: FieldState = { tileType: 'empty', image: 'empty.png', levels: [], availableMoves: [] };
 
         expect(getRumActionImage(field, getAvailableMove(1, { isRumOnMissioner: true }))).toEqual(
-            '/pictures/common_missioners/missioner_1.jpg',
+            '/pictures/rum_gift.png',
         );
         expect(getRumActionImage(field, getAvailableMove(2, { isRumOnFriday: true }))).toEqual(
-            '/pictures/commonfridays/friday_1.jpg',
+            '/pictures/rum_gift.png',
         );
         expect(getRumActionImage(field, getAvailableMove(3, { isRumBottle: true }))).toEqual('empty.png');
         expect(getRumActionImage(field, getAvailableMove(4, { isBuyTile: true }))).toEqual('/pictures/land_sale.png');
         expect(getRumActionImage(field, getAvailableMove(5))).toBeUndefined();
     });
 
-    test('Цель рома - фотография героя с карты, пока героя нет в состоянии - типовая картинка', () => {
-        const field: FieldState = { tileType: 'empty', image: 'empty.png', levels: [], availableMoves: [] };
+    test('Цель рома находится по идентификатору из хода, пока героя нет в состоянии - цель не найдена', () => {
         const friday: GamePirate = {
             id: '500',
             teamId: testTeamId,
@@ -181,14 +186,39 @@ describe('варианты хода в подсказке выбора', () => {
         // цель находится по идентификатору из хода
         const rumMove = getAvailableMove(2, { isRumOnFriday: true, targetPirateId: '500' });
         expect(getRumTarget(state, rumMove)).toEqual(friday);
-        expect(getRumActionImage(field, rumMove, friday)).toEqual('/pictures/commonfridays/friday_2.jpg');
 
-        // цель не найдена или ход без цели - типовая картинка
+        // цель не найдена или ход без цели
         expect(
             getRumTarget(state, getAvailableMove(3, { isRumOnFriday: true, targetPirateId: '999' })),
         ).toBeUndefined();
         expect(getRumTarget(state, getAvailableMove(4, { isRumOnFriday: true }))).toBeUndefined();
-        expect(getRumActionImage(field, rumMove, undefined)).toEqual('/pictures/commonfridays/friday_1.jpg');
+    });
+
+    test('Число целей рома на клетке - число разных героев, а не число ходов', () => {
+        // целей рома нет
+        expect(getRumTargetsCount([getAvailableMove(1), getAvailableMove(2, { isRumBottle: true })])).toEqual(0);
+
+        // одна цель - на клетке нет выбора
+        expect(getRumTargetsCount([getAvailableMove(1, { isRumOnMissioner: true, targetPirateId: '600' })])).toEqual(
+            1,
+        );
+
+        // несколько ходов на одну цель - по-прежнему одна цель
+        expect(
+            getRumTargetsCount([
+                getAvailableMove(1, { isRumOnMissioner: true, targetPirateId: '600' }),
+                getAvailableMove(2, { isRumOnMissioner: true, targetPirateId: '600' }),
+            ]),
+        ).toEqual(1);
+
+        // миссионер и Пятница на одной клетке - нужно выбирать
+        expect(
+            getRumTargetsCount([
+                getAvailableMove(1, { isRumOnMissioner: true, targetPirateId: '600' }),
+                getAvailableMove(2, { isRumOnFriday: true, targetPirateId: '500' }),
+                getAvailableMove(3, { isRumBottle: true }),
+            ]),
+        ).toEqual(2);
     });
 });
 
@@ -587,6 +617,23 @@ describe('InitPirates tests', () => {
         });
 
         expect(initPhoto.photo).toEqual('common_missioners/missioner_1.jpg');
+        expect(initPhoto.photoId).toEqual(1);
+        expect(initPhoto.name).toEqual('Жёлудь защитник');
+    });
+
+    test('спившийся миссионер получает фото жёлудя с бутылкой рома', () => {
+        const initPhoto = InitPirate({
+            girlType: Constants.pirateTypes.Missioner,
+            teamId: 1,
+            imageGroupId: ImageGroupsIds.anime,
+            teamGroup: {
+                photos: [{ subTypeCount: 1 }],
+                extension: '.jpg',
+            },
+            isFallen: true,
+        });
+
+        expect(initPhoto.photo).toEqual('common_missioners/missioner_1_fallen.jpg');
         expect(initPhoto.photoId).toEqual(1);
         expect(initPhoto.name).toEqual('Жёлудь защитник');
     });

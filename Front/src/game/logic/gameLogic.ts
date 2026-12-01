@@ -40,17 +40,17 @@ export const getRumTarget = (state: GameState, move: AvailableMove): GamePirate 
     return state.pirates?.find((it) => it.id == move.targetPirateId);
 };
 
-// Фото героя-цели как на карте; пока героя нет в состоянии (например, после перезагрузки) - типовая картинка
-const getRumTargetPhoto = (target: GamePirate | undefined, defaultPhoto: string): string =>
-    target?.photo ? `/pictures/${target.photo}` : defaultPhoto;
+// Число целей рома (Пятниц и миссионеров) среди вариантов хода на клетке:
+// один герой может давать несколько ходов, поэтому считаем разные цели
+export const getRumTargetsCount = (moves: AvailableMove[]): number =>
+    new Set(moves.filter((it) => it.isRumOnMissioner || it.isRumOnFriday).map((it) => it.targetPirateId)).size;
 
-// Картинка варианта хода в подсказке выбора: использование рома на миссионере - фото цели-миссионера,
-// на Пятницу - фото цели-Пятницы, выход за бутылку - клетка, на которую ход ведёт,
+// Картинка варианта хода в подсказке выбора: использование рома на миссионере или Пятнице - ром в подарок,
+// выход за бутылку - клетка, на которую ход ведёт,
 // покупка клетки за монету - договор купли-продажи (та же картинка, что на переключателе покупки);
 // обычный ход показывается следом (без картинки)
-export const getRumActionImage = (field: FieldState, move: AvailableMove, target?: GamePirate): string | undefined => {
-    if (move.isRumOnMissioner) return getRumTargetPhoto(target, '/pictures/common_missioners/missioner_1.jpg');
-    if (move.isRumOnFriday) return getRumTargetPhoto(target, '/pictures/commonfridays/friday_1.jpg');
+export const getRumActionImage = (field: FieldState, move: AvailableMove): string | undefined => {
+    if (move.isRumOnMissioner || move.isRumOnFriday) return '/pictures/rum_gift.png';
     if (move.isRumBottle) return field.image;
     if (move.isBuyTile) return '/pictures/land_sale.png';
     return undefined;

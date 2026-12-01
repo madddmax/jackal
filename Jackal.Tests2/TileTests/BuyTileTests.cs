@@ -337,27 +337,70 @@ public class BuyTileTests
     }
 
     [Fact]
-    public void TwoOpenHoles_GetAvailableMoves_ReturnNoBuyTileMovesForHoles()
+    public void TwoEmptyOpenHoles_GetAvailableMoves_ReturnBuyTileMovesForHoles()
     {
-        // Arrange - на карте ровно две открытые пещеры, монета на счету и клетка в колоде есть
-        var map = new FixedMapGenerator([], [TileParams.Coin(5)]);
-        map.SetTile(new Position(1, 2), TileParams.Hole());
-        map.SetTile(new Position(3, 2), TileParams.Hole());
-        var game = new TestGame(map);
-        game.Board.Teams[0].Coins = 1;
-        game.Board.OpenTile(new Position(2, 1));
-        game.Board.OpenTile(new Position(1, 2));
-        game.Board.OpenTile(new Position(3, 2));
+        // Arrange - на карте ровно две пустые открытые пещеры, монета на счету и клетка в колоде есть
+        var game = CreateGameWithTwoOpenHoles();
 
         // Act
         var moves = game.GetAvailableMoves();
 
-        // Assert - пещеры купить нельзя, иначе оставшаяся станет единственной открытой пещерой,
-        // при этом пустую клетку купить можно и обычные ходы остались
+        // Assert - обе пещеры и пустую клетку купить можно, обычные ходы остались
+        Assert.Contains(moves, m => m.WithBuyTile && m.To.Position == new Position(1, 2));
+        Assert.Contains(moves, m => m.WithBuyTile && m.To.Position == new Position(3, 2));
+        Assert.Contains(moves, m => m.WithBuyTile && m.To == new TilePosition(2, 1));
+        Assert.Contains(moves, m => m.WithBuyTile == false);
+    }
+
+    [Fact]
+    public void TwoOpenHolesWithCoinOnOne_GetAvailableMoves_ReturnNoBuyTileMovesForHoles()
+    {
+        // Arrange - на одной из двух открытых пещер лежит монета
+        var game = CreateGameWithTwoOpenHoles();
+        game.AddCoin(new TilePosition(3, 2));
+
+        // Act
+        var moves = game.GetAvailableMoves();
+
+        // Assert - обе пещеры купить нельзя: после покупки оставшаяся с монетой
+        // станет единственной открытой пещерой, при этом пустую клетку купить можно
         Assert.DoesNotContain(moves, m => m.WithBuyTile && m.To.Position == new Position(1, 2));
         Assert.DoesNotContain(moves, m => m.WithBuyTile && m.To.Position == new Position(3, 2));
         Assert.Contains(moves, m => m.WithBuyTile && m.To == new TilePosition(2, 1));
-        Assert.Contains(moves, m => m.WithBuyTile == false);
+    }
+
+    [Fact]
+    public void TwoOpenHolesWithPirateOnOne_GetAvailableMoves_ReturnNoBuyTileMovesForHoles()
+    {
+        // Arrange - на одной из двух открытых пещер стоит чужой пират
+        var game = CreateGameWithTwoOpenHoles();
+        game.AddEnemyTeamAndPirate(new TilePosition(3, 2));
+
+        // Act
+        var moves = game.GetAvailableMoves();
+
+        // Assert - обе пещеры купить нельзя: после покупки оставшаяся с пиратом
+        // станет единственной открытой пещерой, при этом пустую клетку купить можно
+        Assert.DoesNotContain(moves, m => m.WithBuyTile && m.To.Position == new Position(1, 2));
+        Assert.DoesNotContain(moves, m => m.WithBuyTile && m.To.Position == new Position(3, 2));
+        Assert.Contains(moves, m => m.WithBuyTile && m.To == new TilePosition(2, 1));
+    }
+
+    [Fact]
+    public void TwoEmptyOpenHoles_BuyTileAndTurn_ReplacesHoleWithUnknownAndLeavesSingleOpenHole()
+    {
+        // Arrange - на карте ровно две пустые открытые пещеры
+        var game = CreateGameWithTwoOpenHoles();
+
+        // Act - покупаем одну из пещер
+        game.BuyTileAndTurn(1, 2);
+
+        // Assert - пещера заменена закрытой клеткой, монета списана,
+        // оставшаяся пещера стала единственной открытой
+        Assert.Equal(TileType.Unknown, game.Board.Map[new Position(1, 2)].Type);
+        Assert.Equal(0, game.Board.Teams[0].Coins);
+        Assert.True(game.Board.Teams[0].BuyTileUsed);
+        Assert.True(game.Board.IsSingleOpenHole(new Position(3, 2)));
     }
 
     [Fact]
@@ -387,5 +430,20 @@ public class BuyTileTests
                 Assert.Contains(moves, m => m.WithBuyTile && m.To.Position == holePosition);
             }
         }
+    }
+
+    // Игра с ровно двумя пустыми открытыми пещерами в (1,2) и (3,2),
+    // монетой на счету команды и клеткой в колоде
+    private static TestGame CreateGameWithTwoOpenHoles()
+    {
+        var map = new FixedMapGenerator([], [TileParams.Coin(5)]);
+        map.SetTile(new Position(1, 2), TileParams.Hole());
+        map.SetTile(new Position(3, 2), TileParams.Hole());
+        var game = new TestGame(map);
+        game.Board.Teams[0].Coins = 1;
+        game.Board.OpenTile(new Position(2, 1));
+        game.Board.OpenTile(new Position(1, 2));
+        game.Board.OpenTile(new Position(3, 2));
+        return game;
     }
 }

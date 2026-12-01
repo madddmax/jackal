@@ -33,13 +33,15 @@ public class DrawService : IDrawService
                      || oldPirate.TeamId != newPirate.TeamId
                      || oldPirate.IsDrunk != newPirate.IsDrunk
                      || oldPirate.IsInTrap != newPirate.IsInTrap
-                     || oldPirate.IsInHole != newPirate.IsInHole)
+                     || oldPirate.IsInHole != newPirate.IsInHole
+                     || oldPirate.IsFallen != newPirate.IsFallen)
             {
                 pirateChange = new PirateChange(newPirate)
                 {
                     IsDrunk = oldPirate.IsDrunk != newPirate.IsDrunk ? newPirate.IsDrunk : null,
                     IsInTrap = newPirate.IsInTrap ? true : null,
-                    IsInHole = oldPirate.IsInHole != newPirate.IsInHole ? newPirate.IsInHole : null
+                    IsInHole = oldPirate.IsInHole != newPirate.IsInHole ? newPirate.IsInHole : null,
+                    IsFallen = oldPirate.IsFallen != newPirate.IsFallen ? newPirate.IsFallen : null
                 };
                 pirateChanges.Add(pirateChange);
             }

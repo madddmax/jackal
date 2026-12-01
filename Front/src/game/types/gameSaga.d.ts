@@ -70,4 +70,5 @@ interface PirateDiffResponse extends GamePiratePosition {
     isDrunk?: boolean;
     isInTrap?: boolean;
     isInHole?: boolean;
+    isFallen?: boolean;
 }

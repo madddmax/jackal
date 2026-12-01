@@ -480,6 +480,21 @@ public class Board
         AllTiles(x => x.Type == TileType.Hole).Count() == 1;
 
     /// <summary>
+    /// Можно ли купить открытую пещеру за монету:
+    /// если открытых пещер на карте ровно две - только когда обе пустые
+    /// (на них нет монет и героев), иначе оставшаяся после покупки станет единственной открытой пещерой
+    /// </summary>
+    public bool CanBuyHole(Position position)
+    {
+        if (Map[position].Type != TileType.Hole)
+            return true;
+
+        List<Tile> openHoles = AllTiles(x => x.Type == TileType.Hole).ToList();
+        return openHoles.Count != 2 ||
+               openHoles.All(x => x.Coins == 0 && x.BigCoins == 0 && x.Levels.SelectMany(l => l.Pirates).Any() == false);
+    }
+
+    /// <summary>
     /// Может ли Пятница зайти на клетку:
     /// не атакует чужих пиратов (кроме миссионера) и не ходит за ромом,
     /// в единственную открытую пещеру может зайти даже к врагам

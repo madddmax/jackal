@@ -19,4 +19,7 @@ public class PirateChange(Pirate pirate)
     public bool? IsInTrap = pirate.IsInTrap;
     
     public bool? IsInHole = pirate.IsInHole;
+
+    // спился миссионер после первого использования рома
+    public bool? IsFallen = pirate.IsFallen;
 }

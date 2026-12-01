@@ -165,6 +165,7 @@ export const gameSlice = createSlice({
                             teamId: it.teamId,
                             imageGroupId: team.imageGroupId,
                             teamGroup: Constants.imageGroups[team.imageGroupId],
+                            isFallen: it.isFallen,
                         });
 
                         it.photo = newGirl.photo;
@@ -443,6 +444,7 @@ export const gameSlice = createSlice({
                         teamId: it.teamId,
                         imageGroupId: team.imageGroupId,
                         teamGroup: Constants.imageGroups[team.imageGroupId],
+                        isFallen: it.isFallen,
                     });
 
                     state.pirates?.push({
@@ -454,6 +456,7 @@ export const gameSlice = createSlice({
                         name: newGirl.name,
                         description: newGirl.description,
                         type: it.type,
+                        isFallen: it.isFallen,
                         isActive: it.id === team.activePirate,
                         backgroundColor: team.backColor,
                     });
@@ -475,6 +478,20 @@ export const gameSlice = createSlice({
                     pirate.isInTrap = it.isInTrap;
                     pirate.isInHole = it.isInHole;
                     pirate.isActive = it.id === team.activePirate;
+
+                    // миссионер спился - меняем фото на жёлудь с бутылкой рома;
+                    // приходит только в момент изменения, поэтому храним состояние в пирате
+                    if (it.isFallen && pirate.isFallen !== true) {
+                        pirate.isFallen = true;
+                        pirate.photo = InitPirate({
+                            girlType: pirate.type,
+                            allGirls: state.pirates,
+                            teamId: it.teamId,
+                            imageGroupId: team.imageGroupId,
+                            teamGroup: Constants.imageGroups[team.imageGroupId],
+                            isFallen: true,
+                        }).photo;
+                    }
 
                     // Пятница может перейти на сторону врага - меняем команду и цвет рамки
                     if (pirate.teamId !== it.teamId) {

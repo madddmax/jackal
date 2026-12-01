@@ -4,6 +4,7 @@ import { GameTeamResponse } from '../types/gameSaga';
 import reducer, {
     applyChanges,
     applyPirateChanges,
+    changeTeamImageGroup,
     chooseHumanPirate,
     highlightHumanMoves,
     initMap,
@@ -220,6 +221,28 @@ describe('redux init tests', () => {
         expect(result.pirates![0].backgroundColor).toEqual('DarkRed');
         expect(result.pirates![1].photo).toContain(ImageGroupsIds.orcs + '/pirate_');
         expect(result.pirates![1].backgroundColor).toEqual('DarkBlue');
+    });
+
+    test('Спившийся миссионер при загрузке игры сразу получает фото жёлудя с бутылкой рома', () => {
+        // при перезагрузке игры миссионер приходит спившимся, фото пиратов ещё не определены
+        const missioner: GamePirate = {
+            id: '600',
+            teamId: testTeamId,
+            position: { level: 0, x: 2, y: 3 },
+            photo: '',
+            photoId: 0,
+            type: Constants.pirateTypes.Missioner,
+            isFallen: true,
+        };
+        let result = reducer(getState([...testPirates, missioner]), initTeams(twoTeamsData));
+        result = reducer(result, initPhotos());
+
+        expect(result.pirates?.find((it) => it.id == '600')?.photo).toEqual('common_missioners/missioner_1_fallen.jpg');
+        expect(result.pirates?.find((it) => it.id == '600')?.name).toEqual('Жёлудь защитник');
+
+        // смена набора картинок команды фото спившегося миссионера не сбрасывает
+        result = reducer(result, changeTeamImageGroup({ teamId: testTeamId, imageGroupId: ImageGroupsIds.anime }));
+        expect(result.pirates?.find((it) => it.id == '600')?.photo).toEqual('common_missioners/missioner_1_fallen.jpg');
     });
 
     test('Перекрашиваем команды в классические цвета', () => {
@@ -816,6 +839,63 @@ describe('redux logic tests', () => {
         expect(missioner?.name).toEqual('Жёлудь защитник');
         expect(missioner?.backgroundColor).toEqual('DarkBlue');
         expect(missioner?.position).toEqual({ level: 0, x: 2, y: 3 });
+    });
+
+    test('Миссионер спивается - фото меняется на жёлудь с бутылкой рома', () => {
+        // миссионер найден в обычном состоянии
+        const withMissioner = reducer(
+            previousState,
+            applyPirateChanges({
+                changes: [
+                    {
+                        id: '600',
+                        type: Constants.pirateTypes.Missioner,
+                        teamId: testTeamId,
+                        position: { level: 0, x: 2, y: 3 },
+                        isAlive: true,
+                    },
+                ],
+                moves: [],
+            }),
+        );
+        expect(withMissioner.pirates?.find((it) => it.id == '600')?.photo).toEqual('common_missioners/missioner_1.jpg');
+
+        // на миссионера потратили ром - приходит только изменение состояния
+        const fallen = reducer(
+            withMissioner,
+            applyPirateChanges({
+                changes: [
+                    {
+                        id: '600',
+                        type: Constants.pirateTypes.Missioner,
+                        teamId: testTeamId,
+                        position: { level: 0, x: 2, y: 3 },
+                        isFallen: true,
+                    },
+                ],
+                moves: [],
+            }),
+        );
+        expect(fallen.pirates?.find((it) => it.id == '600')?.isFallen).toEqual(true);
+        expect(fallen.pirates?.find((it) => it.id == '600')?.photo).toEqual('common_missioners/missioner_1_fallen.jpg');
+
+        // спившийся миссионер ходит как обычный пират - фото остаётся
+        const moved = reducer(
+            fallen,
+            applyPirateChanges({
+                changes: [
+                    {
+                        id: '600',
+                        type: Constants.pirateTypes.Missioner,
+                        teamId: testTeamId,
+                        position: { level: 0, x: 2, y: 2 },
+                    },
+                ],
+                moves: [],
+            }),
+        );
+        expect(moved.pirates?.find((it) => it.id == '600')?.position).toEqual({ level: 0, x: 2, y: 2 });
+        expect(moved.pirates?.find((it) => it.id == '600')?.photo).toEqual('common_missioners/missioner_1_fallen.jpg');
     });
 
     test('Пятница переходит на сторону врага', () => {

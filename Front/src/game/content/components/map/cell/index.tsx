@@ -18,6 +18,7 @@ import {
     getMoveVariantImage,
     getRumActionImage,
     getRumTarget,
+    getRumTargetsCount,
     hasFreeMoney,
 } from '/game/logic/gameLogic';
 import { getGameField, getGameSettings, getGameStatistics } from '/game/redux/gameSlice';
@@ -191,10 +192,12 @@ const Cell = ({ row, col, tooltipRef }: CellProps) => {
             }
             case TooltipTypes.RumActions: {
                 // использование рома на миссионере или Пятнице и покупку клетки за монету всегда подтверждаем,
-                // вместе с ромом на миссионера может быть доступен выход за бутылку - предлагаем выбор;
-                // на клетке может быть несколько Пятниц или миссионеров - каждой цели рома свой вариант:
-                // фотография героя с рамкой цвета его команды и его имя;
+                // вместе с ромом на героя может быть доступен выход за бутылку - предлагаем выбор;
+                // на клетке может быть несколько Пятниц или миссионеров - каждой цели рома свой вариант хода:
+                // цель одна - достаточно значка "ром в подарок",
+                // целей несколько и нужно выбирать - добавляем значку, как пирату на карте, рамку цвета команды и имя;
                 // обычный ход показываем следом
+                const needTargetChoice = getRumTargetsCount(field.availableMoves) > 1;
                 tooltipRef.current?.open({
                     anchorSelect: `#cell_${col}_${row}`,
                     content: (
@@ -202,8 +205,8 @@ const Cell = ({ row, col, tooltipRef }: CellProps) => {
                             {field.availableMoves.map((it) => {
                                 // выход за бутылку показываем клеткой-целью, повёрнутой как на карте
                                 const rotate = it.isRumBottle ? field.rotate : undefined;
-                                const target = getRumTarget(gameState, it);
-                                const img = getRumActionImage(field, it, target);
+                                const target = needTargetChoice ? getRumTarget(gameState, it) : undefined;
+                                const img = getRumActionImage(field, it);
                                 // для многоуровневой клетки подписываем уровень, на котором стоит цель
                                 const levelName =
                                     target && field.levels.length > 1
