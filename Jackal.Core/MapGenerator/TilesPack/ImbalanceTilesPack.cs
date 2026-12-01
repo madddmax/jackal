@@ -240,14 +240,18 @@ public class ImbalanceTilesPack : ITilesPack
         TileParams.Cannabis(),
         TileParams.Cannabis(),
         TileParams.Cannabis(),
-
-        // Пятница, Миссионер и 3 пустые клетки
+        
         TileParams.Friday(),
-        TileParams.Missioner(),
-        TileParams.Empty(),
-        TileParams.Empty(),
-        TileParams.Empty()
+        TileParams.Friday(),
+        TileParams.Friday(),
+        TileParams.Friday(),
+        TileParams.Friday(),
         
         // 180
+        TileParams.Missioner(),
+        TileParams.Missioner(),
+        TileParams.Missioner(),
+        TileParams.Missioner(),
+        TileParams.Missioner(),
     ];
 }
