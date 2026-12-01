@@ -78,6 +78,7 @@ export interface AvailableMove {
     isLighthouse: boolean;
     isRumBottle?: boolean;
     isRumOnMissioner?: boolean;
+    isRumOnFriday?: boolean;
     isBuyTile?: boolean;
     // отказ от полета - пират остается на клетке самолета
     isAirplaneStay?: boolean;

@@ -23,6 +23,15 @@ public static class AvailableMoveFactory
         };
     }
 
+    public static AvailableMove RumOnFridayMove(TilePosition from, TilePosition to)
+    {
+        var useRumOnFridayAction = new UseRumOnFridayAction();
+        return new AvailableMove(from, to, useRumOnFridayAction)
+        {
+            MoveType = MoveType.WithRumOnFriday
+        };
+    }
+
     public static AvailableMove BuyTileMove(TilePosition from, TilePosition to)
     {
         var buyTileAction = new BuyTileAction(to);

@@ -316,7 +316,7 @@ export const gameSlice = createSlice({
             const activePirateMoves = ownMoves(currentTeam.activePirate);
             if (activePirateMoves.length > 0) {
                 state.includeMovesWithRum = activePirateMoves.every(
-                    (move) => move.withRumBottle || move.withRumOnMissioner,
+                    (move) => move.withRumBottle || move.withRumOnMissioner || move.withRumOnFriday,
                 );
             }
         },
@@ -359,7 +359,7 @@ export const gameSlice = createSlice({
                     if (!move.from.pirateIds.includes(currentTeam.activePirate)) return false;
 
                     // в режиме рома показываем только ходы за бутылку, вне режима - только ходы без рома
-                    const isRumMove = move.withRumBottle || move.withRumOnMissioner;
+                    const isRumMove = move.withRumBottle || move.withRumOnMissioner || move.withRumOnFriday;
                     if (isRumMove !== state.includeMovesWithRum) return false;
 
                     // отказ от полета показываем всегда - монету он не переносит
@@ -382,6 +382,7 @@ export const gameSlice = createSlice({
                         isLighthouse: move.withLighthouse,
                         isRumBottle: move.withRumBottle,
                         isRumOnMissioner: move.withRumOnMissioner,
+                        isRumOnFriday: move.withRumOnFriday,
                         isBuyTile: move.withBuyTile,
                         isAirplaneStay: move.withAirplaneStay,
                         pirateId: move.withBuyTile ? move.from.pirateIds[0] : pirate.id,

@@ -23,9 +23,9 @@ public class VeryEasyPlayer : IPlayer
         int teamId = gameState.TeamId;
         Board board = gameState.Board;
 
-        // клетку за монету бот не покупает
+        // клетку за монету бот не покупает и ром на Пятницу не тратит
         var availableMoves = gameState.AvailableMoves
-            .Where(m => m.WithBuyTile == false)
+            .Where(m => m.WithBuyTile == false && m.WithRumOnFriday == false)
             .ToArray();
         var shipPosition = board.Teams[teamId].ShipPosition;
 

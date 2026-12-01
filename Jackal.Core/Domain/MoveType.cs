@@ -69,4 +69,9 @@ public enum MoveType
     /// Отказ от полета на самолете - пират остается на клетке
     /// </summary>
     WithAirplaneStay = 12,
+
+    /// <summary>
+    /// Использование бутылки с ромом на Пятнице
+    /// </summary>
+    WithRumOnFriday = 13,
 };

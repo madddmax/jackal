@@ -65,7 +65,7 @@ public class Game : ICompletable
 
     /// <summary>
     /// Ожидается дополнительный ход той же команды,
-    /// после использования рома на миссионере очередь хода не меняется
+    /// после использования рома на миссионере или Пятнице очередь хода не меняется
     /// </summary>
     public bool ExtraTurnPending;
 
@@ -293,6 +293,33 @@ public class Game : ICompletable
             }
         }
 
+        // использование бутылки с ромом на Пятнице: бутылка тратится, Пятница исчезает,
+        // Пятница может быть как своей (дружественной), так и чужой команды,
+        // застрявшие в пещере герои не могут ни тратить ром, ни получать его
+        if (SubTurn.CannabisTurnCount == 0 &&
+            ourTeam.RumBottles > 0 &&
+            SubTurn.RumBottleUsed == false &&
+            NeedSubTurnPirate == null)
+        {
+            var friday = Board.AllPirates
+                .FirstOrDefault(x => x is { Type: PirateType.Friday, IsInHole: false });
+            if (friday != null)
+            {
+                // бутылку на Пятницу может потратить любой герой команды, кроме самой Пятницы
+                // и миссионера в обычном состоянии,
+                // находящийся на той же клетке (без учета уровней) или на соседней клетке
+                IEnumerable<Pirate> piratesNearFriday = ourTeam.Pirates
+                    .Where(x => x.IsActive)
+                    .Where(x => x.Type != PirateType.Friday)
+                    .Where(x => x is not { Type: PirateType.Missioner, IsFallen: false })
+                    .Where(x => Board.Distance(x.Position.Position, friday.Position.Position) <= 1);
+                foreach (var pirate in piratesNearFriday)
+                {
+                    targets.Add(AvailableMoveFactory.RumOnFridayMove(pirate.Position, friday.Position));
+                }
+            }
+        }
+
         IEnumerable<Pirate> activePirates = NeedSubTurnPirate != null
             ? new[] { NeedSubTurnPirate }
             : ourTeam.Pirates.Where(x => x.IsActive);
@@ -317,7 +344,7 @@ public class Game : ICompletable
         }
 
         // покупка новой клетки за монету:
-        // ход доступен в начале хода (не сабтёрн, не трава и не ход после рома на миссионере),
+        // ход доступен в начале хода (не сабтёрн, не трава и не ход после использования рома на миссионере или Пятнице),
         // только если у команды есть другие ходы, не более одного раза за игру,
         // у команды (или команды-союзника) есть монета на счету,
         // в колоде остались нераспределенные клетки

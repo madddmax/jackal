@@ -151,15 +151,18 @@ describe('варианты хода в подсказке выбора', () => {
         expect(getMoveVariantImage(water, getAvailableMove(4, { isShipMoving: true }), ship)).toEqual('ship_1.png');
     });
 
-    test('Ром на миссионере - жёлудь, выход за бутылку - клетка-цель, покупка клетки - договор, обычный ход - след', () => {
+    test('Ром на миссионере - жёлудь, на Пятницу - крысобелка, выход за бутылку - клетка-цель, покупка клетки - договор, обычный ход - след', () => {
         const field: FieldState = { tileType: 'empty', image: 'empty.png', levels: [], availableMoves: [] };
 
         expect(getRumActionImage(field, getAvailableMove(1, { isRumOnMissioner: true }))).toEqual(
             '/pictures/common_missioners/missioner_1.jpg',
         );
-        expect(getRumActionImage(field, getAvailableMove(2, { isRumBottle: true }))).toEqual('empty.png');
-        expect(getRumActionImage(field, getAvailableMove(3, { isBuyTile: true }))).toEqual('/pictures/land_sale.png');
-        expect(getRumActionImage(field, getAvailableMove(4))).toBeUndefined();
+        expect(getRumActionImage(field, getAvailableMove(2, { isRumOnFriday: true }))).toEqual(
+            '/pictures/commonfridays/friday_1.jpg',
+        );
+        expect(getRumActionImage(field, getAvailableMove(3, { isRumBottle: true }))).toEqual('empty.png');
+        expect(getRumActionImage(field, getAvailableMove(4, { isBuyTile: true }))).toEqual('/pictures/land_sale.png');
+        expect(getRumActionImage(field, getAvailableMove(5))).toBeUndefined();
     });
 });
 
@@ -184,6 +187,7 @@ describe('CalcTooltipType tests', () => {
                         withBigCoin: false,
                         withRumBottle: false,
                         withRumOnMissioner: false,
+                        withRumOnFriday: false,
                         withRespawn: false,
                         withLighthouse: false,
                         withQuakeFirst: false,
@@ -201,6 +205,7 @@ describe('CalcTooltipType tests', () => {
                         withBigCoin: false,
                         withRumBottle: false,
                         withRumOnMissioner: false,
+                        withRumOnFriday: false,
                         withRespawn: false,
                         withLighthouse: false,
                         withQuakeFirst: false,
@@ -218,6 +223,7 @@ describe('CalcTooltipType tests', () => {
                         withBigCoin: false,
                         withRumBottle: false,
                         withRumOnMissioner: false,
+                        withRumOnFriday: false,
                         withRespawn: false,
                         withLighthouse: false,
                         withQuakeFirst: true,
@@ -347,6 +353,22 @@ describe('CalcTooltipType tests', () => {
 
         // миссионер на одной клетке с пиратом
         fields[0][2].availableMoves = [getAvailableMove(2, { isRumOnMissioner: true })];
+
+        const ownResult = CalcTooltipType({ row: 0, col: 2, field: newState.fields[0][2], state: newState });
+        expect(ownResult).toEqual(TooltipTypes.RumActions);
+    });
+
+    test('Использование рома на Пятнице всегда подтверждается выбором', () => {
+        // на клетке-цели единственный ход - использование рома на Пятнице
+        const fields = getFieldsWithoutMoves(defaultState);
+        fields[2][2].availableMoves = [getAvailableMove(1, { isRumOnFriday: true })];
+        const newState = { ...defaultState, fields };
+
+        const targetResult = CalcTooltipType({ row: 2, col: 2, field: newState.fields[2][2], state: newState });
+        expect(targetResult).toEqual(TooltipTypes.RumActions);
+
+        // Пятница на одной клетке с пиратом
+        fields[0][2].availableMoves = [getAvailableMove(2, { isRumOnFriday: true })];
 
         const ownResult = CalcTooltipType({ row: 0, col: 2, field: newState.fields[0][2], state: newState });
         expect(ownResult).toEqual(TooltipTypes.RumActions);

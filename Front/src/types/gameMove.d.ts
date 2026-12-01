@@ -11,6 +11,7 @@ interface GameMove {
     withBigCoin: boolean;
     withRumBottle: boolean;
     withRumOnMissioner: boolean;
+    withRumOnFriday: boolean;
     withRespawn: boolean;
     withLighthouse: boolean;
     withQuakeFirst: boolean;

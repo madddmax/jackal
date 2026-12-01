@@ -34,10 +34,12 @@ export const getMoveVariantImage = (
 };
 
 // Картинка варианта хода в подсказке выбора: использование рома на миссионере - миссионер,
-// выход за бутылку - клетка, на которую ход ведёт, покупка клетки за монету - договор купли-продажи
-// (та же картинка, что на переключателе покупки); обычный ход показывается следом (без картинки)
+// на Пятницу - Пятница, выход за бутылку - клетка, на которую ход ведёт,
+// покупка клетки за монету - договор купли-продажи (та же картинка, что на переключателе покупки);
+// обычный ход показывается следом (без картинки)
 export const getRumActionImage = (field: FieldState, move: AvailableMove): string | undefined => {
     if (move.isRumOnMissioner) return '/pictures/common_missioners/missioner_1.jpg';
+    if (move.isRumOnFriday) return '/pictures/commonfridays/friday_1.jpg';
     if (move.isRumBottle) return field.image;
     if (move.isBuyTile) return '/pictures/land_sale.png';
     return undefined;

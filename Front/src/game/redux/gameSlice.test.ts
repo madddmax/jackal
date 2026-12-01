@@ -338,6 +338,7 @@ describe('redux basic tests', () => {
                         withBigCoin: false,
                         withRumBottle: false,
                         withRumOnMissioner: false,
+                        withRumOnFriday: false,
                         withRespawn: false,
                         withLighthouse: false,
                         withQuakeFirst: false,
@@ -374,6 +375,7 @@ describe('redux basic tests', () => {
                         withBigCoin: false,
                         withRumBottle: false,
                         withRumOnMissioner: false,
+                        withRumOnFriday: false,
                         withRespawn: false,
                         withLighthouse: false,
                         withQuakeFirst: false,
@@ -481,6 +483,7 @@ describe('redux money actions tests', () => {
                         withBigCoin: false,
                         withRumBottle: false,
                         withRumOnMissioner: false,
+                        withRumOnFriday: false,
                         withRespawn: false,
                         withLighthouse: false,
                         withQuakeFirst: false,
@@ -498,6 +501,7 @@ describe('redux money actions tests', () => {
                         withBigCoin: false,
                         withRumBottle: false,
                         withRumOnMissioner: false,
+                        withRumOnFriday: false,
                         withRespawn: false,
                         withLighthouse: false,
                         withQuakeFirst: false,
@@ -539,6 +543,7 @@ describe('redux money actions tests', () => {
             withBigCoin: false,
             withRumBottle: false,
             withRumOnMissioner: false,
+            withRumOnFriday: false,
             withRespawn: false,
             withLighthouse: false,
             withQuakeFirst: false,
@@ -953,6 +958,7 @@ describe('переключатель рома', () => {
         withBigCoin: false,
         withRumBottle: false,
         withRumOnMissioner: false,
+        withRumOnFriday: false,
         withRespawn: false,
         withLighthouse: false,
         withQuakeFirst: false,
@@ -1002,6 +1008,42 @@ describe('переключатель рома', () => {
         expect(result.includeMovesWithRum).toBeTruthy();
         expect(result.fields[2][1].availableMoves).toEqual([expect.objectContaining({ isRumBottle: true })]);
         expect(result.fields[3][2].availableMoves).toEqual([expect.objectContaining({ isRumOnMissioner: true })]);
+    });
+
+    test('Ром на Пятнице считается ходом за бутылку - виден только при включённом переключателе', () => {
+        // в начале хода у активного пирата 200 есть ход без рома
+        const initialState = reducer(
+            getInitialState(),
+            highlightHumanMoves({
+                moves: [
+                    getMove(1, '200', { x: 2, y: 3 }),
+                    getMove(2, '200', { x: 3, y: 3 }, { withRumOnFriday: true }),
+                ],
+            }),
+        );
+
+        // переключатель выключен - виден только ход без рома
+        expect(initialState.includeMovesWithRum).toBeFalsy();
+        expect(initialState.fields[3][2].availableMoves).toEqual([expect.objectContaining({ isRumOnFriday: false })]);
+        expect(initialState.fields[3][3].availableMoves).toHaveLength(0);
+
+        // включаем режим рома вручную - виден только ход за бутылку
+        const withRum = reducer(initialState, setIncludeMovesWithRum(true));
+
+        expect(withRum.fields[3][2].availableMoves).toHaveLength(0);
+        expect(withRum.fields[3][3].availableMoves).toEqual([expect.objectContaining({ isRumOnFriday: true })]);
+    });
+
+    test('У активного пирата только ром на Пятницу - переключатель включён, видны только они', () => {
+        const result = reducer(
+            getInitialState(),
+            highlightHumanMoves({
+                moves: [getMove(1, '200', { x: 2, y: 3 }, { withRumOnFriday: true })],
+            }),
+        );
+
+        expect(result.includeMovesWithRum).toBeTruthy();
+        expect(result.fields[3][2].availableMoves).toEqual([expect.objectContaining({ isRumOnFriday: true })]);
     });
 
     test('Покупка клетки за монету не считается ходом без рома', () => {

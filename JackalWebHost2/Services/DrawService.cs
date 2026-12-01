@@ -101,6 +101,7 @@ public class DrawService : IDrawService
                 WithBigCoin = move.WithBigCoin,
                 WithRumBottle = move.WithRumBottle,
                 WithRumOnMissioner = move.WithRumOnMissioner,
+                WithRumOnFriday = move.WithRumOnFriday,
                 WithRespawn = move.WithRespawn,
                 WithLighthouse = move.WithLighthouse,
                 WithQuakeFirst = move.WithQuakeFirst,

@@ -237,6 +237,36 @@ public class GameOverTests
     }
 
     [Fact]
+    public void OnePlayerCoinOnCannibalFridayGivenRum_AllTilesOpen_ReturnGameOverByMapExploration()
+    {
+        // Arrange - людоед на карте, живой Пятница стоит у людоеда, у команды бутылка
+        var game = new TestGame(new ThreeTileMapGenerator(
+            TileParams.Empty(),
+            TileParams.Cannibal(),
+            TileParams.Friday()
+        ));
+        game.Turn();
+
+        // Act - открываем всю карту, монета остается лежать на людоеде у Пятницы
+        game.Board.ShowUnknownTiles();
+        game.AddOwnTeamPirate(new TilePosition(2, 2), PirateType.Friday);
+        game.AddCoin(new TilePosition(2, 2));
+        game.Board.Teams[0].RumBottles = 1;
+
+        // Assert - пока Пятница жива, золото на людоеде может забрать <> конца игры нет
+        Assert.False(game.IsGameOver);
+
+        // Act - тратим бутылку на Пятнице, монета остается лежать на людоеде
+        var moves = game.GetAvailableMoves();
+        var rumMove = moves.Single(m => m.WithRumOnFriday);
+        game.Turn(moves.IndexOf(rumMove));
+
+        // Assert - один игрок, вся карта открыта, золото на людоеде недоступно = конец игры
+        Assert.True(game.IsGameOver);
+        Assert.Equal("Победа HumanPlayer путём исследования карты!", game.GameMessage);
+    }
+
+    [Fact]
     public void TwoPlayersCoinOnCannibalNoFridayTile_ReturnGameOverByGoldDomination()
     {
         // Arrange - людоед на карте, клетки Пятницы нет

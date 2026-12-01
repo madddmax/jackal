@@ -10,7 +10,7 @@ const TurnIcon = ({ moves }: { moves: AvailableMove[] }) => {
         if (moves[0].isQuakeEnd)
             return <FaArrowAltCircleDown size={20} style={{ position: 'absolute', color: 'gray' }} />;
         if (moves[0].isLighthouse) return <FaRegEye size={20} style={{ position: 'absolute', color: 'dimGray' }} />;
-        if (moves[0].isRumOnMissioner)
+        if (moves[0].isRumOnMissioner || moves[0].isRumOnFriday)
             return <FaWineBottle size={20} style={{ position: 'absolute', color: 'dimGray' }} />;
         if (moves[0].isBuyTile) return <FaCoins size={20} style={{ position: 'absolute', color: 'goldenrod' }} />;
     }

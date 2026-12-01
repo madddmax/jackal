@@ -197,6 +197,33 @@ public class BuyTileTests
     }
 
     [Fact]
+    public void AfterRumOnFriday_GetAvailableMoves_ReturnNoBuyTileMoves()
+    {
+        // Arrange - Пятница на соседней клетке, у команды монета и бутылка рома
+        var game = new TestGame(new ThreeTileMapGenerator(
+            TileParams.Empty(), TileParams.Empty(), TileParams.Empty(),
+            unassignedTiles: [TileParams.Coin(5)]
+        ));
+        game.Turn();
+        game.SetMoveAndTurn(2, 0);
+        game.AddOwnTeamPirate(new TilePosition(2, 1), PirateType.Friday);
+        game.Board.Teams[0].Coins = 1;
+        game.Board.Teams[0].RumBottles = 1;
+
+        var moves = game.GetAvailableMoves();
+        var rumMove = moves.Single(m => m.WithRumOnFriday);
+        game.Turn(moves.IndexOf(rumMove));
+
+        // Act - дополнительный ход после использования рома на Пятнице
+        var extraMoves = game.GetAvailableMoves();
+
+        // Assert - покупка в дополнительном ходе недоступна,
+        // при этом обычные ходы остались
+        Assert.Contains(extraMoves, m => m.WithBuyTile == false);
+        Assert.DoesNotContain(extraMoves, m => m.WithBuyTile);
+    }
+
+    [Fact]
     public void CannabisTurn_GetAvailableMoves_ReturnNoBuyTileMoves()
     {
         // Arrange - пират открыл хи-хи траву и ходит за другую команду

@@ -576,6 +576,13 @@ public class Board
             return pirate.IsInTrap == false &&
                    pirate.Type is PirateType.Usual or PirateType.BenGunn;
 
+        // бутылку на Пятницу может потратить любой герой, кроме самой Пятницы
+        // и миссионера в обычном состоянии
+        if (move.WithRumOnFriday)
+            return pirate.IsInTrap == false &&
+                   pirate.Type != PirateType.Friday &&
+                   pirate is not { Type: PirateType.Missioner, IsFallen: false };
+
         // клетку за монету покупает любой пират команды, сама покупка его не перемещает
         if (move.WithBuyTile)
             return true;

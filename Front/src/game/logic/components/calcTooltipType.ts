@@ -20,10 +20,10 @@ export const CalcTooltipType = ({ row, col, field, state }: CalcTooltipTypeProps
 
     const move = field.availableMoves[0];
 
-    // использование рома на миссионере и покупку клетки за монету всегда подтверждаем:
+    // использование рома на миссионере или Пятнице и покупку клетки за монету всегда подтверждаем:
     // вместе с ромом на миссионера на ту же клетку может быть доступен выход за бутылку
     // из ловушки или с клетки-вертушки
-    if (field.availableMoves.some((it) => it.isRumOnMissioner || it.isBuyTile)) {
+    if (field.availableMoves.some((it) => it.isRumOnMissioner || it.isRumOnFriday || it.isBuyTile)) {
         return TooltipTypes.RumActions;
     }
 

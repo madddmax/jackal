@@ -890,6 +890,37 @@ public class MissionerTests
     }
 
     [Fact]
+    public void AfterRumOnFriday_GetAvailableMoves_ReturnNoRumOnMissionerMove()
+    {
+        // Arrange - миссионер и Пятница рядом с пиратом, у команды две бутылки
+        var game = new TestGame(new ThreeTileMapGenerator(
+            TileParams.Empty(),
+            TileParams.Empty(),
+            TileParams.Empty()
+        ));
+        game.Turn();
+        game.Board.OpenTile(new Position(1, 2));
+        game.AddOwnTeamPirate(new TilePosition(1, 2), PirateType.Missioner);
+        game.AddOwnTeamPirate(new TilePosition(2, 0), PirateType.Friday);
+        game.Board.Teams[0].RumBottles = 2;
+
+        var moves = game.GetAvailableMoves();
+        Assert.Contains(moves, m => m.WithRumOnMissioner);
+
+        // Act - используем бутылку на Пятнице
+        var rumMove = moves.Single(m => m.WithRumOnFriday);
+        game.Turn(moves.IndexOf(rumMove));
+
+        // Act - дополнительный ход после использования рома на Пятнице
+        var extraMoves = game.GetAvailableMoves();
+
+        // Assert - бутылка осталась, но в дополнительном ходе потратить её на миссионера нельзя
+        Assert.Equal(1, game.Board.Teams[0].RumBottles);
+        Assert.Contains(extraMoves, m => m.WithRumOnMissioner == false);
+        Assert.DoesNotContain(extraMoves, m => m.WithRumOnMissioner);
+    }
+
+    [Fact]
     public void ShipMoves_GetAvailableMoves_DoNotTargetSwimmingMissioner()
     {
         // Arrange - миссионер противника плывёт рядом с нашим кораблём
