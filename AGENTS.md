@@ -27,7 +27,7 @@ Host, tests and arena all reference `Jackal.Core`; `Jackal.Core` references none
 Backend, from the repo root:
 
 - `dotnet build Jackal.sln`
-- `dotnet test Jackal.Tests2/Jackal.Tests2.csproj` — baseline: 211 passed, 0 skipped
+- `dotnet test Jackal.Tests2/Jackal.Tests2.csproj` — baseline: 233 passed, 0 skipped
 - `dotnet test Jackal.Tests2/Jackal.Tests2.csproj --filter "FullyQualifiedName~CannonTests"` — one test class
 - `dotnet run --project JackalWebHost2` — API on http://localhost:5130 with Swagger at `/swagger`; add `--launch-profile WebApiTest` to use local PostgreSQL instead of in-memory storage
 - `dotnet run --project Jackal.BotArena` — bot benchmark

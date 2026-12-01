@@ -4,7 +4,7 @@ using Jackal.Core.Domain;
 
 namespace Jackal.Core.Actions;
 
-internal class MovingAction(TilePosition from, TilePosition to, TilePosition prev) : IGameAction
+internal class MovingAction(TilePosition from, TilePosition to, TilePosition prev, bool isShipMoving = false) : IGameAction
 {
     public TilePosition To = to;
 
@@ -123,30 +123,23 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
 
                 game.SetMissionerFallen(pirate);
             }
-            else if (pirate.Type == PirateType.Friday)
-            {
-                // Пятница выпивает одну бутылку и гибнет, остальные бутылки остаются на клетке
-                if (targetTile.Code > 1)
-                {
-                    targetTile.Code--;
-                }
-                else
-                {
-                    targetTile.Used = true;
-                }
-
-                game.KillPirate(pirate);
-                return;
-            }
             else
             {
-                board.Teams[pirate.TeamId].RumBottles += targetTile.Code;
+                // Пятница выпивает одну бутылку и гибнет, остальные бутылки переходят к команде
+                int bottles = pirate.Type == PirateType.Friday ? targetTile.Code - 1 : targetTile.Code;
+                board.Teams[pirate.TeamId].RumBottles += bottles;
                 if (allyTeam != null)
                 {
-                    allyTeam.RumBottles += targetTile.Code;
+                    allyTeam.RumBottles += bottles;
                 }
 
                 targetTile.Used = true;
+
+                if (pirate.Type == PirateType.Friday)
+                {
+                    game.KillPirate(pirate);
+                    return;
+                }
             }
         }
         
@@ -214,11 +207,12 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
         TileLevel fromTileLevel = map[from];
 
         // корабль, наехавший на пловца, убивает его, а не переманивает,
-        // проверяем пока корабль ещё не сдвинулся
-        bool isShipMove = targetTile.Type == TileType.Water &&
-                          game.Board.IsShipMove(ourTeam, from, To);
-            
-        if (from.Position == ourTeam.ShipPosition &&
+        // проверяем пока корабль ещё не сдвинулся;
+        // нырок в воду по стрелке с корабля корабль не двигает
+        bool isShipMove = isShipMoving;
+
+        if (isShipMoving &&
+            from.Position == ourTeam.ShipPosition &&
             targetTile.Type == TileType.Water &&
             Board.GetPossibleShipMoves(ourTeam.ShipPosition, game.Board.MapSize).Contains(To.Position)) 
         {
@@ -232,7 +226,8 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
             ourTeam.ShipPosition = To.Position;
             sourceTile.Pirates.Clear();
         }
-        else if (allyTeam != null &&
+        else if (isShipMoving &&
+                 allyTeam != null &&
                  from.Position == allyTeam.ShipPosition &&
                  targetTile.Type == TileType.Water &&
                  Board.GetPossibleShipMoves(allyTeam.ShipPosition, game.Board.MapSize).Contains(To.Position))
@@ -256,9 +251,11 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
             targetTileLevel.Pirates.Add(pirate);
         }
 
+        // Пятница не управляет самолетом - после захода на неиспользованный самолет дополнительного хода нет
         if (game.SubTurn.LighthouseViewCount > 0 ||
             (targetTile is { Used: false, Type: TileType.Airplane } && 
-             from != To))
+             from != To &&
+             pirate.Type != PirateType.Friday))
         {
             game.NeedSubTurnPirate = pirate;
             game.PrevSubTurnPosition = prev;
@@ -301,7 +298,9 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
 
         if (newTile && targetTile.Type is TileType.Arrow or TileType.Horse or TileType.Ice or TileType.Crocodile)
         {
-            var airplaneFlying = targetTile.Type is TileType.Ice or TileType.Crocodile &&
+            // Пятница с самолёта не летает - шаг с самолёта на лёд или крокодила не продолжает полёт
+            var airplaneFlying = pirate.Type != PirateType.Friday &&
+                                 targetTile.Type is TileType.Ice or TileType.Crocodile &&
                                  (prevTile is { Type: TileType.Airplane, Used: false } ||
                                   game.SubTurn.AirplaneFlying);
 
@@ -337,8 +336,8 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
             game.SubTurn.TileJustOpened = false;
         }
             
-        // отмечаем, что мы использовали самолет
-        if (from != To)
+        // отмечаем, что мы использовали самолет (Пятница не летает - самолет остаётся неиспользованным)
+        if (from != To && pirate.Type != PirateType.Friday)
         {
             if(sourceTile is { Type: TileType.Airplane, Used: false })
                 sourceTile.Used = true;

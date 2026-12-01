@@ -15,6 +15,8 @@ import reducer, {
     refreshTeamColors,
     removeHumanMoves,
     setCurrentHumanTeam,
+    setIncludeMovesWithRum,
+    setPirateAutoChange,
     takeOrPutCoin,
 } from './gameSlice';
 import { getMapData } from './mapDataForTests';
@@ -342,6 +344,7 @@ describe('redux basic tests', () => {
                         withQuakeLast: false,
                         withCannabis: false,
                         withBuyTile: false,
+                        isShipMoving: false,
                     },
                 ],
             }),
@@ -376,6 +379,7 @@ describe('redux basic tests', () => {
                         withQuakeLast: false,
                         withCannabis: false,
                         withBuyTile: false,
+                        isShipMoving: false,
                     },
                 ],
             }),
@@ -481,6 +485,7 @@ describe('redux money actions tests', () => {
                         withQuakeLast: false,
                         withCannabis: false,
                         withBuyTile: false,
+                        isShipMoving: false,
                     },
                     {
                         moveNum: 2,
@@ -496,6 +501,7 @@ describe('redux money actions tests', () => {
                         withQuakeLast: false,
                         withCannabis: false,
                         withBuyTile: false,
+                        isShipMoving: false,
                     },
                 ],
             }),
@@ -863,5 +869,203 @@ describe('redux logic tests', () => {
                 '4020': { girls: [{ id: '300', teamId: testTeamId, order: 1 }], level: 0, levelsCountInCell: 1 },
             }),
         );
+    });
+});
+
+describe('переключатель рома', () => {
+    // пираты 200 и 400 на клетке земли, пират 300 на корабле
+    const getInitialState = (includeMovesWithRum = false): GameState => {
+        const pirates = getPirates([
+            { id: '200', teamId: testTeamId, position: { level: 0, x: 2, y: 2 } },
+            { id: '300', teamId: testTeamId, position: { level: 0, x: 2, y: 4 } },
+            { id: '400', teamId: testTeamId, position: { level: 0, x: 2, y: 2 } },
+        ]);
+        let state = getState(pirates);
+        state.includeMovesWithRum = includeMovesWithRum;
+        state = reducer(state, initMap(getMapData));
+        state = reducer(state, initTeams(twoTeamsData));
+        state = reducer(
+            state,
+            applyPirateChanges({
+                changes: pirates,
+                moves: [],
+            }),
+        );
+        return reducer(state, setCurrentHumanTeam());
+    };
+
+    const getMove = (
+        moveNum: number,
+        pirateId: string,
+        to: { x: number; y: number; level?: number },
+        flags: Partial<GameMove> = {},
+    ): GameMove => ({
+        moveNum,
+        from: { pirateIds: [pirateId], level: 0, x: 2, y: 2 },
+        to: { pirateIds: [], level: to.level ?? 0, x: to.x, y: to.y },
+        withCoin: false,
+        withBigCoin: false,
+        withRumBottle: false,
+        withRumOnMissioner: false,
+        withRespawn: false,
+        withLighthouse: false,
+        withQuakeFirst: false,
+        withQuakeLast: false,
+        withCannabis: false,
+        withBuyTile: false,
+        isShipMoving: false,
+        ...flags,
+    });
+
+    const getActivePirateId = (state: GameState): string | undefined =>
+        state.teams.find((it) => it.id === testTeamId)?.activePirate;
+
+    test('У активного пирата есть ходы без рома - переключатель выключен, видны только ходы без рома', () => {
+        const result = reducer(
+            getInitialState(),
+            highlightHumanMoves({
+                moves: [
+                    getMove(1, '200', { x: 2, y: 3 }),
+                    getMove(2, '200', { x: 1, y: 2 }, { withRumBottle: true }),
+                    getMove(3, '200', { x: 3, y: 3 }, { withBuyTile: true }),
+                ],
+            }),
+        );
+
+        expect(getActivePirateId(result)).toEqual('200');
+        expect(result.includeMovesWithRum).toBeFalsy();
+        expect(result.fields[3][2].availableMoves).toHaveLength(1);
+        expect(result.fields[2][1].availableMoves).toHaveLength(0);
+        expect(result.fields[3][3].availableMoves).toHaveLength(0);
+    });
+
+    test('У активного пирата только ходы за бутылку - переключатель включён, видны только они', () => {
+        const result = reducer(
+            getInitialState(),
+            highlightHumanMoves({
+                moves: [
+                    getMove(1, '200', { x: 1, y: 2 }, { withRumBottle: true }),
+                    getMove(2, '200', { x: 2, y: 3 }, { withRumOnMissioner: true }),
+                    getMove(3, '300', { x: 2, y: 3 }),
+                ],
+            }),
+        );
+
+        expect(getActivePirateId(result)).toEqual('200');
+        expect(result.includeMovesWithRum).toBeTruthy();
+        expect(result.fields[2][1].availableMoves).toEqual([expect.objectContaining({ isRumBottle: true })]);
+        expect(result.fields[3][2].availableMoves).toEqual([expect.objectContaining({ isRumOnMissioner: true })]);
+    });
+
+    test('Покупка клетки за монету не считается ходом без рома', () => {
+        const result = reducer(
+            getInitialState(),
+            highlightHumanMoves({
+                moves: [
+                    getMove(1, '200', { x: 1, y: 2 }, { withRumBottle: true }),
+                    getMove(2, '200', { x: 3, y: 3 }, { withBuyTile: true }),
+                ],
+            }),
+        );
+
+        expect(result.includeMovesWithRum).toBeTruthy();
+    });
+
+    test('У активного пирата нет ходов - активным становится пират с ходами, переключатель по его ходам', () => {
+        // активный пират 200, ходы есть только у пирата 300
+        const initialState = reducer(getInitialState(), chooseHumanPirate({ pirate: '200' }));
+
+        const withoutRum = reducer(
+            initialState,
+            highlightHumanMoves({ moves: [getMove(1, '300', { x: 2, y: 3 })] }),
+        );
+
+        expect(getActivePirateId(withoutRum)).toEqual('300');
+        expect(withoutRum.includeMovesWithRum).toBeFalsy();
+        expect(withoutRum.fields[3][2].availableMoves).toHaveLength(1);
+
+        const withRumOnly = reducer(
+            initialState,
+            highlightHumanMoves({ moves: [getMove(1, '300', { x: 2, y: 3 }, { withRumBottle: true })] }),
+        );
+
+        expect(getActivePirateId(withRumOnly)).toEqual('300');
+        expect(withRumOnly.includeMovesWithRum).toBeTruthy();
+        expect(withRumOnly.fields[3][2].availableMoves).toHaveLength(1);
+    });
+
+    test('После начала хода переключатель и активный пират меняются только пользователем', () => {
+        // в начале хода у активного пирата 200 есть ходы без рома
+        const initialState = reducer(
+            getInitialState(),
+            highlightHumanMoves({
+                moves: [
+                    getMove(1, '200', { x: 2, y: 3 }),
+                    getMove(2, '300', { x: 1, y: 2 }, { withRumBottle: true }),
+                ],
+            }),
+        );
+
+        expect(initialState.includeMovesWithRum).toBeFalsy();
+
+        // выбираем пирата, у которого только ходы за бутылку: переключатель не пересчитывается
+        const withRumPirate = reducer(initialState, chooseHumanPirate({ pirate: '300' }));
+
+        expect(getActivePirateId(withRumPirate)).toEqual('300');
+        expect(withRumPirate.includeMovesWithRum).toBeFalsy();
+        expect(withRumPirate.fields[2][1].availableMoves).toHaveLength(0);
+
+        // включаем режим рома вручную
+        const withRum = reducer(withRumPirate, setIncludeMovesWithRum(true));
+
+        expect(withRum.fields[2][1].availableMoves).toHaveLength(1);
+
+        // повторная подсветка без нового списка ходов переключатель не пересчитывает
+        const rehighlighted = reducer(withRum, highlightHumanMoves({}));
+
+        expect(rehighlighted.includeMovesWithRum).toBeTruthy();
+        expect(rehighlighted.fields[2][1].availableMoves).toHaveLength(1);
+
+        // пират без ходов остаётся активным
+        const withIdlePirate = reducer(initialState, chooseHumanPirate({ pirate: '400' }));
+
+        expect(getActivePirateId(withIdlePirate)).toEqual('400');
+        expect(withIdlePirate.fields[3][2].availableMoves).toHaveLength(0);
+    });
+
+    test('При выключенном автовыборе персонажа активный пират не переключается', () => {
+        // у активного пирата 200 нет ходов, ходы есть только у пирата 300
+        const initialState = reducer(getInitialState(), setPirateAutoChange(false));
+        const idleState = reducer(initialState, chooseHumanPirate({ pirate: '200' }));
+
+        const result = reducer(idleState, highlightHumanMoves({ moves: [getMove(1, '300', { x: 2, y: 3 })] }));
+
+        expect(getActivePirateId(result)).toEqual('200');
+        expect(result.fields[3][2].availableMoves).toHaveLength(0);
+    });
+
+    test('Пустой список ходов не меняет переключатель', () => {
+        const result = reducer(getInitialState(true), highlightHumanMoves({ moves: [] }));
+
+        expect(result.includeMovesWithRum).toBeTruthy();
+    });
+
+    test('В ходы передаются уровень клетки и признак сдвига корабля', () => {
+        const result = reducer(
+            getInitialState(),
+            highlightHumanMoves({
+                moves: [
+                    getMove(1, '200', { x: 2, y: 3, level: 2 }),
+                    getMove(2, '200', { x: 2, y: 4 }, { isShipMoving: true }),
+                ],
+            }),
+        );
+
+        expect(result.fields[3][2].availableMoves).toEqual([
+            expect.objectContaining({ level: 2, isShipMoving: false }),
+        ]);
+        expect(result.fields[4][2].availableMoves).toEqual([
+            expect.objectContaining({ level: 0, isShipMoving: true }),
+        ]);
     });
 });

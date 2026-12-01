@@ -319,8 +319,9 @@ public class Game : ICompletable
         // покупка новой клетки за монету:
         // ход доступен в начале хода (не сабтёрн, не трава и не ход после рома на миссионере),
         // только если у команды есть другие ходы, не более одного раза за игру,
-        // у команды (или команды-союзника) есть монета на счету
-        // и в колоде остались нераспределенные клетки
+        // у команды (или команды-союзника) есть монета на счету,
+        // в колоде остались нераспределенные клетки
+        // и на карте ещё есть закрытая клетка
         if (SubTurn.CannabisTurnCount == 0 &&
             SubTurn.RumBottleUsed == false &&
             NeedSubTurnPirate == null &&
@@ -329,18 +330,25 @@ public class Game : ICompletable
             ourTeam.BuyTileUsed == false &&
             (allyTeam == null || allyTeam.BuyTileUsed == false) &&
             (ourTeam.Coins > 0 || (allyTeam != null && allyTeam.Coins > 0)) &&
-            Board.Generator.HasUnassignedTiles)
+            Board.Generator.HasUnassignedTiles &&
+            Board.AllTiles(x => x.Type == TileType.Unknown).Any())
         {
             // ход делает любой активный пират команды, сама покупка его не перемещает
             var actor = ourTeam.Pirates.FirstOrDefault(x => x.IsActive);
             if (actor != null)
             {
+                // открытых пещер на карте ровно две - купить одну из них нельзя,
+                // иначе оставшаяся станет единственной открытой пещерой
+                bool twoOpenHoles = Board.AllTiles(x => x.Type == TileType.Hole).Count() == 2;
+
                 // открытые клетки, на которых ничего не лежит и никто не стоит,
                 // неиспользованные клетки с ромом, Бен Ганном, Пятницей и миссионером,
-                // открытые с маяка, купить нельзя
+                // открытые с маяка, купить нельзя,
+                // а также пещеру, если открытых пещер на карте ровно две
                 IEnumerable<Tile> buyTiles = Board.AllTiles(x =>
                     x.Type != TileType.Unknown &&
                     x.Type != TileType.Water &&
+                    (x.Type != TileType.Hole || twoOpenHoles == false) &&
                     x.Coins == 0 &&
                     x.BigCoins == 0 &&
                     x.Levels.SelectMany(l => l.Pirates).Any() == false &&

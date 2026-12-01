@@ -299,7 +299,9 @@ public class EasyPlayer : IPlayer
         if (goodMoves.Count == 0)
         {
             // уничтожаем врага, если он рядом
-            goodMoves = availableMoves.Where(move => IsEnemyPositionAttack(move, board, teamId)).ToList();
+            goodMoves = availableMoves.Where(move => IsEnemyPositionAttack(move, board, teamId)
+                                                     && !cannibalPositions.Contains(move.To.Position))
+                .ToList();
             if (CheckGoodMove(goodMoves, gameState.AvailableMoves, out goodMoveNum))
                 return (goodMoveNum, null);
         }

@@ -141,7 +141,11 @@ public class Board
                 continue;
             }
             
-            var usualMove = AvailableMoveFactory.UsualMove(task.Source, newPosition, source);
+            // сдвиг своего или союзного корабля - только прямой ход с корабля,
+            // нырок в воду по стрелке с корабля корабль не двигает
+            bool isShipMoving = source == task.Source && IsShipMove(ourTeam, task.Source, newPosition);
+
+            var usualMove = AvailableMoveFactory.UsualMove(task.Source, newPosition, source, isShipMoving);
             var coinMove = AvailableMoveFactory.CoinMove(task.Source, newPosition, source);
             var bigCoinMove = AvailableMoveFactory.BigCoinMove(task.Source, newPosition, source);
             
@@ -149,10 +153,9 @@ public class Board
             var newPositionTile = Map[newPosition.Position];
 
             // Пятница не атакует, не ходит за ромом и не управляет кораблём
-            // (нырок со стрелки или льда в воду рядом с кораблём двигает корабль)
             if (isFriday &&
                 (!CanFridayEnter(newPositionTile, Map[newPosition], ourTeam.EnemyTeamIds) ||
-                 IsShipMove(ourTeam, task.Source, newPosition)))
+                 isShipMoving))
                 continue;
 
             // миссионер в обычном состоянии не атакует, не ходит за ромом
@@ -223,15 +226,18 @@ public class Board
                     }
                     else if (sourceTile.Type is TileType.Arrow or TileType.Cannon)
                     {
-                        // ныряем с земли в воду по стрелке или пушке
+                        // ныряем с земли в воду по стрелке или пушке;
+                        // обычного миссионера в воде атаковать нельзя - с монетой тоже
                         if (!attackBlocked)
+                        {
                             goodTargets.Add(usualMove);
 
-                        if (!isMissioner && Map[task.Source].Coins > 0)
-                            goodTargets.Add(coinMove);
+                            if (!isMissioner && Map[task.Source].Coins > 0)
+                                goodTargets.Add(coinMove);
 
-                        if (!isMissioner && Map[task.Source].BigCoins > 0)
-                            goodTargets.Add(bigCoinMove);
+                            if (!isMissioner && Map[task.Source].BigCoins > 0)
+                                goodTargets.Add(bigCoinMove);
+                        }
                     }
                     else if (sourceTile.Type == TileType.Ice && subTurn.TileJustOpened)
                     {
@@ -279,8 +285,15 @@ public class Board
                     break;
 
                 case TileType.Hole when singleHoleTarget:
-                    // в единственной открытой пещере могут находиться герои разных команд
+                    // в единственной открытой пещере могут находиться герои разных команд,
+                    // монету в неё можно принести даже к сопернику
                     goodTargets.Add(usualMove);
+
+                    if (!isMissioner && Map[task.Source].Coins > 0)
+                        goodTargets.Add(coinMove);
+
+                    if (!isMissioner && Map[task.Source].BigCoins > 0)
+                        goodTargets.Add(bigCoinMove);
                     break;
                 
                 default:
@@ -369,7 +382,8 @@ public class Board
                     .Select(IncomeTilePosition);
                 break;
             case TileType.Airplane:
-                if (sourceTile.Used == false)
+                // Пятница не управляет самолетом - ему доступны только соседние клетки
+                if (sourceTile.Used == false && !isFriday)
                 {
                     rez = GetAirplaneMoves(allyShips);
                 }
@@ -395,9 +409,12 @@ public class Board
                 rez = new[] { IncomeTilePosition(target) };
                 break;
             case TileType.Spinning:
-                if (source.Level > 0 && !subTurn.DrinkRumBottle && !isFriday)
+                if (source.Level > 0 && !subTurn.DrinkRumBottle)
                 {
-                    rez = new[] { new TilePosition(source.Position, source.Level - 1) };
+                    // обычный герой без бутылки рома может только спуститься на уровень ниже,
+                    // Пятница выходит с задерживающей клетки сам: на уровень ниже или сразу на соседнюю клетку
+                    var stepDown = new TilePosition(source.Position, source.Level - 1);
+                    rez = isFriday ? rez.Append(stepDown) : [stepDown];
                 }
                 break;
             case TileType.Water:
@@ -600,7 +617,7 @@ public class Board
             return true;
 
         // Пятница не управляет кораблём, не атакует и не ходит за ромом
-        return !IsShipMove(ourTeam, move.From, move.To) &&
+        return !move.IsShipMoving &&
                CanFridayEnter(Map[move.To.Position], Map[move.To], ourTeam.EnemyTeamIds);
     }
 

@@ -35,7 +35,12 @@ public class AvailableMove(TilePosition from, TilePosition to, params IGameActio
     public MoveType MoveType = MoveType.Usual;
 
     /// <summary>
+    /// Сдвиг своего или союзного корабля
+    /// </summary>
+    public bool IsShipMoving;
+
+    /// <summary>
     /// Ход
     /// </summary>
-    public Move ToMove => new(From, To, Prev, MoveType);
+    public Move ToMove => new(From, To, Prev, MoveType, IsShipMoving);
 }
