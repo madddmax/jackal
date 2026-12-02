@@ -1,13 +1,15 @@
 import { girlsMap, hasFreeMoney } from '../logic/gameLogic';
 import { GameState, TeamState } from '../types';
-import { GameTeamResponse, GameTurnResponse } from '../types/gameSaga';
+import { GameStartResponse, GameTeamResponse, GameTurnResponse } from '../types/gameSaga';
 import reducer, {
     applyChanges,
     applyPirateChanges,
+    applyStat,
     applyTurnChanges,
     changeTeamImageGroup,
     chooseHumanPirate,
     highlightHumanMoves,
+    initGame,
     initMap,
     initMySettings,
     initPhotos,
@@ -1430,5 +1432,109 @@ describe('применение хода из очереди анимации', (
         const result = reducer(initialState, applyTurnChanges({ gameId, data: getTurn() }));
 
         expect(result).toBe(initialState);
+    });
+});
+
+describe('загрузка партии', () => {
+    // jest работает в node, а initGame подбирает размер клетки по размеру окна
+    (global as unknown as { window: object }).window = { innerWidth: 800, innerHeight: 600 };
+
+    const gameId = 77;
+
+    const getMove = (moveNum: number, to: { x: number; y: number }, flags: Partial<GameMove> = {}): GameMove => ({
+        moveNum,
+        from: { pirateIds: ['200'], level: 0, x: 2, y: 4 },
+        to: { pirateIds: [], level: 0, x: to.x, y: to.y },
+        withCoin: false,
+        withBigCoin: false,
+        withRumBottle: false,
+        withRumOnMissioner: false,
+        withRumOnFriday: false,
+        withRespawn: false,
+        withLighthouse: false,
+        withQuakeFirst: false,
+        withQuakeLast: false,
+        withCannabis: false,
+        withBuyTile: false,
+        withAirplaneStay: false,
+        isShipMoving: false,
+        ...flags,
+    });
+
+    // загружаем партию как сага: initGame, статистика, пираты, подсветка ходов
+    const loadGame = (previous: GameState, data: GameStartResponse): GameState => {
+        let state = reducer(previous, initGame(data));
+        state = reducer(state, applyStat(data));
+        state = reducer(
+            state,
+            applyPirateChanges({
+                moves: data.moves,
+                changes: data.pirates,
+            }),
+        );
+        return reducer(state, highlightHumanMoves({ moves: data.moves }));
+    };
+
+    // пользователь за командой testTeamId, его пират 200 может сходить на клетку выше или купить клетку
+    const getLoadData = (stats: Partial<GameStat> = {}): GameStartResponse => ({
+        gameId,
+        tilesPackName: 'extended',
+        mapId: 1,
+        map: getMapData,
+        teams: twoTeamsData,
+        pirates: getPirates([
+            { id: '100', teamId: 5, position: { level: 0, x: 2, y: 0 } },
+            { id: '200', teamId: testTeamId, position: { level: 0, x: 2, y: 4 } },
+        ]),
+        moves: [getMove(0, { x: 2, y: 3 }), getMove(1, { x: 1, y: 2 }, { withBuyTile: true })],
+        stats: {
+            turnNumber: 1,
+            currentTeamId: testTeamId,
+            currentUserId: 2,
+            isCurrentUsersMove: true,
+            isGameOver: false,
+            gameMessage: '',
+            ...stats,
+        },
+        teamScores: [
+            { teamId: 5, coins: 0, rumBottles: 0, wasteTime: 0 },
+            { teamId: testTeamId, coins: 1, rumBottles: 0, wasteTime: 0 },
+        ],
+    });
+
+    test('Режим покупки клетки за монету не переносится из прошлой позиции', () => {
+        const previous = getState(getPirates([{ id: '200', teamId: testTeamId, position: { level: 0, x: 2, y: 4 } }]));
+        previous.buyTileForCoin = true;
+
+        const result = loadGame(previous, getLoadData());
+
+        expect(result.buyTileForCoin).toBeFalsy();
+        // виден обычный ход, а не ход покупки
+        expect(result.fields[3][2].availableMoves).toEqual([expect.objectContaining({ num: 0 })]);
+        expect(result.fields[2][1].availableMoves).toHaveLength(0);
+    });
+
+    test('Текущей командой становится команда пользователя, даже если сейчас не его ход', () => {
+        const previous = getState([]);
+        // в прошлой партии пользователь был за другую команду
+        previous.currentHumanTeamId = 5;
+
+        const result = loadGame(
+            previous,
+            getLoadData({ currentTeamId: 5, currentUserId: 0, isCurrentUsersMove: false }),
+        );
+
+        expect(result.stat?.isCurrentUsersMove).toBeFalsy();
+        expect(result.currentHumanTeamId).toEqual(testTeamId);
+    });
+
+    test('При выключенном автовыборе персонажа после загрузки выбирается пират с ходами', () => {
+        const previous = getState([]);
+        previous.hasPirateAutoChange = false;
+
+        const result = loadGame(previous, getLoadData());
+
+        expect(result.teams.find((it) => it.id === testTeamId)?.activePirate).toEqual('200');
+        expect(result.fields[3][2].availableMoves).toEqual([expect.objectContaining({ num: 0 })]);
     });
 });

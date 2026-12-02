@@ -77,6 +77,8 @@ export const gameSlice = createSlice({
             state.pirates = action.payload.pirates;
             state.lastMoves = [];
             state.includeMovesWithRum = false;
+            // режим покупки клетки относится к прошлой позиции: после загрузки показываем обычные ходы
+            state.buyTileForCoin = false;
             state.highlight_x = 0;
             state.highlight_y = 0;
 
@@ -140,6 +142,9 @@ export const gameSlice = createSlice({
                     imageGroupId: state.userSettings.groups[grId] || ImageGroupsIds.girls,
                 } as TeamState;
             });
+            // по умолчанию это команда пользователя - для её пиратов в сайдбаре;
+            // в свой ход текущей становится команда, за которую ходит пользователь
+            state.currentHumanTeamId = action.payload.find((it) => it.isCurrentUser)?.id ?? 0;
         },
         initPhotos: (state) => {
             state.teams.forEach((team) => {
@@ -304,7 +309,10 @@ export const gameSlice = createSlice({
             const ownMoves = (pirateId: string) =>
                 state.lastMoves.filter((move) => !move.withBuyTile && move.from.pirateIds.includes(pirateId));
 
-            if (state.hasPirateAutoChange && ownMoves(currentTeam.activePirate).length === 0) {
+            // после загрузки партии ни один пират не выбран - выбираем первого с ходами
+            // независимо от автовыбора: настройка о смене выбранного пирата, а не о первом выборе
+            const hasActivePirate = !!selectors.getPirateById(state, currentTeam.activePirate);
+            if ((state.hasPirateAutoChange || !hasActivePirate) && ownMoves(currentTeam.activePirate).length === 0) {
                 const nextPirateId = state.lastMoves.find((move) => !move.withBuyTile)?.from.pirateIds[0];
                 const nextPirate = nextPirateId ? selectors.getPirateById(state, nextPirateId) : undefined;
                 if (nextPirateId && nextPirate) {

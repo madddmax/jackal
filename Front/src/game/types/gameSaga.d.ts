@@ -69,6 +69,8 @@ export interface GamePirateChangesResponse {
 export interface GameTurnQueueItem {
     // сервер называет партию в ответе, ответ без неё считаем относящимся к текущей на момент получения
     gameId?: number;
+    // номер загрузки партии, во время которого событие получено
+    seq?: number;
     data: GameTurnResponse;
 }
 

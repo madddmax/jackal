@@ -1,3 +1,4 @@
+import { HubConnectionState } from '@microsoft/signalr';
 import cn from 'classnames';
 import { RefObject } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
@@ -8,6 +9,7 @@ import './cell.less';
 import Level from './level';
 import LevelZero from './levelZero';
 import TurnIcon from './turnIcon';
+import { debugLog, hubConnection } from '/app/global';
 import store from '/app/store';
 import { showMessage } from '/common/redux/commonSlice';
 import { TooltipTypes } from '/game/constants';
@@ -45,12 +47,30 @@ const Cell = ({ row, col, tooltipRef }: CellProps) => {
         }
 
         const makeMove = (move: AvailableMove) => {
-            gameHub.makeGameMove({
-                gameId: gameId,
-                moveNum: move.num,
-                pirateId: move.pirateId,
-                turnNumber: gameStat?.turnNumber,
-            });
+            gameHub
+                .makeGameMove({
+                    gameId: gameId,
+                    moveNum: move.num,
+                    pirateId: move.pirateId,
+                    turnNumber: gameStat?.turnNumber,
+                })
+                .catch((err: unknown) => {
+                    debugLog(err);
+                    // сервер не принял ход (позиция устарела) или соединение потеряно -
+                    // без ответа на клик пользователь не узнал бы причину;
+                    // при живом соединении заново загружаем партию: снимок вернёт актуальную позицию
+                    const isConnected = hubConnection.state === HubConnectionState.Connected;
+                    dispatch(
+                        showMessage({
+                            isError: true,
+                            errorCode: 'MoveRejected',
+                            messageText: isConnected ? 'Ход не принят. Обновляем позицию' : 'Нет соединения с сервером',
+                        }),
+                    );
+                    if (isConnected) {
+                        gameHub.loadGame(gameId);
+                    }
+                });
         };
         const tooltipOnClick = (move: AvailableMove) => () => {
             makeMove(move);
