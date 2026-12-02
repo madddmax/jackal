@@ -116,11 +116,7 @@ function LeftSidebar() {
             {currentPlayerPirates &&
                 currentPlayerPirates.map((girl, index) => (
                     <Fragment key={`pirate_${index}`}>
-                        <PirateIcon
-                            pirate={girl}
-                            onClick={onClick(girl)}
-                            onCoinClick={onCoinClick(girl)}
-                        >
+                        <PirateIcon pirate={girl} onClick={onClick(girl)} onCoinClick={onCoinClick(girl)}>
                             <>
                                 {girl.name && (
                                     <div className="photo-name">
@@ -196,7 +192,12 @@ function LeftSidebar() {
                     Настройки
                 </Button>
             </Form.Group>
-            <Modal show={isOpenSettings} onHide={() => setIsOpenSettings(false)} keyboard={false}>
+            <Modal
+                className="settings-modal"
+                show={isOpenSettings}
+                onHide={() => setIsOpenSettings(false)}
+                keyboard={false}
+            >
                 <Modal.Header>
                     <Modal.Title>Локальные настройки</Modal.Title>
                 </Modal.Header>
@@ -211,7 +212,9 @@ function LeftSidebar() {
                                 onChange={switchImagesPackName}
                             >
                                 {Object.keys(Constants.imagesPacks).map((it) => (
-                                    <option key={it} value={it}>{it}</option>
+                                    <option key={it} value={it}>
+                                        {it}
+                                    </option>
                                 ))}
                             </Form.Select>
                         </Form.Group>
