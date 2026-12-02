@@ -7,5 +7,6 @@ export const TooltipTypes = {
     AirplaneActions: 'airplaneactions',
     SomeFields: 'somefields',
     RumActions: 'rumactions',
+    DeathMove: 'deathmove',
     NoTooltip: 'notooltip',
 };

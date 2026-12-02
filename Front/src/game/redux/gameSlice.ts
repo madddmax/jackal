@@ -386,6 +386,7 @@ export const gameSlice = createSlice({
                         isRumOnFriday: move.withRumOnFriday,
                         isBuyTile: move.withBuyTile,
                         isAirplaneStay: move.withAirplaneStay,
+                        isDeath: move.deathPirateIds?.includes(pirate.id) ?? false,
                         targetPirateId: move.targetPirateId,
                         pirateId: move.withBuyTile ? move.from.pirateIds[0] : pirate.id,
                         prev: move.prev,
@@ -559,6 +560,9 @@ export const gameSlice = createSlice({
                 Constants.imagesPackTiles[state.userSettings.imagesPackName];
             action.payload.forEach((it) => {
                 const cell = state.fields[it.y][it.x];
+                // тип клетки меняется при открытии и разломе - запоминаем,
+                // иначе открытая по ходу игры клетка навсегда останется закрытой
+                cell.tileType = it.tileType;
                 const backgroundImageSrc =
                     Constants.imagesPacks[state.userSettings.imagesPackName] +
                     getVersionsImage(customTilesConfig, it.tileType) +

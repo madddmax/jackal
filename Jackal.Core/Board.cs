@@ -576,6 +576,51 @@ public class Board
         GetPossibleShipMoves(shipPosition, MapSize).Contains(to.Position);
 
     /// <summary>
+    /// Заканчивается ли шаг героя на клетку сразу его гибелью:
+    /// шаг не-Пятницы на людоеда, шаг на чужой корабль,
+    /// встреча Пятницы с миссионером в обычном состоянии на одном уровне клетки
+    /// (в том числе на вертушке, на корабле и в воде) - тогда гибнут все Пятницы и миссионеры,
+    /// кроме единственной открытой пещеры, где герои не атакуют друг друга;
+    /// Пятница и обычный миссионер не умеют атаковать - с врагами на клетке, кроме джунглей, они гибнут;
+    /// пушка выстреливает героя в воду - гибель проверяется на клетке приводнения.
+    /// Признак нужен для подсказки игроку и повторяет до хода проверки MovingAction и CheckMissionerAndFriday
+    /// </summary>
+    public bool IsDeathMove(Team ourTeam, Pirate pirate, TilePosition to)
+    {
+        // пушка выстреливает героя в воду - гибель ждёт на клетке приводнения
+        if (Map[to.Position].Type == TileType.Cannon)
+            to = GetCannonFly(Map[to.Position].Direction, to.Position, MapSize);
+
+        // на чужом корабле герой гибнет
+        if (IsEnemyShipPosition(ourTeam, to.Position))
+            return true;
+
+        // в единственной открытой пещере герои не атакуют друг друга
+        if (IsSingleOpenHole(to.Position))
+            return false;
+
+        var targetLevel = Map[to];
+        bool missionerHere = targetLevel.Pirates.Any(p => p is { Type: PirateType.Missioner, IsFallen: false });
+        bool fridayHere = targetLevel.Pirates.Any(p => p.Type == PirateType.Friday);
+
+        // встреча Пятницы и миссионера в обычном состоянии гибельна для обоих - в любой команде
+        if ((pirate.Type == PirateType.Friday && missionerHere) ||
+            (pirate is { Type: PirateType.Missioner, IsFallen: false } && fridayHere))
+            return true;
+
+        // людоед съедает всех, кроме Пятницы
+        if (Map[to.Position].Type == TileType.Cannibal)
+            return pirate.Type != PirateType.Friday;
+
+        // обычного миссионера нельзя атаковать - напавший погибает;
+        // Пятница и обычный миссионер не умеют атаковать - с врагами они гибнут; в джунглях драки нет
+        bool hasEnemy = targetLevel.Pirates.Any(p => ourTeam.EnemyTeamIds.Contains(p.TeamId));
+        return hasEnemy && Map[to.Position].Type != TileType.Jungle &&
+               (missionerHere || pirate.Type == PirateType.Friday ||
+                pirate is { Type: PirateType.Missioner, IsFallen: false });
+    }
+
+    /// <summary>
     /// Пираты команды, которыми можно сделать ход
     /// </summary>
     public List<Pirate> GetMoveActors(int teamId, Move move)

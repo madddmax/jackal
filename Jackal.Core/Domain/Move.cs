@@ -128,4 +128,12 @@ public record Move(TilePosition From, TilePosition To, Position? Prev, MoveType 
     /// Отказ от полета на самолете - пират остается на клетке
     /// </summary>
     public bool WithAirplaneStay => Type == MoveType.WithAirplaneStay;
+
+    /// <summary>
+    /// Ход перемещает героя - всё, кроме воскрешения, отказа от полета, рома на герое,
+    /// покупки клетки, разлома и просмотра с маяка
+    /// </summary>
+    public bool IsPirateMoving =>
+        Type is MoveType.Usual or MoveType.WithCoin or MoveType.WithBigCoin or MoveType.WithRumBottle
+            or MoveType.WithRumBottleAndCoin or MoveType.WithRumBottleAndBigCoin;
 }

@@ -686,6 +686,10 @@ describe('redux logic tests', () => {
             bigCoins: 0,
         });
         expect(hasFreeMoney(level)).toEqual(false);
+
+        // вместе с картинкой обновляются тип и поворот клетки
+        expect(result.fields[4][2].tileType).toEqual('forest');
+        expect(result.fields[4][2].rotate).toEqual(2);
     });
 
     test('Открываем Бен Ганна', () => {
@@ -1143,6 +1147,25 @@ describe('переключатель рома', () => {
             expect.objectContaining({ num: 1, isRumOnFriday: true, targetPirateId: '500', pirateId: '200' }),
             expect.objectContaining({ num: 2, isRumOnFriday: true, targetPirateId: '501', pirateId: '200' }),
         ]);
+    });
+
+    test('Признак гибели хода сервер даёт списком героев - клиент берёт его для активного пирата', () => {
+        const result = reducer(
+            getInitialState(),
+            highlightHumanMoves({
+                moves: [
+                    getMove(1, '200', { x: 2, y: 3 }, { deathPirateIds: ['200', '300'] }),
+                    getMove(2, '200', { x: 1, y: 2 }, { deathPirateIds: ['300'] }),
+                    getMove(3, '200', { x: 0, y: 0 }),
+                ],
+            }),
+        );
+
+        // гибельный для активного пирата 200
+        expect(result.fields[3][2].availableMoves).toEqual([expect.objectContaining({ num: 1, isDeath: true })]);
+        // гибельный только для другого пирата и ход без признака
+        expect(result.fields[2][1].availableMoves).toEqual([expect.objectContaining({ num: 2, isDeath: false })]);
+        expect(result.fields[0][0].availableMoves).toEqual([expect.objectContaining({ num: 3, isDeath: false })]);
     });
 
     test('Покупка клетки за монету не считается ходом без рома', () => {

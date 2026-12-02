@@ -20,4 +20,7 @@ public class DrawMove
     public bool WithBuyTile;
     public bool WithAirplaneStay;
     public Guid? TargetPirateId;
+    // герои, для которых ход заканчивается гибелью - шаг на людоеда, на чужой корабль,
+    // встреча Пятницы с миссионером в обычном состоянии
+    public List<Guid>? DeathPirateIds;
 }

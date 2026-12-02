@@ -2,6 +2,7 @@ import { TooltipTypes } from '../constants';
 import reducer, {
     applyChanges,
     applyPirateChanges,
+    chooseHumanPirate,
     highlightHumanMoves,
     initMap,
     initPiratePositions,
@@ -10,11 +11,14 @@ import reducer, {
 } from '../redux/gameSlice';
 import { getMapData } from '../redux/mapDataForTests';
 import {
+    constructGameLevel,
+    getCellActions,
     getLevelNumeral,
     getMoveVariantImage,
     getRumActionImage,
     getRumTarget,
     getRumTargetsCount,
+    isReturnMove,
 } from '../logic/gameLogic';
 import { AvailableMove, FieldState, GameState } from '../types';
 import { GameTeamResponse } from '../types/gameSaga';
@@ -120,6 +124,32 @@ const getAvailableMove = (num: number, flags: Partial<AvailableMove> = {}): Avai
 const getFieldsWithoutMoves = (state: GameState): FieldState[][] =>
     state.fields.map((row) => row.map((cell) => ({ ...cell, availableMoves: [] })));
 
+// пират 100 на клетке-вертушке (2, 0) - гора с 5 уровнями - на заданном уровне, на его клетке - заданные ходы
+const buildSpinningState = (state: GameState, level: number, moves: AvailableMove[]): GameState => {
+    const withMount = reducer(
+        state,
+        applyChanges([
+            {
+                tileType: 'mount',
+                rotate: 0,
+                levels: [0, 1, 2, 3, 4].map((level) => ({ level, coins: 0, bigCoins: 0 })),
+                x: 2,
+                y: 0,
+            },
+        ]),
+    );
+    const withPirate = reducer(
+        withMount,
+        applyPirateChanges({
+            changes: [{ id: '100', type: state.pirates![0].type, teamId: testTeamId, position: { level, x: 2, y: 0 } }],
+            moves: [],
+        }),
+    );
+    const fields = getFieldsWithoutMoves(withPirate);
+    fields[0][2].availableMoves = moves;
+    return { ...withPirate, fields };
+};
+
 describe('варианты хода в подсказке выбора', () => {
     test('Номер уровня вертушки обратный внутреннему: вход на гору - I, уровень перед выходом - V', () => {
         // гора - 5 уровней, внутренний уровень - сколько ходов осталось до выхода
@@ -130,6 +160,32 @@ describe('варианты хода в подсказке выбора', () => {
         // лес - 2 уровня
         expect(getLevelNumeral(2, 1)).toEqual('I');
         expect(getLevelNumeral(2, 0)).toEqual('II');
+    });
+
+    test('Возврат - ход на ту же клетку, кроме спуска на уровень ниже на вертушке', () => {
+        const spinning: FieldState = {
+            tileType: 'mount',
+            levels: [0, 1, 2, 3, 4].map((level) => constructGameLevel({ level, coins: 0, bigCoins: 0 })),
+            availableMoves: [],
+        };
+        const pirate: GamePirate = { ...testPirates[0], position: { level: 2, x: 2, y: 0 } };
+
+        // спуск на уровень ниже - обычный ход
+        expect(isReturnMove(spinning, pirate, getAvailableMove(1, { level: 1 }))).toBe(false);
+        // выход по крокодилу или за бутылку - с возвратом на верхний уровень
+        expect(isReturnMove(spinning, pirate, getAvailableMove(2, { level: 4 }))).toBe(true);
+
+        // на нижнем уровне вертушки спуска нет - возврат на верхний уровень
+        const atBottom: GamePirate = { ...pirate, position: { level: 0, x: 2, y: 0 } };
+        expect(isReturnMove(spinning, atBottom, getAvailableMove(1, { level: 4 }))).toBe(true);
+
+        // на одноуровневой клетке любой ход на ту же клетку - возврат
+        const ground: FieldState = {
+            tileType: 'ground',
+            levels: [constructGameLevel({ level: 0, coins: 0, bigCoins: 0 })],
+            availableMoves: [],
+        };
+        expect(isReturnMove(ground, atBottom, getAvailableMove(1))).toBe(true);
     });
 
     test('Значок прыжка - только для хода в воду, остальные ходы показываются клеткой, через которую проходят', () => {
@@ -367,26 +423,50 @@ describe('CalcTooltipType tests', () => {
         expect(result).toEqual(TooltipTypes.SomeFields);
     });
 
-    test('Выбираем между уровнями вертушки, на которые приводят ходы', () => {
-        // на клетке-вертушке два хода: спуск на уровень ниже и выход с возвратом на верхний уровень
-        const withSpinning = reducer(
-            defaultState,
-            applyChanges([
-                {
-                    tileType: 'mount',
-                    rotate: 0,
-                    levels: [0, 1, 2, 3, 4].map((level) => ({ level, coins: 0, bigCoins: 0 })),
-                    x: 2,
-                    y: 0,
-                },
-            ]),
-        );
-        const fields = getFieldsWithoutMoves(withSpinning);
-        fields[0][2].availableMoves = [getAvailableMove(1, { level: 3 }), getAvailableMove(2, { level: 4 })];
-        const newState = { ...withSpinning, fields };
+    // пират на клетке-вертушке (гора, 5 уровней) на заданном уровне, на его клетке - заданные ходы
+    const getSpinningState = (level: number, moves: AvailableMove[]): GameState =>
+        buildSpinningState(defaultState, level, moves);
+
+    test('Выход за бутылку с вертушки через крокодила - возврат на ту же клетку подтверждается', () => {
+        // пират с бутылкой рома на горе, рядом крокодил: единственный ход за бутылку
+        // тратит ром и возвращает пирата на верхний уровень той же клетки
+        const newState = getSpinningState(2, [getAvailableMove(1, { isRumBottle: true, level: 4 })]);
 
         const result = CalcTooltipType({ row: 0, col: 2, field: newState.fields[0][2], state: newState });
-        expect(result).toEqual(TooltipTypes.SomeFields);
+        expect(result).toEqual(TooltipTypes.SkipMove);
+
+        // ход по уровням вертушки показываем её картинкой с номером уровня
+        expect(getCellActions(newState, 0, 2, newState.fields[0][2], false)).toEqual([
+            expect.objectContaining({
+                move: expect.objectContaining({ num: 1 }),
+                className: undefined,
+                img: newState.fields[0][2].image,
+                levelName: 'I',
+            }),
+        ]);
+    });
+
+    test('Спуск на уровень ниже на вертушке не подтверждается', () => {
+        // обычный ход по вертушке - на уровень ниже
+        const newState = getSpinningState(2, [getAvailableMove(1, { level: 1 })]);
+
+        const result = CalcTooltipType({ row: 0, col: 2, field: newState.fields[0][2], state: newState });
+        expect(result).toEqual(TooltipTypes.NoTooltip);
+    });
+
+    test('Спуск и возврат на вертушке - предлагаем выбор, оба хода - картинкой вертушки с уровнем', () => {
+        // Пятница на вертушке у крокодила: два хода на ту же клетку -
+        // на уровень ниже и с возвратом на верхний уровень
+        const newState = getSpinningState(2, [getAvailableMove(1, { level: 1 }), getAvailableMove(2, { level: 4 })]);
+
+        const result = CalcTooltipType({ row: 0, col: 2, field: newState.fields[0][2], state: newState });
+        expect(result).toEqual(TooltipTypes.SkipMove);
+
+        const actions = getCellActions(newState, 0, 2, newState.fields[0][2], false);
+        expect(actions.map((it) => [it.move.num, it.className, it.img, it.levelName])).toEqual([
+            [1, undefined, newState.fields[0][2].image, 'IV'],
+            [2, undefined, newState.fields[0][2].image, 'I'],
+        ]);
     });
 
     test('Одинаковые варианты хода не предлагают выбор', () => {
@@ -488,6 +568,282 @@ describe('CalcTooltipType tests', () => {
 
         const result = CalcTooltipType({ row: 0, col: 2, field: newState.fields[0][2], state: newState });
         expect(result).toEqual(TooltipTypes.SkipMove);
+    });
+});
+
+describe('getCellActions tests', () => {
+    // пират 100 стоит на клетке (2, 0): клетка получает заданный тип и ходы
+    const getCellState = (
+        row: number,
+        col: number,
+        moves: AvailableMove[],
+        tileType?: string,
+        pirateType: string = Constants.pirateTypes.Usual,
+    ): { state: GameState; field: FieldState } => {
+        let state = getState([{ ...testPirates[0], type: pirateType }]);
+        state = reducer(state, initMap(getMapData));
+        state = reducer(state, initTeams(twoTeamsData));
+        state = reducer(state, initPiratePositions());
+        state = reducer(state, setCurrentHumanTeam());
+        state = reducer(state, chooseHumanPirate({ pirate: '100' }));
+
+        const fields = getFieldsWithoutMoves(state);
+        fields[row][col] = { ...fields[row][col], tileType: tileType ?? fields[row][col].tileType };
+        fields[row][col].availableMoves = moves;
+        state = { ...state, fields };
+        return { state, field: state.fields[row][col] };
+    };
+
+    test('Воскрешение и возврат на форте - новый пират и песочные часы', () => {
+        // на клетке воскрешающего форта, где стоит пират, два хода на ту же клетку
+        const { state, field } = getCellState(
+            0,
+            2,
+            [getAvailableMove(1, { isRespawn: true }), getAvailableMove(2)],
+            'respawn',
+        );
+
+        expect(CalcTooltipType({ row: 0, col: 2, field, state })).toEqual(TooltipTypes.Respawn);
+        expect(getCellActions(state, 0, 2, field, false)).toEqual([
+            expect.objectContaining({ move: expect.objectContaining({ num: 1 }), className: TooltipTypes.Respawn }),
+            expect.objectContaining({ move: expect.objectContaining({ num: 2 }), className: TooltipTypes.SkipMove }),
+        ]);
+    });
+
+    test('Отказ от полета и перелет с возвратом - крестик и песочные часы', () => {
+        const { state, field } = getCellState(
+            0,
+            2,
+            [getAvailableMove(1, { isAirplaneStay: true }), getAvailableMove(2)],
+            'airplane',
+        );
+
+        expect(CalcTooltipType({ row: 0, col: 2, field, state })).toEqual(TooltipTypes.AirplaneActions);
+        expect(getCellActions(state, 0, 2, field, false)).toEqual([
+            expect.objectContaining({
+                move: expect.objectContaining({ num: 1 }),
+                className: TooltipTypes.AirplaneStay,
+            }),
+            expect.objectContaining({ move: expect.objectContaining({ num: 2 }), className: TooltipTypes.SkipMove }),
+        ]);
+    });
+
+    test('Ожидание на пещере - значок дыры', () => {
+        const { state, field } = getCellState(0, 2, [getAvailableMove(1)], 'hole');
+
+        expect(CalcTooltipType({ row: 0, col: 2, field, state })).toEqual(TooltipTypes.GroundHole);
+        expect(getCellActions(state, 0, 2, field, false)).toEqual([
+            expect.objectContaining({ move: expect.objectContaining({ num: 1 }), className: TooltipTypes.GroundHole }),
+        ]);
+    });
+
+    test('Одинаковые возвраты на ту же клетку - одни песочные часы', () => {
+        // возврат по крокодилу и по стрелке назад неразличимы - показываем один вариант
+        const { state, field } = getCellState(0, 2, [getAvailableMove(1), getAvailableMove(2)], 'ground');
+
+        expect(CalcTooltipType({ row: 0, col: 2, field, state })).toEqual(TooltipTypes.SkipMove);
+        expect(getCellActions(state, 0, 2, field, false)).toEqual([
+            expect.objectContaining({ move: expect.objectContaining({ num: 1 }), className: TooltipTypes.SkipMove }),
+        ]);
+    });
+
+    test('Ром на Пятнице и выход за бутылку с возвратом - ром в подарок и песочные часы', () => {
+        // пират в ловушке, на той же клетке Пятница: за бутылку можно напоить Пятницу
+        // или выйти по крокодилу с возвратом на ту же клетку
+        const { state, field } = getCellState(
+            0,
+            2,
+            [
+                getAvailableMove(1, { isRumOnFriday: true, targetPirateId: '500' }),
+                getAvailableMove(2, { isRumBottle: true }),
+            ],
+            'trap',
+        );
+
+        expect(CalcTooltipType({ row: 0, col: 2, field, state })).toEqual(TooltipTypes.RumActions);
+        expect(getCellActions(state, 0, 2, field, true)).toEqual([
+            expect.objectContaining({ move: expect.objectContaining({ num: 1 }), img: '/pictures/rum_gift.png' }),
+            expect.objectContaining({ move: expect.objectContaining({ num: 2 }), className: TooltipTypes.SkipMove }),
+        ]);
+    });
+
+    test('Обычный ход в подсказке рома - след без картинки', () => {
+        // Пятница на соседней клетке: за бутылку можно напоить её или просто пойти на эту клетку
+        const { state, field } = getCellState(2, 2, [
+            getAvailableMove(1, { isRumOnFriday: true, targetPirateId: '500' }),
+            getAvailableMove(2),
+        ]);
+
+        expect(CalcTooltipType({ row: 2, col: 2, field, state })).toEqual(TooltipTypes.RumActions);
+        expect(getCellActions(state, 2, 2, field, true)).toEqual([
+            expect.objectContaining({ move: expect.objectContaining({ num: 1 }), img: '/pictures/rum_gift.png' }),
+            expect.objectContaining({
+                move: expect.objectContaining({ num: 2 }),
+                className: undefined,
+                img: undefined,
+            }),
+        ]);
+    });
+
+    test('Выход за бутылку на соседнюю клетку и покупка клетки - своими картинками', () => {
+        const rumState = getCellState(2, 2, [getAvailableMove(1, { isRumBottle: true })]);
+        expect(getCellActions(rumState.state, 2, 2, rumState.field, true)).toEqual([
+            expect.objectContaining({
+                move: expect.objectContaining({ num: 1 }),
+                img: rumState.field.image,
+                rotate: rumState.field.rotate,
+            }),
+        ]);
+
+        const buyState = getCellState(2, 2, [getAvailableMove(1, { isBuyTile: true })]);
+        expect(getCellActions(buyState.state, 2, 2, buyState.field, true)).toEqual([
+            expect.objectContaining({ move: expect.objectContaining({ num: 1 }), img: '/pictures/land_sale.png' }),
+        ]);
+    });
+
+    test('Сдвиг корабля и нырок в воду - картинка корабля и значок прыжка', () => {
+        // на клетке воды рядом с кораблём два хода на одни и те же координаты
+        const { state, field } = getCellState(1, 2, [getAvailableMove(1, { isShipMoving: true }), getAvailableMove(2)]);
+
+        expect(CalcTooltipType({ row: 1, col: 2, field, state })).toEqual(TooltipTypes.SomeFields);
+        expect(getCellActions(state, 1, 2, field, false)).toEqual([
+            expect.objectContaining({
+                move: expect.objectContaining({ num: 1 }),
+                img: state.fields[0][2].image,
+                rotate: state.fields[0][2].rotate,
+            }),
+            expect.objectContaining({ move: expect.objectContaining({ num: 2 }), className: TooltipTypes.Seajump }),
+        ]);
+    });
+
+    test('Обычный ход через промежуточную клетку - её изображением, выстрел пушкой - значком прыжка', () => {
+        const viaState = getCellState(2, 2, [getAvailableMove(1, { prev: { x: 1, y: 1 } })]);
+        expect(getCellActions(viaState.state, 2, 2, viaState.field, false)).toEqual([
+            expect.objectContaining({
+                move: expect.objectContaining({ num: 1 }),
+                img: viaState.state.fields[1][1].image,
+                rotate: viaState.state.fields[1][1].rotate,
+            }),
+        ]);
+
+        const cannonState = getCellState(3, 2, [getAvailableMove(1)]);
+        expect(getCellActions(cannonState.state, 3, 2, cannonState.field, false)).toEqual([
+            expect.objectContaining({ move: expect.objectContaining({ num: 1 }), className: TooltipTypes.Seajump }),
+        ]);
+    });
+
+    test('Гибельный ход - подтверждение черепом', () => {
+        // сервер отметил ход как гибельный для пирата (шаг на людоеда, на чужой корабль,
+        // встреча Пятницы с миссионером) - тип клетки клиент не смотрит
+        const death = getCellState(2, 2, [getAvailableMove(1, { isDeath: true })], 'cannibal');
+
+        expect(CalcTooltipType({ row: 2, col: 2, field: death.field, state: death.state })).toEqual(
+            TooltipTypes.DeathMove,
+        );
+        expect(getCellActions(death.state, 2, 2, death.field, false)).toEqual([
+            expect.objectContaining({ move: expect.objectContaining({ num: 1 }), img: '/pictures/skull_light.png' }),
+        ]);
+
+        // тот же шаг, не отмеченный сервером (например, для Пятницы людоед не страшен), выполняется сразу
+        const safe = getCellState(2, 2, [getAvailableMove(1)], 'cannibal');
+        expect(CalcTooltipType({ row: 2, col: 2, field: safe.field, state: safe.state })).toEqual(
+            TooltipTypes.NoTooltip,
+        );
+    });
+
+    test('Пятница спускается с вертушки к миссионеру - череп с номером уровня рядом с возвратом', () => {
+        // Пятница на вершине горы, уровнем ниже чужой миссионер, рядом крокодил:
+        // спуск к миссионеру гибелен, выход с возвратом на вершину - нет
+        const base = getCellState(0, 2, [], 'mount', Constants.pirateTypes.Friday).state;
+        const newState = buildSpinningState(base, 4, [
+            getAvailableMove(1, { level: 3, isDeath: true }),
+            getAvailableMove(2, { level: 4 }),
+        ]);
+        const field = newState.fields[0][2];
+
+        expect(CalcTooltipType({ row: 0, col: 2, field, state: newState })).toEqual(TooltipTypes.SkipMove);
+        expect(getCellActions(newState, 0, 2, field, false).map((it) => [it.className, it.img, it.levelName])).toEqual([
+            [undefined, '/pictures/skull_light.png', 'II'],
+            [undefined, field.image, 'I'],
+        ]);
+    });
+
+    test('Гибельный спуск по вертушке без возврата - подтверждение черепом с номером уровня', () => {
+        const base = getCellState(0, 2, [], 'mount', Constants.pirateTypes.Friday).state;
+        const newState = buildSpinningState(base, 4, [getAvailableMove(1, { level: 3, isDeath: true })]);
+        const field = newState.fields[0][2];
+
+        expect(CalcTooltipType({ row: 0, col: 2, field, state: newState })).toEqual(TooltipTypes.DeathMove);
+        expect(getCellActions(newState, 0, 2, field, false)).toEqual([
+            expect.objectContaining({
+                move: expect.objectContaining({ num: 1 }),
+                img: '/pictures/skull_light.png',
+                levelName: 'II',
+            }),
+        ]);
+    });
+
+    test('Ром на Пятнице на людоеде и выход за бутылку на людоеда - в подсказке оба варианта', () => {
+        // пират с бутылкой на вертушке, рядом людоед, на нём Пятница: за бутылку можно
+        // напоить Пятницу или выйти на людоеда шагом - ценой жизни пирата
+        const { state, field } = getCellState(
+            2,
+            2,
+            [
+                getAvailableMove(1, { isRumOnFriday: true, targetPirateId: '500' }),
+                getAvailableMove(2, { isRumBottle: true, isDeath: true }),
+            ],
+            'cannibal',
+        );
+
+        expect(CalcTooltipType({ row: 2, col: 2, field, state })).toEqual(TooltipTypes.RumActions);
+        expect(getCellActions(state, 2, 2, field, true)).toEqual([
+            expect.objectContaining({ move: expect.objectContaining({ num: 1 }), img: '/pictures/rum_gift.png' }),
+            expect.objectContaining({ move: expect.objectContaining({ num: 2 }), img: '/pictures/skull_light.png' }),
+        ]);
+    });
+
+    test('Две Пятницы на людоеде - в подсказке три варианта: выход черепом и ром каждой Пятнице', () => {
+        // пират с бутылкой на вертушке, рядом людоед, на нём Пятницы двух команд: за бутылку можно
+        // выйти на людоеда шагом (ценой жизни пирата) или напоить любую из Пятниц
+        const getFriday = (id: string, teamId: number, name: string, backgroundColor: string): GamePirate => ({
+            id,
+            teamId,
+            name,
+            backgroundColor,
+            photo: '',
+            photoId: 0,
+            type: Constants.pirateTypes.Friday,
+            position: { level: 0, x: 2, y: 2 },
+        });
+        const cell = getCellState(
+            2,
+            2,
+            [
+                getAvailableMove(1, { isRumBottle: true, isDeath: true }),
+                getAvailableMove(2, { isRumOnFriday: true, targetPirateId: '500' }),
+                getAvailableMove(3, { isRumOnFriday: true, targetPirateId: '501' }),
+            ],
+            'cannibal',
+        );
+        const state = {
+            ...cell.state,
+            pirates: [
+                ...cell.state.pirates!,
+                getFriday('500', testTeamId, 'Пятница своя', 'red'),
+                getFriday('501', 1, 'Пятница чужая', 'blue'),
+            ],
+        };
+
+        expect(CalcTooltipType({ row: 2, col: 2, field: cell.field, state })).toEqual(TooltipTypes.RumActions);
+
+        // целей рома две - у значка рома рамка цвета команды и имя
+        const actions = getCellActions(state, 2, 2, cell.field, true);
+        expect(actions.map((it) => [it.img, it.target?.name, it.target?.backgroundColor])).toEqual([
+            ['/pictures/skull_light.png', undefined, undefined],
+            ['/pictures/rum_gift.png', 'Пятница своя', 'red'],
+            ['/pictures/rum_gift.png', 'Пятница чужая', 'blue'],
+        ]);
     });
 });
 
