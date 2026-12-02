@@ -23,6 +23,7 @@ import {
     setPirateAutoChange,
     takeOrPutCoin,
 } from '../../../redux/gameSlice';
+import ArcText from './arcText';
 import './leftSidebar.less';
 import PirateIcon from './pirateIcon';
 import { Constants, ImagesPacksIds } from '/app/constants';
@@ -123,17 +124,11 @@ function LeftSidebar() {
                             <>
                                 {girl.name && (
                                     <div className="photo-name">
-                                        <div className="badge rounded-pill bg-warning text-dark">
-                                            {girl.name}
-                                            {girl.description && (
-                                                <FaInfoCircle
-                                                    id={`pirate-${index}-info`}
-                                                    size={16}
-                                                    style={{ cursor: 'pointer', marginLeft: '5px' }}
-                                                />
-                                            )}
-                                        </div>
+                                        <ArcText text={girl.name} />
                                     </div>
+                                )}
+                                {girl.name && girl.description && (
+                                    <FaInfoCircle id={`pirate-${index}-info`} size={12} className="photo-name-info" />
                                 )}
                             </>
                         </PirateIcon>
