@@ -2,24 +2,24 @@ import { PayloadAction } from '@reduxjs/toolkit';
 import { call, delay, fork, put, select, take, takeEvery } from 'redux-saga/effects';
 
 import {
-    applyChanges,
     applyPirateChanges,
     applyStat,
-    checkBottles,
+    applyTurnChanges,
+    getGameSettings,
     getGameStatistics,
     getUserSettings,
     highlightHumanMoves,
     initGame,
-    removeHumanMoves,
 } from '../redux/gameSlice';
-import { BrowserStorage } from '../types';
-import { GameStartResponse, GameTurnResponse } from '../types/gameSaga';
+import { BrowserStorage, GameStateSettings } from '../types';
+import { GameStartResponse, GameTurnQueueItem, GameTurnResponse } from '../types/gameSaga';
 import { history } from '/app/global';
 import { getAuth } from '/auth/redux/authSlice';
 import { AuthState } from '/auth/types/auth';
 import { errorsWrapper, sagaActions } from '/common/sagas';
 
-const animateQueue: GameTurnResponse[] = [];
+// события ходов ждут здесь своей очереди: применяем их по одному с паузой
+const animateQueue: GameTurnQueueItem[] = [];
 
 export function* applyStartData(action: { payload: GameStartResponse }) {
     const data = action.payload;
@@ -41,7 +41,14 @@ export function* applyStartData(action: { payload: GameStartResponse }) {
 }
 
 export function* applyTurn(action: { payload: GameTurnResponse }) {
-    animateQueue.push(action.payload);
+    // событие ждёт своей очереди, и за это время пользователь может начать или открыть другую партию -
+    // запоминаем, к какой партии оно относится: сервер называет её в ответе,
+    // ответ старого сервера считаем относящимся к текущей на момент получения
+    const { gameId }: GameStateSettings = yield select(getGameSettings);
+    animateQueue.push({
+        gameId: action.payload.gameId ?? gameId,
+        data: action.payload,
+    });
     yield put({
         type: sagaActions.START_ANIMATE,
     });
@@ -58,10 +65,8 @@ function* watchAnimation() {
 function* doAnimate() {
     let elm = animateQueue.shift();
     while (elm) {
-        yield call(applyTurnData, {
-            type: sagaActions.GAME_TURN_APPLY_DATA, // любой тип
-            payload: elm,
-        });
+        // ошибка в одном событии не должна останавливать все саги приложения
+        yield call(errorsWrapper(applyTurnData), applyTurnChanges(elm));
         elm = animateQueue.shift();
     }
     yield put({
@@ -69,35 +74,24 @@ function* doAnimate() {
     });
 }
 
-export function* applyTurnData(action: PayloadAction<GameTurnResponse>) {
-    const result = { data: action.payload };
+export function* applyTurnData(action: PayloadAction<GameTurnQueueItem>) {
+    // пока событие ждало очереди, партия могла смениться - ход чужой партии пропускаем, без паузы
+    const { gameId }: GameStateSettings = yield select(getGameSettings);
+    if (action.payload.gameId !== gameId) return;
 
+    const { data } = action.payload;
     const prevStat: GameStat | undefined = yield select(getGameStatistics);
     const auth: AuthState = yield select(getAuth);
-    result.data.stats.isCurrentUsersMove = result.data.stats.currentUserId === auth.user?.id;
+    data.stats.isCurrentUsersMove = data.stats.currentUserId === auth.user?.id;
     const { gameSpeed: speed }: BrowserStorage = yield select(getUserSettings);
 
-    yield put(removeHumanMoves());
-    if (!prevStat?.isCurrentUsersMove) {
-        if (speed > 0) {
-            yield delay(speed * 100);
-        }
+    // перед применением ходов соперников делаем паузу - анимация
+    if (!prevStat?.isCurrentUsersMove && speed > 0) {
+        yield delay(speed * 100);
     }
 
-    yield put(checkBottles(result.data.teamScores));
-    yield put(applyStat(result.data));
-    yield put(applyChanges(result.data.changes));
-    yield put(
-        applyPirateChanges({
-            moves: result.data.moves,
-            changes: result.data.pirateChanges,
-        }),
-    );
-    yield put(highlightHumanMoves({ moves: result.data.moves }));
-
-    if (result.data.stats.isGameOver) {
-        yield put(removeHumanMoves());
-    }
+    // все изменения хода применяем одним действием: партия не сменится между его частями
+    yield put(action);
 }
 
 export function* applyLookingData(action: { payload: GameStartResponse }) {

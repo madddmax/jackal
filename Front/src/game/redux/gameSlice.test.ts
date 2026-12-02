@@ -1,9 +1,10 @@
 import { girlsMap, hasFreeMoney } from '../logic/gameLogic';
 import { GameState, TeamState } from '../types';
-import { GameTeamResponse } from '../types/gameSaga';
+import { GameTeamResponse, GameTurnResponse } from '../types/gameSaga';
 import reducer, {
     applyChanges,
     applyPirateChanges,
+    applyTurnChanges,
     changeTeamImageGroup,
     chooseHumanPirate,
     highlightHumanMoves,
@@ -15,6 +16,7 @@ import reducer, {
     initTeams,
     refreshTeamColors,
     removeHumanMoves,
+    setBuyTileForCoin,
     setCurrentHumanTeam,
     setIncludeMovesWithRum,
     setPirateAutoChange,
@@ -1278,5 +1280,155 @@ describe('переключатель рома', () => {
         expect(result.fields[4][2].availableMoves).toEqual([
             expect.objectContaining({ level: 0, isShipMoving: true }),
         ]);
+    });
+});
+
+describe('применение хода из очереди анимации', () => {
+    const gameId = 77;
+
+    const getMove = (
+        moveNum: number,
+        pirateId: string,
+        from: { x: number; y: number },
+        to: { x: number; y: number },
+    ): GameMove => ({
+        moveNum,
+        from: { pirateIds: [pirateId], level: 0, x: from.x, y: from.y },
+        to: { pirateIds: [], level: 0, x: to.x, y: to.y },
+        withCoin: false,
+        withBigCoin: false,
+        withRumBottle: false,
+        withRumOnMissioner: false,
+        withRumOnFriday: false,
+        withRespawn: false,
+        withLighthouse: false,
+        withQuakeFirst: false,
+        withQuakeLast: false,
+        withCannabis: false,
+        withBuyTile: false,
+        withAirplaneStay: false,
+        isShipMoving: false,
+    });
+
+    // ход моей команды: пират 200 переходит на клетку выше, открывает её и получает ход дальше;
+    // монеты команды после хода тратятся
+    const getTurn = (stats: Partial<GameStat> = {}): GameTurnResponse => ({
+        pirateChanges: [
+            {
+                id: '200',
+                type: Constants.pirateTypes.Usual,
+                teamId: testTeamId,
+                position: { level: 0, x: 2, y: 3 },
+            },
+        ],
+        changes: [
+            {
+                tileType: 'forest',
+                rotate: 1,
+                levels: [{ level: 0, coins: 0, bigCoins: 0 }],
+                x: 2,
+                y: 3,
+            },
+        ],
+        moves: [getMove(1, '200', { x: 2, y: 3 }, { x: 2, y: 2 })],
+        stats: {
+            turnNumber: 2,
+            currentTeamId: testTeamId,
+            currentUserId: 2,
+            isCurrentUsersMove: true,
+            isGameOver: false,
+            gameMessage: '',
+            ...stats,
+        },
+        pirates: [],
+        teamScores: [
+            { teamId: 5, coins: 0, rumBottles: 0, wasteTime: 0 },
+            { teamId: testTeamId, coins: 0, rumBottles: 0, wasteTime: 0 },
+        ],
+    });
+
+    // загруженная партия gameId: пират 200 выбран активным, его ход на клетку выше подсвечен,
+    // у команды есть монета
+    const getInitialState = (loaded = true): GameState => {
+        const pirates = getPirates([
+            { id: '100', teamId: 5, position: { level: 0, x: 2, y: 0 } },
+            { id: '200', teamId: testTeamId, position: { level: 0, x: 2, y: 4 } },
+            { id: '300', teamId: testTeamId, position: { level: 0, x: 2, y: 4 } },
+        ]);
+
+        let state = getState(pirates);
+        state.gameSettings.gameId = loaded ? gameId : undefined;
+        state.teamScores = [
+            { teamId: 5, coins: 0, rumBottles: 0, wasteTime: 0 },
+            { teamId: testTeamId, coins: 1, rumBottles: 0, wasteTime: 0 },
+        ];
+        state = reducer(state, initMap(getMapData));
+        state = reducer(state, initTeams(twoTeamsData));
+        state = reducer(
+            state,
+            applyPirateChanges({
+                changes: pirates,
+                moves: [],
+            }),
+        );
+        state = reducer(state, setCurrentHumanTeam());
+        return reducer(state, highlightHumanMoves({ moves: [getMove(0, '200', { x: 2, y: 4 }, { x: 2, y: 3 })] }));
+    };
+
+    test('Ход другой партии не меняет состояние', () => {
+        const initialState = getInitialState();
+        // пиратов чужой партии в текущем состоянии нет - на таком событии приложение падало
+        const foreignTurn = getTurn({ turnNumber: 30, isCurrentUsersMove: false });
+        foreignTurn.pirateChanges[0] = {
+            id: '999',
+            type: Constants.pirateTypes.Usual,
+            teamId: 5,
+            position: { level: 0, x: 2, y: 3 },
+        };
+
+        const result = reducer(initialState, applyTurnChanges({ gameId: gameId + 1, data: foreignTurn }));
+
+        expect(result).toBe(initialState);
+    });
+
+    test('Ход текущей партии применяется целиком одним действием', () => {
+        // включён режим покупки клетки за монету
+        const initialState = reducer(getInitialState(), setBuyTileForCoin(true));
+
+        const result = reducer(initialState, applyTurnChanges({ gameId, data: getTurn() }));
+
+        // пират перешёл и остался активным
+        const pirate = result.pirates?.find((it) => it.id == '200');
+        expect(pirate?.position).toEqual({ level: 0, x: 2, y: 3 });
+        expect(result.teams.find((it) => it.id == testTeamId)?.activePirate).toEqual('200');
+        // статистика и очки
+        expect(result.stat?.turnNumber).toEqual(2);
+        expect(result.teamScores?.find((it) => it.teamId == testTeamId)?.coins).toEqual(0);
+        // монет стало меньше - режим покупки выключился до подсветки, поэтому ход виден
+        expect(result.buyTileForCoin).toBeFalsy();
+        // клетка открыта
+        expect(result.fields[3][2].tileType).toEqual('forest');
+        expect(result.fields[3][2].rotate).toEqual(1);
+        // прежняя подсветка снята, новый ход подсвечен
+        expect(result.fields[3][2].availableMoves).toHaveLength(0);
+        expect(result.fields[2][2].availableMoves).toEqual([expect.objectContaining({ num: 1 })]);
+    });
+
+    test('Конец игры: изменения применяются и подсветка снимается', () => {
+        const result = reducer(getInitialState(), applyTurnChanges({ gameId, data: getTurn({ isGameOver: true }) }));
+
+        // статистика применена до изменений на карте - открытая клетка затемнена
+        expect(result.stat?.isGameOver).toBeTruthy();
+        expect(result.fields[3][2].dark).toBeTruthy();
+        expect(result.fields[3][2].availableMoves).toHaveLength(0);
+        expect(result.fields[2][2].availableMoves).toHaveLength(0);
+    });
+
+    test('Пока партия не загружена, ход не применяется', () => {
+        const initialState = getInitialState(false);
+
+        const result = reducer(initialState, applyTurnChanges({ gameId, data: getTurn() }));
+
+        expect(result).toBe(initialState);
     });
 });

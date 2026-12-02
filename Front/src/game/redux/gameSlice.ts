@@ -23,6 +23,7 @@ import {
     GameStartResponse,
     GameStatisticsResponse,
     GameTeamResponse,
+    GameTurnQueueItem,
 } from '../types/gameSaga';
 import { ScreenSizes, TeamScores } from './gameSlice.types';
 import { Constants, ImageGroupsIds, ImagesPacksIds } from '/app/constants';
@@ -619,6 +620,30 @@ export const gameSlice = createSlice({
             // вызываем после присваивания stat, т.к. именно от туда приходит stat.currentTeamId
             gameSlice.caseReducers.setCurrentHumanTeam(state);
         },
+        applyTurnChanges: (state, action: PayloadAction<GameTurnQueueItem>) => {
+            // событие хода ждёт своей очереди в анимации, и за это время пользователь мог начать
+            // или открыть другую партию: ход чужой партии пропускаем - его пиратов нет в текущем состоянии
+            const gameId = state.gameSettings.gameId;
+            if (gameId === undefined || action.payload.gameId !== gameId) return;
+
+            // все изменения одного хода применяем одним действием, чтобы партия не могла смениться
+            // между его частями; порядок важен: checkBottles сравнивает старые очки с новыми,
+            // остальные читают уже новый stat
+            const { data } = action.payload;
+            gameSlice.caseReducers.removeHumanMoves(state);
+            gameSlice.caseReducers.checkBottles(state, checkBottles(data.teamScores));
+            gameSlice.caseReducers.applyStat(state, applyStat(data));
+            gameSlice.caseReducers.applyChanges(state, applyChanges(data.changes));
+            gameSlice.caseReducers.applyPirateChanges(
+                state,
+                applyPirateChanges({ moves: data.moves, changes: data.pirateChanges }),
+            );
+            gameSlice.caseReducers.highlightHumanMoves(state, highlightHumanMoves({ moves: data.moves }));
+
+            if (data.stats.isGameOver) {
+                gameSlice.caseReducers.removeHumanMoves(state);
+            }
+        },
         setTilesPackNames: (state, action: PayloadAction<string[]>) => {
             state.gameSettings.tilesPackNames = action.payload;
         },
@@ -713,6 +738,7 @@ export const {
     updateLevelCoinsData,
     checkBottles,
     applyStat,
+    applyTurnChanges,
     setTilesPackNames,
     setMapForecasts,
 } = gameSlice.actions;

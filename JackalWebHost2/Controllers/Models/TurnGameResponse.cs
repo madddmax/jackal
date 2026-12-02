@@ -4,6 +4,8 @@ namespace JackalWebHost2.Controllers.Models;
 
 public class TurnGameResponse
 {
+    public long GameId { get; set; }
+    
     public List<PirateChange> PirateChanges { get; set; }
     
     public List<TileChange> Changes { get; set; }

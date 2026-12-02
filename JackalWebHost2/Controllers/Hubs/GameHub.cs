@@ -195,6 +195,7 @@ public class GameHub : Hub
         await Groups.AddToGroupAsync(Context.ConnectionId, GetGroupName(request.GameId));
         await Clients.Group(GetGroupName(request.GameId)).SendAsync(CALLBACK_GET_MOVE_CHANGES, new TurnGameResponse
         {
+            GameId = request.GameId,
             PirateChanges = result.PirateChanges,
             Changes = result.Changes,
             Stats = result.Statistics,

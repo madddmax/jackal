@@ -12,6 +12,8 @@ export interface GameStartResponse {
 }
 
 export interface GameTurnResponse {
+    // партия, к которой относится ход; ответ старого сервера его не несёт
+    gameId?: number;
     changes: CellDiffResponse[];
     pirates: GamePirate[];
     pirateChanges: PirateDiffResponse[];
@@ -61,6 +63,13 @@ export interface GameStatisticsResponse {
 export interface GamePirateChangesResponse {
     changes: PirateDiffResponse[];
     moves: GameMove[];
+}
+
+// событие хода в очереди анимации: изменения и партия, к которой они относятся
+export interface GameTurnQueueItem {
+    // сервер называет партию в ответе, ответ без неё считаем относящимся к текущей на момент получения
+    gameId?: number;
+    data: GameTurnResponse;
 }
 
 interface PirateDiffResponse extends GamePiratePosition {
