@@ -1312,7 +1312,7 @@ describe('применение хода из очереди анимации', (
         isShipMoving: false,
     });
 
-    // ход моей команды: пират 200 переходит на клетку выше, открывает её и получает ход дальше;
+    // ход моей команды: пират 200 переходит на клетку ниже, открывает её и получает ход дальше;
     // монеты команды после хода тратятся
     const getTurn = (stats: Partial<GameStat> = {}): GameTurnResponse => ({
         pirateChanges: [
@@ -1349,7 +1349,7 @@ describe('применение хода из очереди анимации', (
         ],
     });
 
-    // загруженная партия gameId: пират 200 выбран активным, его ход на клетку выше подсвечен,
+    // загруженная партия gameId: пират 200 выбран активным, его ход на клетку ниже подсвечен,
     // у команды есть монета
     const getInitialState = (loaded = true): GameState => {
         const pirates = getPirates([
@@ -1475,7 +1475,7 @@ describe('загрузка партии', () => {
         return reducer(state, highlightHumanMoves({ moves: data.moves }));
     };
 
-    // пользователь за командой testTeamId, его пират 200 может сходить на клетку выше или купить клетку
+    // пользователь за командой testTeamId, его пират 200 может сходить на клетку ниже или купить клетку
     const getLoadData = (stats: Partial<GameStat> = {}): GameStartResponse => ({
         gameId,
         tilesPackName: 'extended',

@@ -31,7 +31,7 @@ public class TestingTilesPackTests
         {
             var map = new RandomMapGenerator(mapId, mapSize, TilesPackFactory.Testing);
 
-            // 1-я команда (верхний берег): Пятница на высадке, рядом бутылка и бочка рома,
+            // 1-я команда (нижний берег): Пятница на высадке, рядом бутылка и бочка рома,
             // самолет на клетку ближе к центру от высадки
             Assert.Equal(TileType.Friday, map.GetNext(new Position(mid, 1)).Type);
             Assert.Equal(TileType.RumBottle, map.GetNext(new Position(mid - 1, 1)).Type);
@@ -43,7 +43,7 @@ public class TestingTilesPackTests
             Assert.Equal(TileType.Hole, map.GetNext(new Position(1, mid - 1)).Type);
             Assert.Equal(TileType.Hole, map.GetNext(new Position(1, mid + 1)).Type);
 
-            // 3-я команда (нижний берег): миссионер на высадке, рядом бутылка и бочка рома
+            // 3-я команда (верхний берег): миссионер на высадке, рядом бутылка и бочка рома
             Assert.Equal(TileType.Missioner, map.GetNext(new Position(mid, mapSize - 2)).Type);
             Assert.Equal(TileType.RumBottle, map.GetNext(new Position(mid - 1, mapSize - 2)).Type);
             Assert.Equal(TileType.RumBarrel, map.GetNext(new Position(mid + 1, mapSize - 2)).Type);
@@ -93,7 +93,7 @@ public class TestingTilesPackTests
             {
                 var map = new RandomMapGenerator(mapId, mapSize, TilesPackFactory.Testing);
 
-                // 1-я команда (верхний берег): Пятница на высадке, рядом бутылка и бочка рома
+                // 1-я команда (нижний берег): Пятница на высадке, рядом бутылка и бочка рома
                 Assert.Equal(TileType.Friday, map.GetNext(new Position(mid, 1)).Type);
                 Assert.Equal(TileType.RumBottle, map.GetNext(new Position(mid - 1, 1)).Type);
                 Assert.Equal(TileType.RumBarrel, map.GetNext(new Position(mid + 1, 1)).Type);
@@ -103,7 +103,7 @@ public class TestingTilesPackTests
                 Assert.Equal(TileType.Hole, map.GetNext(new Position(1, mid - 1)).Type);
                 Assert.Equal(TileType.Hole, map.GetNext(new Position(1, mid + 1)).Type);
 
-                // 3-я команда (нижний берег): миссионер на высадке, рядом бутылка и бочка рома
+                // 3-я команда (верхний берег): миссионер на высадке, рядом бутылка и бочка рома
                 Assert.Equal(TileType.Missioner, map.GetNext(new Position(mid, mapSize - 2)).Type);
                 Assert.Equal(TileType.RumBottle, map.GetNext(new Position(mid - 1, mapSize - 2)).Type);
                 Assert.Equal(TileType.RumBarrel, map.GetNext(new Position(mid + 1, mapSize - 2)).Type);
@@ -130,7 +130,7 @@ public class TestingTilesPackTests
         // обмен клеток раскладки с колодой не меняет число монет на карте
         Assert.Equal(extendedMap.TotalCoins, testingMap.TotalCoins);
 
-        // 1-я команда (верхний берег): Пятница на высадке, рядом бутылка и бочка рома,
+        // 1-я команда (нижний берег): Пятница на высадке, рядом бутылка и бочка рома,
         // самолет на клетку ближе к центру от высадки
         Assert.Equal(TileType.Friday, testingMap.GetNext(new Position(mid, 1)).Type);
         Assert.Equal(TileType.RumBottle, testingMap.GetNext(new Position(mid - 1, 1)).Type);
@@ -142,7 +142,7 @@ public class TestingTilesPackTests
         Assert.Equal(TileType.Hole, testingMap.GetNext(new Position(1, mid - 1)).Type);
         Assert.Equal(TileType.Hole, testingMap.GetNext(new Position(1, mid + 1)).Type);
 
-        // 3-я команда (нижний берег): миссионер на высадке, рядом бутылка и бочка рома
+        // 3-я команда (верхний берег): миссионер на высадке, рядом бутылка и бочка рома
         Assert.Equal(TileType.Missioner, testingMap.GetNext(new Position(mid, mapSize - 2)).Type);
         Assert.Equal(TileType.RumBottle, testingMap.GetNext(new Position(mid - 1, mapSize - 2)).Type);
         Assert.Equal(TileType.RumBarrel, testingMap.GetNext(new Position(mid + 1, mapSize - 2)).Type);

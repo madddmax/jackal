@@ -20,7 +20,7 @@ public class CannonTests
         
         var moves = game.GetAvailableMoves();
         
-        // Assert - следующий ход, оказываемся на верху в воде
+        // Assert - следующий ход, оказываемся наверху в воде
         // доступно передвижение только по воде
         Assert.Equal(4, moves.Count);
         Assert.Equal(new TilePosition(2, 4), moves.First().From);
