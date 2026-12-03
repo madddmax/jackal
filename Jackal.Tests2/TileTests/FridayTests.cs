@@ -179,7 +179,7 @@ public class FridayTests
         // Act - Пятница открывает стрелку
         game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2), friday);
 
-        // Assert - Пятница случайно "атаковала" и погиб, враг на месте
+        // Assert - Пятница случайно "атаковал" и погиб, враг на месте
         Assert.NotNull(game.Board.DeadPirates);
         Assert.Equal(PirateType.Friday, game.Board.DeadPirates.Single().Type);
         Assert.DoesNotContain(friday, game.Board.Teams[0].Pirates);
@@ -230,7 +230,7 @@ public class FridayTests
         game.Turn();
         game.SetMoveAndTurn(2, 2);
 
-        // Assert - Пятница перешла в нашу команду, не погибла и осталась на той же клетке
+        // Assert - Пятница перешёл в нашу команду, не погиб и остался на той же клетке
         Assert.Equal(0, friday.TeamId);
         Assert.Equal(fridayId, friday.Id);
         Assert.Equal(new TilePosition(2, 2), friday.Position);
@@ -486,7 +486,7 @@ public class FridayTests
         // Act - свободный выход с ИД обычного пирата
         game.SetMoveAndTurn(new TilePosition(2, 2, 4), new TilePosition(2, 3), usual);
 
-        // Assert - ушла Пятница, бутылка не потрачена
+        // Assert - ушёл Пятница, бутылка не потрачена
         Assert.Equal(new TilePosition(2, 3), friday.Position);
         Assert.Equal(new TilePosition(2, 2, 4), usual.Position);
         Assert.Equal(1, game.Board.Teams[0].RumBottles);
@@ -954,7 +954,7 @@ public class FridayTests
         var game = new TestGame(map, 7);
         game.Board.OpenTile(new Position(3, 1));
 
-        // Пятница одна на корабле
+        // Пятница один на корабле
         game.KillPirate(game.Board.Teams[0].Pirates.Single());
         game.AddOwnTeamPirate(new TilePosition(3, 0), PirateType.Friday);
 
@@ -1131,7 +1131,7 @@ public class FridayTests
     [Fact]
     public void PirateNearOwnFriday_HasBottle_RumOnFridayMoveExists()
     {
-        // Arrange - своя Пятница в месте высадки, у команды есть бутылка
+        // Arrange - свой Пятница в месте высадки, у команды есть бутылка
         var game = CreateGameWithFriday(TileParams.Empty(), out _);
         game.Board.Teams[0].RumBottles = 1;
 
@@ -1184,7 +1184,7 @@ public class FridayTests
     [Fact]
     public void RumOnOwnFriday_Turn_FridayDisappearsAndTeamGetsExtraTurnWithoutRumMoves()
     {
-        // Arrange - своя Пятница рядом с пиратом, у команды бутылка
+        // Arrange - свой Пятница рядом с пиратом, у команды бутылка
         var game = CreateGameWithFriday(TileParams.Empty(), out var friday);
         game.Board.Teams[0].RumBottles = 1;
 
@@ -1194,7 +1194,7 @@ public class FridayTests
         var turnNumberBefore = game.TurnNumber;
         game.Turn(moves.IndexOf(rumMove));
 
-        // Assert - бутылка потрачена, Пятница исчезла с карты и из команды,
+        // Assert - бутылка потрачена, Пятница исчез с карты и из команды,
         // очередь хода не меняется - та же команда ходит снова
         Assert.Equal(0, game.Board.Teams[0].RumBottles);
         Assert.DoesNotContain(friday, game.Board.Teams[0].Pirates);
@@ -1241,7 +1241,7 @@ public class FridayTests
         var turnNumberBefore = game.TurnNumber;
         game.Turn(moves.IndexOf(rumMove));
 
-        // Assert - чужая Пятница исчезла, бутылка потрачена,
+        // Assert - чужой Пятница исчез, бутылка потрачена,
         // наша команда получила ещё один ход
         Assert.Contains(enemyFriday, game.Board.DeadPirates);
         Assert.Empty(game.Board.Teams[1].Pirates);
@@ -1296,7 +1296,7 @@ public class FridayTests
         Assert.Contains(moves, m => m.WithRumOnFriday && m.From == new TilePosition(2, 1));
         Assert.True(game.Board.CanMakeMove(missioner, rumMove));
 
-        // Act - на место миссионера приходит вторая Пятница
+        // Act - на место миссионера приходит второй Пятница
         game.KillPirate(missioner);
         game.AddOwnTeamPirate(new TilePosition(2, 1), PirateType.Friday);
         var friday = game.Board.Teams[0].Pirates.Single(p => p.Position == new TilePosition(2, 1));
@@ -1385,7 +1385,7 @@ public class FridayTests
         var turnNumberBefore = game.TurnNumber;
         game.Turn(moves.IndexOf(rumMove), trapped.Id);
 
-        // Assert - Пятница исчезла, бутылка потрачена, пират остался в ловушке,
+        // Assert - Пятница исчез, бутылка потрачена, пират остался в ловушке,
         // очередь хода не меняется - та же команда ходит снова
         Assert.Contains(friday, game.Board.DeadPirates);
         Assert.Equal(0, game.Board.Teams[0].RumBottles);
@@ -1429,7 +1429,7 @@ public class FridayTests
         var turnNumberBefore = game.TurnNumber;
         game.Turn(moves.IndexOf(rumMove), drunk.Id);
 
-        // Assert - Пятница исчезла, бутылка потрачена, пират остался пьяным,
+        // Assert - Пятница исчез, бутылка потрачена, пират остался пьяным,
         // очередь хода не меняется - та же команда ходит снова
         Assert.Contains(friday, game.Board.DeadPirates);
         Assert.Equal(0, game.Board.Teams[0].RumBottles);
@@ -1554,7 +1554,7 @@ public class FridayTests
         var friday = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Friday);
         game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2), friday);
 
-        // Assert - застрявшая Пятница не может быть целью использования рома
+        // Assert - застрявший Пятница не может быть целью использования рома
         Assert.True(friday.IsInHole);
         moves = game.GetAvailableMoves();
         Assert.DoesNotContain(moves, m => m.WithRumOnFriday);
@@ -1631,7 +1631,7 @@ public class FridayTests
             currentHumanPlayer.SetMove(moves.IndexOf(rumMove), null);
         game.Turn();
 
-        // Assert - Пятница исчезла, бутылка потрачена из общего запаса альянса: у обеих команд по нулям
+        // Assert - Пятница исчез, бутылка потрачена из общего запаса альянса: у обеих команд по нулям
         Assert.DoesNotContain(game.Board.Teams[0].Pirates, p => p.Type == PirateType.Friday);
         Assert.Equal(0, game.Board.Teams[0].RumBottles);
         Assert.Equal(0, game.Board.Teams[2].RumBottles);
@@ -1708,7 +1708,7 @@ public class FridayTests
         // Act - тратим бутылку союзника на Пятницу
         new UseRumOnFridayAction(friday.Id).Act(game, usual);
 
-        // Assert - бутылка союзника потрачена, счётчики не ушли в минус, Пятница исчезла
+        // Assert - бутылка союзника потрачена, счётчики не ушли в минус, Пятница исчез
         Assert.Equal(0, game.Board.Teams[0].RumBottles);
         Assert.Equal(0, game.Board.Teams[2].RumBottles);
         Assert.Contains(friday, game.Board.DeadPirates);
@@ -1754,12 +1754,12 @@ public class FridayTests
         var fridays = game.Board.Teams[0].Pirates.Where(p => p.Type == PirateType.Friday).ToList();
         game.Board.Teams[0].RumBottles = 1;
 
-        // Act - тратим бутылку на вторую Пятницу
+        // Act - тратим бутылку на второго Пятницу
         var moves = game.GetAvailableMoves();
         var rumMove = moves.Single(m => m.WithRumOnFriday && m.TargetPirateId == fridays[1].Id);
         game.Turn(moves.IndexOf(rumMove));
 
-        // Assert - исчезла только выбранная Пятница
+        // Assert - исчез только выбранный Пятница
         List<Pirate> dead = game.Board.DeadPirates ?? [];
         Assert.Contains(dead, p => p == fridays[1]);
         Assert.DoesNotContain(dead, p => p == fridays[0]);
@@ -1770,7 +1770,7 @@ public class FridayTests
     [Fact]
     public void TwoFridaysOnNearCells_TurnWithRumOnOne_OnlyTargetDies()
     {
-        // Arrange - Пятница с обычным пиратом на одной клетке, вторая Пятница на соседней, у команды бутылка
+        // Arrange - Пятница с обычным пиратом на одной клетке, второй Пятница на соседней, у команды бутылка
         var game = new TestGame(new ThreeTileMapGenerator(
             TileParams.Empty(),
             TileParams.Empty(),
@@ -1783,7 +1783,7 @@ public class FridayTests
         var fridays = game.Board.Teams[0].Pirates.Where(p => p.Type == PirateType.Friday).ToList();
         game.Board.Teams[0].RumBottles = 1;
 
-        // Act - движок предлагает ход на каждую Пятницу, тратим бутылку на второй
+        // Act - движок предлагает ход на каждую Пятницу, тратим бутылку на втором Пятнице
         var moves = game.GetAvailableMoves();
         var rumMoves = moves.Where(m => m.WithRumOnFriday).ToList();
         Assert.Equal(2, rumMoves.Count);
@@ -1792,7 +1792,7 @@ public class FridayTests
         var rumMove = rumMoves.Single(m => m.TargetPirateId == fridays[1].Id);
         game.Turn(moves.IndexOf(rumMove));
 
-        // Assert - исчезла только выбранная Пятница
+        // Assert - исчез только выбранный Пятница
         List<Pirate> dead = game.Board.DeadPirates ?? [];
         Assert.Contains(dead, p => p == fridays[1]);
         Assert.Contains(fridays[0], game.Board.Teams[0].Pirates);

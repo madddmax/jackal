@@ -258,7 +258,7 @@ public class GameOverTests
         game.AddCoin(new TilePosition(2, 2));
         game.Board.Teams[0].RumBottles = 1;
 
-        // Assert - пока Пятница жива, золото на людоеде может забрать <> конца игры нет
+        // Assert - пока Пятница жив, золото на людоеде может забрать <> конца игры нет
         Assert.False(game.IsGameOver);
 
         // Act - тратим бутылку на Пятнице, монета остается лежать на людоеде
@@ -299,7 +299,7 @@ public class GameOverTests
     [Fact]
     public void OneOfTwoFridaysKilled_CoinOnCannibal_AllTilesOpen_ReturnNoGameOver()
     {
-        // Arrange - людоед на карте, у него стояли две Пятницы, одна из них погибла
+        // Arrange - людоед на карте, у него стояли две Пятницы, один из них погиб
         var map = new FixedMapGenerator([], []);
         map.SetTile(new Position(2, 2), TileParams.Cannibal());
         var game = new TestGame(map);
@@ -310,15 +310,15 @@ public class GameOverTests
         var fridays = game.Board.Teams[0].Pirates.Where(p => p.Type == PirateType.Friday).ToList();
         game.KillPirate(fridays[0]);
 
-        // Act - открываем всю карту, монета остается лежать на людоеде у живой Пятницы
+        // Act - открываем всю карту, монета остается лежать на людоеде у живого Пятницы
         game.Board.ShowUnknownTiles();
         game.AddCoin(new TilePosition(2, 2));
         game.SetMoveAndTurn(2, 0);
 
-        // Assert - одна Пятница жива, золото на людоеде может забрать <> конца игры нет
+        // Assert - один Пятница жив, золото на людоеде может забрать <> конца игры нет
         Assert.False(game.IsGameOver);
 
-        // Act - погибает и вторая Пятница, клетки Пятницы на карте нет
+        // Act - погибает и второй Пятница, клетки Пятницы на карте нет
         game.KillPirate(fridays[1]);
         game.SetMoveAndTurn(2, 1);
 
@@ -348,7 +348,7 @@ public class GameOverTests
         game.AddCoin(new TilePosition(2, 2));
         game.SetMoveAndTurn(2, 0);
 
-        // Assert - с неиспользованной клетки может появиться новая Пятница <> конца игры нет
+        // Assert - с неиспользованной клетки может появиться новый Пятница <> конца игры нет
         Assert.Equal(TileType.Friday, game.Board.Map[new Position(3, 2)].Type);
         Assert.False(game.IsGameOver);
     }

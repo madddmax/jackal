@@ -51,7 +51,7 @@ public class TestMapGeneratorTests
 
         var map = new TestMapGenerator(mapId, mapSize).SetTile(landing, TileParams.Friday());
 
-        // Assert - на карте одна Пятница, остальные клетки не тронуты,
+        // Assert - на карте один Пятница, остальные клетки не тронуты,
         // монеты закрытой Пятницей случайной клетки больше не добыть
         Assert.Equal(TileType.Friday, map.GetNext(landing).Type);
         Assert.Single(GetAllLandPositions(mapSize), p => map.GetNext(p).Type == TileType.Friday);

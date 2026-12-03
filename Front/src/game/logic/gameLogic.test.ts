@@ -668,7 +668,7 @@ describe('getCellActions tests', () => {
     });
 
     test('Обычный ход в подсказке рома - след без картинки', () => {
-        // Пятница на соседней клетке: за бутылку можно напоить её или просто пойти на эту клетку
+        // Пятница на соседней клетке: за бутылку можно напоить его или просто пойти на эту клетку
         const { state, field } = getCellState(2, 2, [
             getAvailableMove(1, { isRumOnFriday: true, targetPirateId: '500' }),
             getAvailableMove(2),
@@ -805,7 +805,7 @@ describe('getCellActions tests', () => {
 
     test('Две Пятницы на людоеде - в подсказке три варианта: выход черепом и ром каждой Пятнице', () => {
         // пират с бутылкой на вертушке, рядом людоед, на нём Пятницы двух команд: за бутылку можно
-        // выйти на людоеда шагом (ценой жизни пирата) или напоить любую из Пятниц
+        // выйти на людоеда шагом (ценой жизни пирата) или напоить любого из Пятниц
         const getFriday = (id: string, teamId: number, name: string, backgroundColor: string): GamePirate => ({
             id,
             teamId,
@@ -830,8 +830,8 @@ describe('getCellActions tests', () => {
             ...cell.state,
             pirates: [
                 ...cell.state.pirates!,
-                getFriday('500', testTeamId, 'Пятница своя', 'red'),
-                getFriday('501', 1, 'Пятница чужая', 'blue'),
+                getFriday('500', testTeamId, 'Пятница свой', 'red'),
+                getFriday('501', 1, 'Пятница чужой', 'blue'),
             ],
         };
 
@@ -841,8 +841,8 @@ describe('getCellActions tests', () => {
         const actions = getCellActions(state, 2, 2, cell.field, true);
         expect(actions.map((it) => [it.img, it.target?.name, it.target?.backgroundColor])).toEqual([
             ['/pictures/skull_light.png', undefined, undefined],
-            ['/pictures/rum_gift.png', 'Пятница своя', 'red'],
-            ['/pictures/rum_gift.png', 'Пятница чужая', 'blue'],
+            ['/pictures/rum_gift.png', 'Пятница свой', 'red'],
+            ['/pictures/rum_gift.png', 'Пятница чужой', 'blue'],
         ]);
     });
 });

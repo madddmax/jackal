@@ -426,7 +426,7 @@ public class MissionerTests
     [Fact]
     public void CarambaMovesHeroesOnOneShip_Turn_BothDie()
     {
-        // Arrange - своя Пятница и свой миссионер на разных клетках
+        // Arrange - свой Пятница и свой миссионер на разных клетках
         var map = new FixedMapGenerator(new Dictionary<Position, TileParams>
         {
             [new Position(2, 2)] = TileParams.Caramba(),
@@ -521,7 +521,7 @@ public class MissionerTests
     [Fact]
     public void MissionerComesToOwnAndEnemyFridaysCell_Turn_AllDie()
     {
-        // Arrange - на клетке своя и чужая Пятницы, туда заходит свой миссионер
+        // Arrange - на клетке свой и чужой Пятницы, туда заходит свой миссионер
         var game = CreateGameWithMissioner(TileParams.Empty(), out var missioner);
         game.Board.OpenTile(new Position(2, 2));
         game.AddOwnTeamPirate(new TilePosition(2, 2), PirateType.Friday);
@@ -529,10 +529,10 @@ public class MissionerTests
         var ownFriday = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Friday);
         var enemyFriday = game.Board.Teams[1].Pirates.Single();
 
-        // Act - миссионер атакует чужую Пятницу
+        // Act - миссионер атакует чужого Пятницу
         game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2), missioner);
 
-        // Assert - погибают обе Пятницы и миссионер
+        // Assert - погибают оба Пятницы и миссионер
         List<Pirate> dead = game.Board.DeadPirates ?? [];
         Assert.Equal(3, dead.Count);
         Assert.Contains(dead, p => p == missioner);
@@ -783,7 +783,7 @@ public class MissionerTests
     public void RumOnMissioner_ExtraTurn_FridayMovesAvailableAndBottleMovesBlocked()
     {
         // Arrange - миссионер на горе, обычный пират на соседней клетке,
-        // своя Пятница на нижнем уровне той же горы
+        // свой Пятница на нижнем уровне той же горы
         var game = CreateGameWithMissioner(TileParams.SpinningMount(), out var missioner);
         game.Board.Teams[0].RumBottles = 2;
 
@@ -808,7 +808,7 @@ public class MissionerTests
         Assert.Equal(1, game.Board.Teams[0].RumBottles);
         Assert.Equal(turnNumberBefore, game.TurnNumber);
 
-        // в дополнительном ходе Пятнице доступны её обычные ходы -
+        // в дополнительном ходе Пятнице доступны его обычные ходы -
         // выход с вертушки сразу, без бутылки с ромом
         var extraMoves = game.GetAvailableMoves();
         Assert.Contains(extraMoves, m => m.From == new TilePosition(2, 2, 2) &&
@@ -1652,7 +1652,7 @@ public class MissionerTests
         game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(1, 2));
         game.SetMoveAndTurn(new TilePosition(1, 2), new TilePosition(2, 3), game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Usual));
 
-        // Assert - с каждой клетки к команде присоединилась своя Пятница
+        // Assert - с каждой клетки к команде присоединился свой Пятница
         var fridays = game.Board.Teams[0].Pirates.Where(p => p.Type == PirateType.Friday).ToList();
         Assert.Equal(2, fridays.Count);
         Assert.Contains(fridays, p => p.Position == new TilePosition(1, 2));

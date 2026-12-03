@@ -95,5 +95,6 @@ Features live in `src/<feature>/` (`app`, `auth`, `common`, `docs`, `game`, `lob
 
 - C#: nullable enabled; file-scoped namespaces; `_camelCase` private fields; XML `<summary>` comments in Russian on public members of the engine, hub and controllers. Newer code uses collection expressions (`[]`) and primary constructors.
 - `.cs` files are CRLF in the working tree, and many start with a UTF-8 BOM while others don't. Keep whatever the file already has when rewriting it.
+- The hero Пятница (`PirateType.Friday`, the "Крысобелка" artwork in `fridayPhotos`) is the man from *Robinson Crusoe*: in Russian comments, UI strings and test names refer to him in the masculine gender (он, жив, погиб, свой Пятница), even though the name looks feminine. Missioner and Бен Ганн are masculine too. Some comments still say "Пятницы" in the plural; that form stays.
 - TypeScript: Prettier with 4 spaces, single quotes, trailing commas, semicolons and 120 columns; ESLint `sort-imports` wants import members alphabetical. Styling is Less modules plus react-bootstrap. User-facing text is Russian.
 - Git: work reaches `master` through PRs from short-lived `feature_*` branches. Commit messages are a short single line, in Russian or English.

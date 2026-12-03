@@ -297,7 +297,7 @@ public class HoleTests
         game.Turn();
 
         // открываем дыру, добавляем туда пирата противника,
-        // своего Пятницу ставим рядом с дырой
+        // свой Пятница ставим рядом с дырой
         game.Board.OpenTile(new Position(2, 2));
         game.AddEnemyTeamAndPirate(new TilePosition(2, 2));
         game.AddOwnTeamPirate(new TilePosition(2, 1), PirateType.Friday);
@@ -331,7 +331,7 @@ public class HoleTests
         game.Turn();
 
         // открываем дыру, добавляем туда миссионера противника,
-        // своего Пятницу ставим рядом с дырой
+        // свой Пятница ставим рядом с дырой
         game.Board.OpenTile(new Position(2, 2));
         game.AddEnemyTeamAndPirate(new TilePosition(2, 2), type: PirateType.Missioner);
         game.AddOwnTeamPirate(new TilePosition(2, 1), PirateType.Friday);

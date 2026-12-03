@@ -89,7 +89,7 @@ public class DeathMoveTests
         // Act - на людоеда заходит Пятница
         game.Turn(moves.IndexOf(move), friday.Id);
 
-        // Assert - Пятница жива
+        // Assert - Пятница жив
         Assert.True(IsAlive(game, friday));
         Assert.Equal(new TilePosition(2, 2), friday.Position);
     }
@@ -185,7 +185,7 @@ public class DeathMoveTests
         var moves = game.GetAvailableMoves();
         var move = MoveTo(moves, friday.Position, 2, 2);
 
-        // Assert - ход может сделать только Пятница, для неё он гибельный
+        // Assert - ход может сделать только Пятница, для него он гибельный
         Assert.Equal([friday], game.Board.GetMoveActors(OwnTeamId, move));
         Assert.True(IsDeath(game.Board, OwnTeamId, move, friday));
 
@@ -365,7 +365,7 @@ public class DeathMoveTests
         // Act - Пятница спускается
         game.Turn(moves.IndexOf(stepDown), friday.Id);
 
-        // Assert - Пятница жива на уровне выше миссионера
+        // Assert - Пятница жив на уровне выше миссионера
         Assert.True(IsAlive(game, friday));
         Assert.Equal(new TilePosition(2, 2, 3), friday.Position);
     }
@@ -393,7 +393,7 @@ public class DeathMoveTests
         // Act
         game.Turn(moves.IndexOf(move), friday.Id);
 
-        // Assert - оба живы, Пятница застряла в пещере
+        // Assert - оба живы, Пятница застрял в пещере
         Assert.True(IsAlive(game, friday));
         Assert.True(IsAlive(game, missioner));
         Assert.True(friday.IsInHole);
@@ -522,7 +522,7 @@ public class DeathMoveTests
         // Act - выходим за бутылку шагом на людоеда
         game.Turn(moves.IndexOf(rumExit), pirate.Id);
 
-        // Assert - пират погиб, обе Пятницы живы
+        // Assert - пират погиб, оба Пятницы живы
         Assert.False(IsAlive(game, pirate));
         Assert.True(IsAlive(game, ownFriday));
         Assert.True(IsAlive(game, enemyFriday));
@@ -552,7 +552,7 @@ public class DeathMoveTests
         // Act - тратим ром на чужой Пятнице
         game.Turn(moves.IndexOf(rumOnEnemyFriday), pirate.Id);
 
-        // Assert - погибла только выбранная Пятница, пират остался на горе
+        // Assert - погиб только выбранный Пятница, пират остался на горе
         Assert.False(IsAlive(game, enemyFriday));
         Assert.True(IsAlive(game, ownFriday));
         Assert.True(IsAlive(game, pirate));

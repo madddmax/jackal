@@ -181,7 +181,7 @@ public class RumBottleTests
     }
 
     /// <summary>
-    /// Пират с бутылкой рома на начальном уровне горы, рядом людоед, на нём своя Пятница
+    /// Пират с бутылкой рома на начальном уровне горы, рядом людоед, на нём свой Пятница
     /// </summary>
     private static (TestGame Game, Pirate Pirate, Pirate Friday) StartOnSpinningNearCannibalWithFriday()
     {
@@ -226,7 +226,7 @@ public class RumBottleTests
         // Act - выходим за бутылку шагом на людоеда
         game.Turn(moves.IndexOf(rumExit), pirate.Id);
 
-        // Assert - пират погиб на людоеде, бутылка потрачена, Пятница жива
+        // Assert - пират погиб на людоеде, бутылка потрачена, Пятница жив
         Assert.DoesNotContain(pirate, game.Board.Teams[0].Pirates);
         Assert.Contains(friday, game.Board.Teams[0].Pirates);
         Assert.Equal(0, game.Board.Teams[0].RumBottles);
@@ -243,7 +243,7 @@ public class RumBottleTests
         var rumOnFriday = Assert.Single(moves, m => m.WithRumOnFriday);
         game.Turn(moves.IndexOf(rumOnFriday), pirate.Id);
 
-        // Assert - Пятница погибла, пират остался на горе, бутылка потрачена,
+        // Assert - Пятница погиб, пират остался на горе, бутылка потрачена,
         // у команды дополнительный ход - номер хода не изменился
         Assert.DoesNotContain(friday, game.Board.Teams[0].Pirates);
         Assert.Contains(pirate, game.Board.Teams[0].Pirates);
