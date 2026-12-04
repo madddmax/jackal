@@ -1,16 +1,30 @@
 import { PayloadAction, createSlice } from '@reduxjs/toolkit';
 
-import { CommonState, MessageInfo } from '../types/common';
+import { ColorScheme, CommonState, MessageInfo } from '../types/common';
+
+const getStoredColorScheme = (): ColorScheme =>
+    typeof localStorage !== 'undefined' && localStorage.colorScheme === 'lightgray' ? 'lightgray' : 'linen';
+
+const colorSchemeArray: ColorScheme[] = ['lightgray', 'linen'];
 
 export const commonSlice = createSlice({
     name: 'common',
     initialState: {
         enableSockets: true,
         messageQueue: [],
+        colorScheme: getStoredColorScheme(),
     } satisfies CommonState as CommonState,
     reducers: {
         activateSockets: (state, action: PayloadAction<boolean>) => {
             state.enableSockets = action.payload;
+        },
+        setNextColorScheme: (state) => {
+            const idx = colorSchemeArray.findIndex((it) => it == state.colorScheme);
+            state.colorScheme =
+                idx >= colorSchemeArray.length - 1 || idx < 0 ? colorSchemeArray[0] : colorSchemeArray[idx + 1];
+        },
+        setColorScheme: (state, action: PayloadAction<ColorScheme>) => {
+            state.colorScheme = action.payload;
         },
         showMessage: (state, action: PayloadAction<MessageInfo>) => {
             if (state.message) {
@@ -29,11 +43,13 @@ export const commonSlice = createSlice({
     selectors: {
         getMessage: (state) => state.message,
         getEnableSockets: (state) => state.enableSockets,
+        getColorScheme: (state) => state.colorScheme,
     },
 });
 
-export const { activateSockets, showMessage, processError, hideError } = commonSlice.actions;
+export const { activateSockets, showMessage, processError, hideError, setColorScheme, setNextColorScheme } =
+    commonSlice.actions;
 
-export const { getMessage, getEnableSockets } = commonSlice.selectors;
+export const { getMessage, getEnableSockets, getColorScheme } = commonSlice.selectors;
 
 export default commonSlice.reducer;

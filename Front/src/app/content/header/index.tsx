@@ -2,25 +2,45 @@ import Container from 'react-bootstrap/Container';
 import Nav from 'react-bootstrap/Nav';
 import Navbar from 'react-bootstrap/Navbar';
 import Offcanvas from 'react-bootstrap/esm/Offcanvas';
-import { FaSkull, FaBookSkull, FaStar, FaGamepad, FaNetworkWired } from 'react-icons/fa6';
+import { IconType } from 'react-icons';
+import { FaBookSkull, FaGamepad, FaNetworkWired, FaSkull, FaStar } from 'react-icons/fa6';
 import { GiWingfoot } from 'react-icons/gi';
 import { HiLogin, HiLogout } from 'react-icons/hi';
 import { ImFire } from 'react-icons/im';
 import { MdWaterDrop } from 'react-icons/md';
+import { PiSunLight } from 'react-icons/pi';
+import { PiSunHorizonDuotone } from 'react-icons/pi';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
 
-import { activateSockets, getEnableSockets } from '../../../common/redux/commonSlice';
+import {
+    activateSockets,
+    getColorScheme,
+    getEnableSockets,
+    setNextColorScheme,
+} from '../../../common/redux/commonSlice';
+import { ColorScheme } from '../../../common/types/common';
 import './header.less';
 import config from '/app/config';
 import { getAuth } from '/auth/redux/authSlice';
 import { sagaActions } from '/common/sagas';
+
+const colorSchemesIcons: Record<ColorScheme, IconType> = {
+    lightgray: PiSunHorizonDuotone,
+    linen: PiSunLight,
+};
+const colorSchemeTitles: Record<ColorScheme, string> = {
+    lightgray: 'Классическая цветовая схема',
+    linen: 'Солнечная цветовая схема',
+};
 
 const Header = () => {
     const dispatch = useDispatch();
 
     const authInfo = useSelector(getAuth);
     const enableSockets = useSelector(getEnableSockets);
+    const colorScheme = useSelector(getColorScheme);
+    const ColorSchemeIcon = colorSchemesIcons[colorScheme];
 
     const doLogout = () =>
         dispatch({
@@ -107,6 +127,20 @@ const Header = () => {
                     <Nav.Item>
                         <Nav.Link as={Link} to="/" onClick={useSocketsToggle}>
                             {enableSockets ? <ImFire /> : <MdWaterDrop />}
+                        </Nav.Link>
+                    </Nav.Item>
+                </Nav>
+                <Nav className="me-auto flex-grow-1 align-items-center d-none d-md-inline">
+                    <Nav.Item>
+                        <Nav.Link
+                            as={Link}
+                            to="/"
+                            key={colorScheme}
+                            title={colorSchemeTitles[colorScheme]}
+                            aria-label={colorSchemeTitles[colorScheme]}
+                            onClick={() => dispatch(setNextColorScheme())}
+                        >
+                            <ColorSchemeIcon />
                         </Nav.Link>
                     </Nav.Item>
                 </Nav>

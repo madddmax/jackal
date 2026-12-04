@@ -6,11 +6,29 @@
     color-scheme: light dark;
     color: rgba(255, 255, 255, 0.87);
     background-color: #242424;
+    --scheme-bg: lightgray;
+    --panels-bg: white;
+    --panels-font: #959595;
+    --modals-bg: white;
 
     font-synthesis: none;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+}
+
+:root[data-color-scheme='linen'] {
+    --scheme-bg: linen;
+    --panels-bg: wheat;
+    --panels-font: dimgray;
+    --modals-bg: linen;
+}
+
+:root[data-color-scheme='lightgray'] {
+    --scheme-bg: lightgray;
+    --panels-bg: white;
+    --panels-font: #959595;
+    --modals-bg: white;
 }
 
 a {
@@ -26,7 +44,7 @@ body {
     margin: 0;
     display: flex;
     place-items: normal;
-    background-color: lightgray;
+    background-color: var(--scheme-bg);
     min-width: 320px;
     min-height: 100vh;
     overflow-x: hidden;

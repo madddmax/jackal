@@ -1,17 +1,30 @@
-import './App.css';
-import store from './store';
-import { Provider } from 'react-redux';
+import 'bootstrap/dist/css/bootstrap.min.css';
+import { useEffect } from 'react';
+import { Provider, useSelector } from 'react-redux';
+import { BrowserRouter } from 'react-router-dom';
 
+import './App.css';
 import Header from './content/header';
 import Layout from './content/layout';
 import NavigateSetter from './content/layout/navigateSetter';
+import store from './store';
+import { getColorScheme } from '/common/redux/commonSlice';
 
-import 'bootstrap/dist/css/bootstrap.min.css';
-import { BrowserRouter } from 'react-router-dom';
+const ColorSchemeApplier = () => {
+    const colorScheme = useSelector(getColorScheme);
+
+    useEffect(() => {
+        document.documentElement.dataset.colorScheme = colorScheme;
+        localStorage.colorScheme = colorScheme;
+    }, [colorScheme]);
+
+    return null;
+};
 
 function App() {
     return (
         <Provider store={store}>
+            <ColorSchemeApplier />
             <BrowserRouter>
                 <NavigateSetter />
                 <Header />

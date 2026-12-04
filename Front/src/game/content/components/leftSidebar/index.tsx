@@ -23,6 +23,7 @@ import {
     setPirateAutoChange,
     takeOrPutCoin,
 } from '../../../redux/gameSlice';
+import ArcText from './arcText';
 import './leftSidebar.less';
 import PirateIcon from './pirateIcon';
 import { Constants, ImagesPacksIds } from '/app/constants';
@@ -115,25 +116,15 @@ function LeftSidebar() {
             {currentPlayerPirates &&
                 currentPlayerPirates.map((girl, index) => (
                     <Fragment key={`pirate_${index}`}>
-                        <PirateIcon
-                            pirate={girl}
-                            onClick={onClick(girl)}
-                            onCoinClick={onCoinClick(girl)}
-                        >
+                        <PirateIcon pirate={girl} onClick={onClick(girl)} onCoinClick={onCoinClick(girl)}>
                             <>
                                 {girl.name && (
                                     <div className="photo-name">
-                                        <div className="badge rounded-pill bg-warning text-dark">
-                                            {girl.name}
-                                            {girl.description && (
-                                                <FaInfoCircle
-                                                    id={`pirate-${index}-info`}
-                                                    size={16}
-                                                    style={{ cursor: 'pointer', marginLeft: '5px' }}
-                                                />
-                                            )}
-                                        </div>
+                                        <ArcText text={girl.name} />
                                     </div>
+                                )}
+                                {girl.name && girl.description && (
+                                    <FaInfoCircle id={`pirate-${index}-info`} size={12} className="photo-name-info" />
                                 )}
                             </>
                         </PirateIcon>
@@ -201,7 +192,12 @@ function LeftSidebar() {
                     Настройки
                 </Button>
             </Form.Group>
-            <Modal show={isOpenSettings} onHide={() => setIsOpenSettings(false)} keyboard={false}>
+            <Modal
+                className="settings-modal"
+                show={isOpenSettings}
+                onHide={() => setIsOpenSettings(false)}
+                keyboard={false}
+            >
                 <Modal.Header>
                     <Modal.Title>Локальные настройки</Modal.Title>
                 </Modal.Header>
@@ -216,7 +212,9 @@ function LeftSidebar() {
                                 onChange={switchImagesPackName}
                             >
                                 {Object.keys(Constants.imagesPacks).map((it) => (
-                                    <option key={it} value={it}>{it}</option>
+                                    <option key={it} value={it}>
+                                        {it}
+                                    </option>
                                 ))}
                             </Form.Select>
                         </Form.Group>
