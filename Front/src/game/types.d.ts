@@ -78,7 +78,15 @@ export interface AvailableMove {
     isLighthouse: boolean;
     isRumBottle?: boolean;
     isRumOnMissioner?: boolean;
+    isRumOnFriday?: boolean;
     isBuyTile?: boolean;
+    // отказ от полета - пират остается на клетке самолета
+    isAirplaneStay?: boolean;
+    // ход заканчивается гибелью пирата - подтверждаем черепом;
+    // признак сервер даёт по героям, здесь он взят для активного пирата
+    isDeath?: boolean;
+    // Пятница или миссионер, на которого тратится ром - на клетке их может быть несколько
+    targetPirateId?: string;
     pirateId: string;
     prev?: {
         x: number;

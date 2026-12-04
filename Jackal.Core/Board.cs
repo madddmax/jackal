@@ -85,11 +85,9 @@ public class Board
         var isFriday = task.PirateType == PirateType.Friday;
         var isMissioner = task.PirateType == PirateType.Missioner && task.PirateIsFallen == false;
 
-        // миссионер в обычном состоянии гасит атаки со своей клетки,
-        // для клетки-вертушки это относится только к тому же уровню, где стоит миссионер
-        bool pacifiedSource = source == task.Source &&
-                              sourceTile.Type is not (TileType.Arrow or TileType.Horse or TileType.Ice or TileType.Crocodile) &&
-                              Map[source].Pirates.Any(p => p is { Type: PirateType.Missioner, IsFallen: false });
+        // через проходную клетку (стрелку, коня, льда, крокодила) ходим рекурсивно:
+        // такой ход не считается атакой сразу с клетки отправления
+        bool viaPassThrough = source != task.Source;
 
         if (sourceTile.Type is TileType.Arrow or TileType.Horse or TileType.Ice or TileType.Crocodile)
         {
@@ -140,14 +138,21 @@ public class Board
                 goodTargets.Add(quakeMove);
                 continue;
             }
+
+            // герой остается на клетке самолета, отказываясь от полета
+            if (newPosition == source && source == task.Source && sourceTile.Type == TileType.Airplane)
+            {
+                goodTargets.Add(AvailableMoveFactory.AirplaneStayMove(task.Source));
+                continue;
+            }
             
             // сдвиг своего или союзного корабля - только прямой ход с корабля,
             // нырок в воду по стрелке с корабля корабль не двигает
             bool isShipMoving = source == task.Source && IsShipMove(ourTeam, task.Source, newPosition);
 
-            var usualMove = AvailableMoveFactory.UsualMove(task.Source, newPosition, source, isShipMoving);
-            var coinMove = AvailableMoveFactory.CoinMove(task.Source, newPosition, source);
-            var bigCoinMove = AvailableMoveFactory.BigCoinMove(task.Source, newPosition, source);
+            var usualMove = AvailableMoveFactory.UsualMove(task.Source, newPosition, source, isShipMoving, viaPassThrough);
+            var coinMove = AvailableMoveFactory.CoinMove(task.Source, newPosition, source, viaPassThrough);
+            var bigCoinMove = AvailableMoveFactory.BigCoinMove(task.Source, newPosition, source, viaPassThrough);
             
             // проверяем, что на этой клетке
             var newPositionTile = Map[newPosition.Position];
@@ -177,22 +182,11 @@ public class Board
 
             var newPositionTileLevel = Map[newPosition];
 
-            // враги на клетке-цели
-            bool targetHasEnemy = !newPositionTileLevel.HasNoEnemy(ourTeam.EnemyTeamIds);
-            bool targetHasEnemyMissioner = newPositionTileLevel.Pirates
-                .Any(p => p is { Type: PirateType.Missioner, IsFallen: false } &&
-                          ourTeam.EnemyTeamIds.Contains(p.TeamId));
-
             // единственная открытая пещера на карте -
             // герои разных команд могут находиться в ней, не атакуя друг друга
             bool singleHoleTarget = IsSingleOpenHole(newPosition.Position);
 
-            // обычного миссионера нельзя атаковать (кроме Пятницы),
-            // а с клетки, где стоит обычный миссионер, нельзя атаковать сразу
-            bool attackBlocked =
-                !singleHoleTarget &&
-                ((targetHasEnemyMissioner && isFriday == false) ||
-                 (pacifiedSource && targetHasEnemy && isMissioner == false));
+            bool attackBlocked = IsAttackBlocked(ourTeam, newPosition, source, viaPassThrough, isFriday, isMissioner);
 
             switch (newPositionTile.Type)
             {
@@ -382,25 +376,28 @@ public class Board
                     .Select(IncomeTilePosition);
                 break;
             case TileType.Airplane:
-                // Пятница не управляет самолетом - ему доступны только соседние клетки
-                if (sourceTile.Used == false && !isFriday)
+                // неиспользованный самолет уносит на любую клетку острова,
+                // герой, только что зашедший на самолет, может остаться на клетке
+                if (sourceTile.Used == false)
                 {
-                    rez = GetAirplaneMoves(allyShips);
+                    rez = GetAirplaneMoves()
+                        .Where(x => x.Position != source.Position);
+
+                    if (subTurn.AirplaneEntered)
+                        rez = rez.Append(IncomeTilePosition(source.Position));
                 }
                 break;
             case TileType.Crocodile:
-                if (subTurn.AirplaneFlying)
-                {
-                    rez = GetAirplaneMoves(allyShips);
-                    break;
-                }
-                    
+                // крокодил возвращает пирата на клетку, с которой тот пришел, -
+                // при перелете на самолете это ход на ту же клетку
                 rez = new[] { IncomeTilePosition(prev.Position) };
                 break;
             case TileType.Ice:
                 if (subTurn.AirplaneFlying)
                 {
-                    rez = GetAirplaneMoves(allyShips);
+                    // самолетом открыли лёд - полет продолжается с клетки льда
+                    rez = GetAirplaneMoves()
+                        .Where(x => x.Position != source.Position);
                     break;
                 }
                 
@@ -465,9 +462,56 @@ public class Board
     /// Единственная открытая пещера на карте -
     /// герои разных команд могут находиться в ней, не атакуя друг друга
     /// </summary>
-    private bool IsSingleOpenHole(Position position) =>
+    public bool IsSingleOpenHole(Position position) =>
         Map[position].Type == TileType.Hole &&
         AllTiles(x => x.Type == TileType.Hole).Count() == 1;
+
+    /// <summary>
+    /// Запрещена ли атака при заходе героя на клетку target -
+    /// общая проверка для списка ходов и для CanMakeMove, чтобы они не расходились:
+    /// обычного миссионера нельзя атаковать никому, кроме Пятницы,
+    /// а с клетки, где стоит миссионер в обычном состоянии, нельзя атаковать сразу никому, кроме самого миссионера
+    /// (для клетки-вертушки это относится только к тому же уровню, где стоит миссионер).
+    /// Ход через проходную клетку (стрелку, коня, льда, крокодила) - не атака сразу,
+    /// в единственной открытой пещере герои разных команд не атакуют друг друга
+    /// </summary>
+    private bool IsAttackBlocked(
+        Team ourTeam, TilePosition target, TilePosition source, bool viaPassThrough, bool isFriday, bool isMissioner)
+    {
+        if (IsSingleOpenHole(target.Position))
+            return false;
+
+        var targetLevel = Map[target];
+
+        // враги на клетке-цели
+        bool targetHasEnemy = !targetLevel.HasNoEnemy(ourTeam.EnemyTeamIds);
+        bool targetHasEnemyMissioner = targetLevel.Pirates
+            .Any(p => p is { Type: PirateType.Missioner, IsFallen: false } &&
+                      ourTeam.EnemyTeamIds.Contains(p.TeamId));
+
+        // миссионер в обычном состоянии гасит атаки со своей клетки
+        bool pacifiedSource = viaPassThrough == false &&
+                              Map[source.Position].Type is not (TileType.Arrow or TileType.Horse or TileType.Ice or TileType.Crocodile) &&
+                              Map[source].Pirates.Any(p => p is { Type: PirateType.Missioner, IsFallen: false });
+
+        return (targetHasEnemyMissioner && isFriday == false) ||
+               (pacifiedSource && targetHasEnemy && isMissioner == false);
+    }
+
+    /// <summary>
+    /// Можно ли купить открытую пещеру за монету:
+    /// если открытых пещер на карте ровно две - только когда обе пустые
+    /// (на них нет монет и героев), иначе оставшаяся после покупки станет единственной открытой пещерой
+    /// </summary>
+    public bool CanBuyHole(Position position)
+    {
+        if (Map[position].Type != TileType.Hole)
+            return true;
+
+        List<Tile> openHoles = AllTiles(x => x.Type == TileType.Hole).ToList();
+        return openHoles.Count != 2 ||
+               openHoles.All(x => x.Coins == 0 && x.BigCoins == 0 && x.Levels.SelectMany(l => l.Pirates).Any() == false);
+    }
 
     /// <summary>
     /// Может ли Пятница зайти на клетку:
@@ -532,6 +576,51 @@ public class Board
         GetPossibleShipMoves(shipPosition, MapSize).Contains(to.Position);
 
     /// <summary>
+    /// Заканчивается ли шаг героя на клетку сразу его гибелью:
+    /// шаг не-Пятницы на людоеда, шаг на чужой корабль,
+    /// встреча Пятницы с миссионером в обычном состоянии на одном уровне клетки
+    /// (в том числе на вертушке, на корабле и в воде) - тогда гибнут все Пятницы и миссионеры,
+    /// кроме единственной открытой пещеры, где герои не атакуют друг друга;
+    /// Пятница и обычный миссионер не умеют атаковать - с врагами на клетке, кроме джунглей, они гибнут;
+    /// пушка выстреливает героя в воду - гибель проверяется на клетке приводнения.
+    /// Признак нужен для подсказки игроку и повторяет до хода проверки MovingAction и CheckMissionerAndFriday
+    /// </summary>
+    public bool IsDeathMove(Team ourTeam, Pirate pirate, TilePosition to)
+    {
+        // пушка выстреливает героя в воду - гибель ждёт на клетке приводнения
+        if (Map[to.Position].Type == TileType.Cannon)
+            to = GetCannonFly(Map[to.Position].Direction, to.Position, MapSize);
+
+        // на чужом корабле герой гибнет
+        if (IsEnemyShipPosition(ourTeam, to.Position))
+            return true;
+
+        // в единственной открытой пещере герои не атакуют друг друга
+        if (IsSingleOpenHole(to.Position))
+            return false;
+
+        var targetLevel = Map[to];
+        bool missionerHere = targetLevel.Pirates.Any(p => p is { Type: PirateType.Missioner, IsFallen: false });
+        bool fridayHere = targetLevel.Pirates.Any(p => p.Type == PirateType.Friday);
+
+        // встреча Пятницы и миссионера в обычном состоянии гибельна для обоих - в любой команде
+        if ((pirate.Type == PirateType.Friday && missionerHere) ||
+            (pirate is { Type: PirateType.Missioner, IsFallen: false } && fridayHere))
+            return true;
+
+        // людоед съедает всех, кроме Пятницы
+        if (Map[to.Position].Type == TileType.Cannibal)
+            return pirate.Type != PirateType.Friday;
+
+        // обычного миссионера нельзя атаковать - напавший погибает;
+        // Пятница и обычный миссионер не умеют атаковать - с врагами они гибнут; в джунглях драки нет
+        bool hasEnemy = targetLevel.Pirates.Any(p => ourTeam.EnemyTeamIds.Contains(p.TeamId));
+        return hasEnemy && Map[to.Position].Type != TileType.Jungle &&
+               (missionerHere || pirate.Type == PirateType.Friday ||
+                pirate is { Type: PirateType.Missioner, IsFallen: false });
+    }
+
+    /// <summary>
     /// Пираты команды, которыми можно сделать ход
     /// </summary>
     public List<Pirate> GetMoveActors(int teamId, Move move)
@@ -550,21 +639,35 @@ public class Board
     }
 
     /// <summary>
+    /// Может ли герой потратить бутылку с ромом на Пятнице или миссионере:
+    /// любой герой команды, кроме самого Пятницы и миссионера в обычном состоянии, -
+    /// в том числе стоящий в ловушке и пьяный,
+    /// но не застрявший в пещере
+    /// </summary>
+    public static bool CanSpendRumOnHero(Pirate pirate) =>
+        pirate.IsInHole == false &&
+        pirate.Type != PirateType.Friday &&
+        pirate is not { Type: PirateType.Missioner, IsFallen: false };
+
+    /// <summary>
     /// Может ли пират выполнить ход
     /// </summary>
     public bool CanMakeMove(Pirate pirate, Move move)
     {
-        if (pirate.IsDrunk || pirate.IsInHole || pirate.Position != move.From)
+        // пьяный герой не ходит, но бутылку на Пятнице или миссионере потратить может
+        bool isRumOnHero = move.WithRumOnFriday || move.WithRumOnMissioner;
+
+        if ((pirate.IsDrunk && !isRumOnHero) || pirate.IsInHole || pirate.Position != move.From)
             return false;
 
         // нового пирата на деревне может выставить только обычный пират
         if (move.WithRespawn && pirate.Type != PirateType.Usual)
             return false;
 
-        // бутылку на миссионера могут потратить обычный пират и Бен Ганн
-        if (move.WithRumOnMissioner)
-            return pirate.IsInTrap == false &&
-                   pirate.Type is PirateType.Usual or PirateType.BenGunn;
+        // бутылку на Пятницу или миссионера может потратить любой герой команды,
+        // кроме самого Пятницы и миссионера в обычном состоянии
+        if (isRumOnHero)
+            return CanSpendRumOnHero(pirate);
 
         // клетку за монету покупает любой пират команды, сама покупка его не перемещает
         if (move.WithBuyTile)
@@ -591,34 +694,49 @@ public class Board
 
         var ourTeam = Teams[pirate.TeamId];
 
-        // миссионер в обычном состоянии не управляет кораблём, атакующим чужих пиратов,
-        // не атакует, не ходит за ромом и не выбирает ход на чужой корабль
-        if (pirate is { Type: PirateType.Missioner, IsFallen: false })
+        // клетки для разлома и воскрешение нового пирата выбираются на расстоянии -
+        // на клетке цели герой не оказывается
+        if (move.WithQuakeFirst || move.WithQuakeLast || move.WithRespawn)
+            return true;
+
+        bool isMissioner = pirate is { Type: PirateType.Missioner, IsFallen: false };
+
+        // ход с монетой сгенерирован для другого пирата на той же клетке:
+        // миссионер в обычном состоянии монеты не переносит
+        if (isMissioner && (move.WithCoin || move.WithBigCoin))
+            return false;
+
+        // может ли герой зайти на клетку цели: Пятница не управляет кораблём, не атакует и не ходит за ромом,
+        // миссионер в обычном состоянии не атакует, не ходит за ромом, не выбирает ход на чужой корабль
+        // и на пушку, которая перенесёт его на соперника
+        // (вынужденный ход на такую пушку, когда других ходов нет, делает любой пират в клетке)
+        var targetTile = Map[move.To.Position];
+        bool canEnter = isMissioner
+            ? IsEnemyShipPosition(ourTeam, move.To.Position) == false &&
+              CanMissionerEnter(targetTile, Map[move.To], ourTeam.EnemyTeamIds) &&
+              (targetTile.Type != TileType.Cannon || CanMissionerEnterByCannon(ourTeam, targetTile))
+            : isFriday
+                ? move.IsShipMoving == false && CanFridayEnter(targetTile, Map[move.To], ourTeam.EnemyTeamIds)
+                : true;
+
+        switch (targetTile.Type)
         {
-            // клетки для разлома выбираются на расстоянии - миссионер на них не заходит
-            if (move.WithQuakeFirst || move.WithQuakeLast)
-                return true;
+            // на закрытой клетке врагов нет, а в джунглях герои не атакуют друг друга
+            case TileType.Unknown:
+            case TileType.Jungle:
+                return canEnter;
 
-            // миссионер не выбирает ход на пушку, которая перенесёт его на соперника
-            // (вынужденный такой ход, когда других ходов нет, делает любой пират в клетке)
-            if (Map[move.To.Position].Type == TileType.Cannon &&
-                !CanMissionerEnterByCannon(ourTeam, Map[move.To.Position]))
-                return false;
+            // форт не занят противником
+            case TileType.Fort:
+            case TileType.RespawnFort:
+                return canEnter && targetTile.HasNoEnemy(ourTeam.EnemyTeamIds);
 
-            return CanMissionerEnter(Map[move.To.Position], Map[move.To], ourTeam.EnemyTeamIds) &&
-                   IsEnemyShipPosition(ourTeam, move.To.Position) == false;
+            // остальные клетки: обычного миссионера нельзя атаковать, кроме Пятницы,
+            // а с клетки, где стоит обычный миссионер, нельзя атаковать сразу, кроме самого миссионера
+            default:
+                return canEnter &&
+                       IsAttackBlocked(ourTeam, move.To, move.From, move.ViaPassThrough, isFriday, isMissioner) == false;
         }
-
-        if (!isFriday)
-            return true;
-
-        // клетки для разлома выбираются на расстоянии - Пятница на них не заходит
-        if (move.WithQuakeFirst || move.WithQuakeLast)
-            return true;
-
-        // Пятница не управляет кораблём, не атакует и не ходит за ромом
-        return !move.IsShipMoving &&
-               CanFridayEnter(Map[move.To.Position], Map[move.To], ourTeam.EnemyTeamIds);
     }
 
     public void ShowUnknownTiles()
@@ -638,16 +756,12 @@ public class Board
         return tile;
     }
 
-    private IEnumerable<TilePosition> GetAirplaneMoves(Position[] allyShips) =>
-        AllTiles(x =>
-                x.Type != TileType.Ice &&
-                x.Type != TileType.Crocodile &&
-                x.Type != TileType.Horse &&
-                (
-                    x.Type != TileType.Water ||
-                    allyShips.Contains(x.Position)
-                )
-            )
+    /// <summary>
+    /// Перелет на самолете - любая клетка острова, открытая или закрытая;
+    /// в воду и на корабли самолет не летает - туда можно попасть только по стрелке или через коня
+    /// </summary>
+    private IEnumerable<TilePosition> GetAirplaneMoves() =>
+        AllTiles(x => x.Type != TileType.Water)
             .Select(x => IncomeTilePosition(x.Position));
 
     private TilePosition IncomeTilePosition(Position pos)

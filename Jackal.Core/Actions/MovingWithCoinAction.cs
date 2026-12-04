@@ -51,7 +51,7 @@ internal class MovingWithCoinAction(TilePosition from, TilePosition to, TilePosi
         {
             // монета на людоеде остается, так как Пятница теперь реализован
             targetTileLevel.Coins++;
-            if (game.FridayWasFound == false || game.FridayWasKilled)
+            if (game.FridayIsActive == false)
                 game.LastActionTurnNumber = game.TurnNumber;
         }
         else

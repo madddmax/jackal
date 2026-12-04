@@ -33,13 +33,15 @@ public class DrawService : IDrawService
                      || oldPirate.TeamId != newPirate.TeamId
                      || oldPirate.IsDrunk != newPirate.IsDrunk
                      || oldPirate.IsInTrap != newPirate.IsInTrap
-                     || oldPirate.IsInHole != newPirate.IsInHole)
+                     || oldPirate.IsInHole != newPirate.IsInHole
+                     || oldPirate.IsFallen != newPirate.IsFallen)
             {
                 pirateChange = new PirateChange(newPirate)
                 {
                     IsDrunk = oldPirate.IsDrunk != newPirate.IsDrunk ? newPirate.IsDrunk : null,
                     IsInTrap = newPirate.IsInTrap ? true : null,
-                    IsInHole = oldPirate.IsInHole != newPirate.IsInHole ? newPirate.IsInHole : null
+                    IsInHole = oldPirate.IsInHole != newPirate.IsInHole ? newPirate.IsInHole : null,
+                    IsFallen = oldPirate.IsFallen != newPirate.IsFallen ? newPirate.IsFallen : null
                 };
                 pirateChanges.Add(pirateChange);
             }
@@ -90,9 +92,17 @@ public class DrawService : IDrawService
         {
             // пираты, которыми можно сделать этот ход
             // (Пятнице доступен не каждый ход с его клетки)
-            var pirateIds = game.Board.GetMoveActors(game.CurrentTeamId, move)
-                .Select(p => p.Id)
-                .ToList();
+            var actors = game.Board.GetMoveActors(game.CurrentTeamId, move);
+            var team = game.Board.Teams[game.CurrentTeamId];
+
+            // для кого ход заканчивается гибелью: ход с одной клетки могут делать разные герои,
+            // например, Пятницу людоед не съест, а обычного пирата съест
+            var deathPirateIds = move.IsPirateMoving
+                ? actors
+                    .Where(p => game.Board.IsDeathMove(team, p, move.To))
+                    .Select(p => p.Id)
+                    .ToList()
+                : [];
 
             result.Add(new DrawMove
             {
@@ -101,16 +111,21 @@ public class DrawService : IDrawService
                 WithBigCoin = move.WithBigCoin,
                 WithRumBottle = move.WithRumBottle,
                 WithRumOnMissioner = move.WithRumOnMissioner,
+                WithRumOnFriday = move.WithRumOnFriday,
                 WithRespawn = move.WithRespawn,
                 WithLighthouse = move.WithLighthouse,
                 WithQuakeFirst = move.WithQuakeFirst,
                 WithQuakeLast = move.WithQuakeLast,
                 WithCannabis = game.CurrentTeamId != game.CurrentPlayerIndex,
                 WithBuyTile = move.WithBuyTile,
+                WithAirplaneStay = move.WithAirplaneStay,
                 IsShipMoving = move.IsShipMoving,
+                // Пятница или миссионер, на которого тратится ром - на клетке их может быть несколько
+                TargetPirateId = move.TargetPirateId,
+                DeathPirateIds = deathPirateIds.Count > 0 ? deathPirateIds : null,
                 From = new PiratePosition
                 {
-                    PirateIds = pirateIds,
+                    PirateIds = actors.Select(p => p.Id).ToList(),
                     X = move.From.X,
                     Y = move.From.Y,
                     Level = move.From.Level

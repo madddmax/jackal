@@ -10,6 +10,8 @@ export interface InitPiratesPhotoProps {
     imageGroupId: ImageGroupsIds;
     teamGroup: TeamGroup;
     gannPhotos?: PirateIdentity[];
+    // миссионер спился после использования рома
+    isFallen?: boolean;
 }
 
 export interface InitPirateDto {
@@ -26,6 +28,7 @@ export const InitPirate = ({
     imageGroupId,
     teamGroup,
     gannPhotos,
+    isFallen,
 }: InitPiratesPhotoProps): InitPirateDto => {
     if (girlType == Constants.pirateTypes.BenGunn) {
         const pnumber = getAnotherRandomValue(
@@ -53,8 +56,9 @@ export const InitPirate = ({
     } else if (girlType == Constants.pirateTypes.Missioner) {
         const pnumber = getAnotherRandomValue(Constants.missionerPhotos, []);
         const girl = Constants.missionerPhotos[pnumber.type - 1] as PirateIdentity;
+        // спившийся миссионер - жёлудь с бутылкой рома
         return {
-            photo: `common_missioners/missioner_${pnumber.origin}.jpg`,
+            photo: `common_missioners/missioner_${pnumber.origin}${isFallen ? '_fallen' : ''}.jpg`,
             photoId: pnumber.type,
             name: girl.name,
             description: girl.description,

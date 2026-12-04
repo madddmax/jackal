@@ -1,5 +1,6 @@
 import { TooltipTypes } from '../../constants';
-import { AvailableMove, FieldState, GameState } from '../../types';
+import { FieldState, GameState } from '../../types';
+import { getVariantKey, isReturnMove } from '../gameLogic';
 
 export interface CalcTooltipTypeProps {
     row: number;
@@ -8,29 +9,46 @@ export interface CalcTooltipTypeProps {
     state: GameState;
 }
 
-// Вариант хода: клетка, через которую ход проходит (без prev - прямой ход),
-// уровень, на который ход приводит, и сдвиг корабля вместо хода пирата
-const getVariantKey = (move: AvailableMove): string =>
-    [move.prev ? `${move.prev.x}:${move.prev.y}` : '', move.level, move.isShipMoving].join('|');
-
 export const CalcTooltipType = ({ row, col, field, state }: CalcTooltipTypeProps): string => {
     const team = state.teams.find((it) => it.id == state.currentHumanTeamId);
     const activePirate = state.pirates?.find((it) => it.id == team?.activePirate);
     const pirateField = activePirate && state.fields[activePirate.position.y][activePirate.position.x];
+    const isOwnTile = activePirate?.position.y === row && activePirate?.position.x === col;
 
     const move = field.availableMoves[0];
 
-    // использование рома на миссионере и покупку клетки за монету всегда подтверждаем:
+    // использование рома на миссионере или Пятнице и покупку клетки за монету всегда подтверждаем:
     // вместе с ромом на миссионера на ту же клетку может быть доступен выход за бутылку
     // из ловушки или с клетки-вертушки
-    if (field.availableMoves.some((it) => it.isRumOnMissioner || it.isBuyTile)) {
+    if (field.availableMoves.some((it) => it.isRumOnMissioner || it.isRumOnFriday || it.isBuyTile)) {
         return TooltipTypes.RumActions;
     }
 
-    if (field.levels.length == 1 && activePirate?.position.y === row && activePirate?.position.x === col) {
-        if (move.isRespawn) return TooltipTypes.Respawn;
-        if (field.tileType == 'hole') return TooltipTypes.GroundHole;
-        return TooltipTypes.SkipMove;
+    // ход на ту же клетку, на которой стоит пират, подтверждаем всегда:
+    // пират остаётся на месте, а ход или бутылка рома тратятся;
+    // на вертушке спуск на уровень ниже - обычный ход, там подтверждаем только ходы с возвратом
+    if (isOwnTile && activePirate) {
+        const hasReturn = field.availableMoves.some(
+            (it) => !it.isAirplaneStay && !it.isRespawn && isReturnMove(field, activePirate, it),
+        );
+        if (field.levels.length == 1 || hasReturn) {
+            if (move.isRespawn) return TooltipTypes.Respawn;
+            if (field.tileType == 'hole') return TooltipTypes.GroundHole;
+
+            // на клетке самолета можно остаться, отказавшись от полета (крестик),
+            // или улететь и вернуться на ту же клетку - по крокодилу или стрелке (песочные часы)
+            const hasStay = field.availableMoves.some((it) => it.isAirplaneStay);
+            if (hasStay && hasReturn) return TooltipTypes.AirplaneActions;
+            if (hasStay) return TooltipTypes.AirplaneStay;
+
+            return TooltipTypes.SkipMove;
+        }
+    }
+
+    // ход, сразу приводящий к гибели пирата (шаг на людоеда, на чужой корабль,
+    // встреча Пятницы с миссионером), подтверждаем черепом
+    if (field.availableMoves.some((it) => it.isDeath)) {
+        return TooltipTypes.DeathMove;
     }
 
     // на клетке несколько значимых вариантов хода: цель достигается с разных клеток,

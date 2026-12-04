@@ -1,11 +1,15 @@
 import { girlsMap, hasFreeMoney } from '../logic/gameLogic';
 import { GameState, TeamState } from '../types';
-import { GameTeamResponse } from '../types/gameSaga';
+import { GameStartResponse, GameTeamResponse, GameTurnResponse } from '../types/gameSaga';
 import reducer, {
     applyChanges,
     applyPirateChanges,
+    applyStat,
+    applyTurnChanges,
+    changeTeamImageGroup,
     chooseHumanPirate,
     highlightHumanMoves,
+    initGame,
     initMap,
     initMySettings,
     initPhotos,
@@ -14,6 +18,7 @@ import reducer, {
     initTeams,
     refreshTeamColors,
     removeHumanMoves,
+    setBuyTileForCoin,
     setCurrentHumanTeam,
     setIncludeMovesWithRum,
     setPirateAutoChange,
@@ -222,6 +227,28 @@ describe('redux init tests', () => {
         expect(result.pirates![1].backgroundColor).toEqual('DarkBlue');
     });
 
+    test('Спившийся миссионер при загрузке игры сразу получает фото жёлудя с бутылкой рома', () => {
+        // при перезагрузке игры миссионер приходит спившимся, фото пиратов ещё не определены
+        const missioner: GamePirate = {
+            id: '600',
+            teamId: testTeamId,
+            position: { level: 0, x: 2, y: 3 },
+            photo: '',
+            photoId: 0,
+            type: Constants.pirateTypes.Missioner,
+            isFallen: true,
+        };
+        let result = reducer(getState([...testPirates, missioner]), initTeams(twoTeamsData));
+        result = reducer(result, initPhotos());
+
+        expect(result.pirates?.find((it) => it.id == '600')?.photo).toEqual('common_missioners/missioner_1_fallen.jpg');
+        expect(result.pirates?.find((it) => it.id == '600')?.name).toEqual('Жёлудь защитник');
+
+        // смена набора картинок команды фото спившегося миссионера не сбрасывает
+        result = reducer(result, changeTeamImageGroup({ teamId: testTeamId, imageGroupId: ImageGroupsIds.anime }));
+        expect(result.pirates?.find((it) => it.id == '600')?.photo).toEqual('common_missioners/missioner_1_fallen.jpg');
+    });
+
     test('Перекрашиваем команды в классические цвета', () => {
         const stateWithTeams = reducer(reducer(defaultState, initTeams(twoTeamsData)), initPhotos());
         const classicOn = reducer(
@@ -338,12 +365,14 @@ describe('redux basic tests', () => {
                         withBigCoin: false,
                         withRumBottle: false,
                         withRumOnMissioner: false,
+                        withRumOnFriday: false,
                         withRespawn: false,
                         withLighthouse: false,
                         withQuakeFirst: false,
                         withQuakeLast: false,
                         withCannabis: false,
                         withBuyTile: false,
+                        withAirplaneStay: false,
                         isShipMoving: false,
                     },
                 ],
@@ -373,12 +402,14 @@ describe('redux basic tests', () => {
                         withBigCoin: false,
                         withRumBottle: false,
                         withRumOnMissioner: false,
+                        withRumOnFriday: false,
                         withRespawn: false,
                         withLighthouse: false,
                         withQuakeFirst: false,
                         withQuakeLast: false,
                         withCannabis: false,
                         withBuyTile: false,
+                        withAirplaneStay: false,
                         isShipMoving: false,
                     },
                 ],
@@ -479,12 +510,14 @@ describe('redux money actions tests', () => {
                         withBigCoin: false,
                         withRumBottle: false,
                         withRumOnMissioner: false,
+                        withRumOnFriday: false,
                         withRespawn: false,
                         withLighthouse: false,
                         withQuakeFirst: false,
                         withQuakeLast: false,
                         withCannabis: false,
                         withBuyTile: false,
+                        withAirplaneStay: false,
                         isShipMoving: false,
                     },
                     {
@@ -495,12 +528,14 @@ describe('redux money actions tests', () => {
                         withBigCoin: false,
                         withRumBottle: false,
                         withRumOnMissioner: false,
+                        withRumOnFriday: false,
                         withRespawn: false,
                         withLighthouse: false,
                         withQuakeFirst: false,
                         withQuakeLast: false,
                         withCannabis: false,
                         withBuyTile: false,
+                        withAirplaneStay: false,
                         isShipMoving: false,
                     },
                 ],
@@ -521,6 +556,49 @@ describe('redux money actions tests', () => {
             bigCoins: 0,
         });
         expect(hasFreeMoney(level)).toEqual(true);
+    });
+
+    test('Отказ от полета передается в ходы и виден даже с монетой у пирата', () => {
+        // пират 200 держит монету - видны только ходы с монетой
+        expect(previousState.pirates?.find((it) => it.id == '200')?.withCoin).toBeTruthy();
+
+        const getMove = (moveNum: number, to: { x: number; y: number }, flags: Partial<GameMove> = {}): GameMove => ({
+            moveNum,
+            from: { pirateIds: ['200'], level: 0, x: 2, y: 4 },
+            to: { pirateIds: [], level: 0, x: to.x, y: to.y },
+            withCoin: false,
+            withBigCoin: false,
+            withRumBottle: false,
+            withRumOnMissioner: false,
+            withRumOnFriday: false,
+            withRespawn: false,
+            withLighthouse: false,
+            withQuakeFirst: false,
+            withQuakeLast: false,
+            withCannabis: false,
+            withBuyTile: false,
+            withAirplaneStay: false,
+            isShipMoving: false,
+            ...flags,
+        });
+
+        const result = reducer(
+            previousState,
+            highlightHumanMoves({
+                moves: [
+                    getMove(1, { x: 2, y: 4 }, { withAirplaneStay: true }),
+                    getMove(2, { x: 2, y: 2 }),
+                    getMove(3, { x: 2, y: 3 }, { withCoin: true }),
+                ],
+            }),
+        );
+
+        // отказ от полета показываем всегда
+        expect(result.fields[4][2].availableMoves).toEqual([expect.objectContaining({ isAirplaneStay: true })]);
+
+        // обычный ход без монеты скрыт, ход с монетой виден
+        expect(result.fields[2][2].availableMoves).toHaveLength(0);
+        expect(result.fields[3][2].availableMoves).toEqual([expect.objectContaining({ isAirplaneStay: false })]);
     });
 
     test('Кладём монету', () => {
@@ -612,6 +690,10 @@ describe('redux logic tests', () => {
             bigCoins: 0,
         });
         expect(hasFreeMoney(level)).toEqual(false);
+
+        // вместе с картинкой обновляются тип и поворот клетки
+        expect(result.fields[4][2].tileType).toEqual('forest');
+        expect(result.fields[4][2].rotate).toEqual(2);
     });
 
     test('Открываем Бен Ганна', () => {
@@ -767,6 +849,63 @@ describe('redux logic tests', () => {
         expect(missioner?.position).toEqual({ level: 0, x: 2, y: 3 });
     });
 
+    test('Миссионер спивается - фото меняется на жёлудь с бутылкой рома', () => {
+        // миссионер найден в обычном состоянии
+        const withMissioner = reducer(
+            previousState,
+            applyPirateChanges({
+                changes: [
+                    {
+                        id: '600',
+                        type: Constants.pirateTypes.Missioner,
+                        teamId: testTeamId,
+                        position: { level: 0, x: 2, y: 3 },
+                        isAlive: true,
+                    },
+                ],
+                moves: [],
+            }),
+        );
+        expect(withMissioner.pirates?.find((it) => it.id == '600')?.photo).toEqual('common_missioners/missioner_1.jpg');
+
+        // на миссионера потратили ром - приходит только изменение состояния
+        const fallen = reducer(
+            withMissioner,
+            applyPirateChanges({
+                changes: [
+                    {
+                        id: '600',
+                        type: Constants.pirateTypes.Missioner,
+                        teamId: testTeamId,
+                        position: { level: 0, x: 2, y: 3 },
+                        isFallen: true,
+                    },
+                ],
+                moves: [],
+            }),
+        );
+        expect(fallen.pirates?.find((it) => it.id == '600')?.isFallen).toEqual(true);
+        expect(fallen.pirates?.find((it) => it.id == '600')?.photo).toEqual('common_missioners/missioner_1_fallen.jpg');
+
+        // спившийся миссионер ходит как обычный пират - фото остаётся
+        const moved = reducer(
+            fallen,
+            applyPirateChanges({
+                changes: [
+                    {
+                        id: '600',
+                        type: Constants.pirateTypes.Missioner,
+                        teamId: testTeamId,
+                        position: { level: 0, x: 2, y: 2 },
+                    },
+                ],
+                moves: [],
+            }),
+        );
+        expect(moved.pirates?.find((it) => it.id == '600')?.position).toEqual({ level: 0, x: 2, y: 2 });
+        expect(moved.pirates?.find((it) => it.id == '600')?.photo).toEqual('common_missioners/missioner_1_fallen.jpg');
+    });
+
     test('Пятница переходит на сторону врага', () => {
         const withFriday = reducer(
             previousState,
@@ -907,12 +1046,14 @@ describe('переключатель рома', () => {
         withBigCoin: false,
         withRumBottle: false,
         withRumOnMissioner: false,
+        withRumOnFriday: false,
         withRespawn: false,
         withLighthouse: false,
         withQuakeFirst: false,
         withQuakeLast: false,
         withCannabis: false,
         withBuyTile: false,
+        withAirplaneStay: false,
         isShipMoving: false,
         ...flags,
     });
@@ -955,6 +1096,80 @@ describe('переключатель рома', () => {
         expect(result.includeMovesWithRum).toBeTruthy();
         expect(result.fields[2][1].availableMoves).toEqual([expect.objectContaining({ isRumBottle: true })]);
         expect(result.fields[3][2].availableMoves).toEqual([expect.objectContaining({ isRumOnMissioner: true })]);
+    });
+
+    test('Ром на Пятнице считается ходом за бутылку - виден только при включённом переключателе', () => {
+        // в начале хода у активного пирата 200 есть ход без рома
+        const initialState = reducer(
+            getInitialState(),
+            highlightHumanMoves({
+                moves: [
+                    getMove(1, '200', { x: 2, y: 3 }),
+                    getMove(2, '200', { x: 3, y: 3 }, { withRumOnFriday: true }),
+                ],
+            }),
+        );
+
+        // переключатель выключен - виден только ход без рома
+        expect(initialState.includeMovesWithRum).toBeFalsy();
+        expect(initialState.fields[3][2].availableMoves).toEqual([expect.objectContaining({ isRumOnFriday: false })]);
+        expect(initialState.fields[3][3].availableMoves).toHaveLength(0);
+
+        // включаем режим рома вручную - виден только ход за бутылку
+        const withRum = reducer(initialState, setIncludeMovesWithRum(true));
+
+        expect(withRum.fields[3][2].availableMoves).toHaveLength(0);
+        expect(withRum.fields[3][3].availableMoves).toEqual([expect.objectContaining({ isRumOnFriday: true })]);
+    });
+
+    test('У активного пирата только ром на Пятницу - переключатель включён, видны только они', () => {
+        const result = reducer(
+            getInitialState(),
+            highlightHumanMoves({
+                moves: [getMove(1, '200', { x: 2, y: 3 }, { withRumOnFriday: true })],
+            }),
+        );
+
+        expect(result.includeMovesWithRum).toBeTruthy();
+        expect(result.fields[3][2].availableMoves).toEqual([expect.objectContaining({ isRumOnFriday: true })]);
+    });
+
+    test('Ром на двух Пятницах на одной клетке - в подсказке два варианта, каждый со своей целью', () => {
+        const result = reducer(
+            getInitialState(),
+            highlightHumanMoves({
+                moves: [
+                    getMove(1, '200', { x: 2, y: 3 }, { withRumOnFriday: true, targetPirateId: '500' }),
+                    getMove(2, '200', { x: 2, y: 3 }, { withRumOnFriday: true, targetPirateId: '501' }),
+                ],
+            }),
+        );
+
+        // оба варианта попадают в подсказку на клетке целей, каждый ведёт на свой ход
+        expect(result.includeMovesWithRum).toBeTruthy();
+        expect(result.fields[3][2].availableMoves).toEqual([
+            expect.objectContaining({ num: 1, isRumOnFriday: true, targetPirateId: '500', pirateId: '200' }),
+            expect.objectContaining({ num: 2, isRumOnFriday: true, targetPirateId: '501', pirateId: '200' }),
+        ]);
+    });
+
+    test('Признак гибели хода сервер даёт списком героев - клиент берёт его для активного пирата', () => {
+        const result = reducer(
+            getInitialState(),
+            highlightHumanMoves({
+                moves: [
+                    getMove(1, '200', { x: 2, y: 3 }, { deathPirateIds: ['200', '300'] }),
+                    getMove(2, '200', { x: 1, y: 2 }, { deathPirateIds: ['300'] }),
+                    getMove(3, '200', { x: 0, y: 0 }),
+                ],
+            }),
+        );
+
+        // гибельный для активного пирата 200
+        expect(result.fields[3][2].availableMoves).toEqual([expect.objectContaining({ num: 1, isDeath: true })]);
+        // гибельный только для другого пирата и ход без признака
+        expect(result.fields[2][1].availableMoves).toEqual([expect.objectContaining({ num: 2, isDeath: false })]);
+        expect(result.fields[0][0].availableMoves).toEqual([expect.objectContaining({ num: 3, isDeath: false })]);
     });
 
     test('Покупка клетки за монету не считается ходом без рома', () => {
@@ -1067,5 +1282,259 @@ describe('переключатель рома', () => {
         expect(result.fields[4][2].availableMoves).toEqual([
             expect.objectContaining({ level: 0, isShipMoving: true }),
         ]);
+    });
+});
+
+describe('применение хода из очереди анимации', () => {
+    const gameId = 77;
+
+    const getMove = (
+        moveNum: number,
+        pirateId: string,
+        from: { x: number; y: number },
+        to: { x: number; y: number },
+    ): GameMove => ({
+        moveNum,
+        from: { pirateIds: [pirateId], level: 0, x: from.x, y: from.y },
+        to: { pirateIds: [], level: 0, x: to.x, y: to.y },
+        withCoin: false,
+        withBigCoin: false,
+        withRumBottle: false,
+        withRumOnMissioner: false,
+        withRumOnFriday: false,
+        withRespawn: false,
+        withLighthouse: false,
+        withQuakeFirst: false,
+        withQuakeLast: false,
+        withCannabis: false,
+        withBuyTile: false,
+        withAirplaneStay: false,
+        isShipMoving: false,
+    });
+
+    // ход моей команды: пират 200 переходит на клетку ниже, открывает её и получает ход дальше;
+    // монеты команды после хода тратятся
+    const getTurn = (stats: Partial<GameStat> = {}): GameTurnResponse => ({
+        pirateChanges: [
+            {
+                id: '200',
+                type: Constants.pirateTypes.Usual,
+                teamId: testTeamId,
+                position: { level: 0, x: 2, y: 3 },
+            },
+        ],
+        changes: [
+            {
+                tileType: 'forest',
+                rotate: 1,
+                levels: [{ level: 0, coins: 0, bigCoins: 0 }],
+                x: 2,
+                y: 3,
+            },
+        ],
+        moves: [getMove(1, '200', { x: 2, y: 3 }, { x: 2, y: 2 })],
+        stats: {
+            turnNumber: 2,
+            currentTeamId: testTeamId,
+            currentUserId: 2,
+            isCurrentUsersMove: true,
+            isGameOver: false,
+            gameMessage: '',
+            ...stats,
+        },
+        pirates: [],
+        teamScores: [
+            { teamId: 5, coins: 0, rumBottles: 0, wasteTime: 0 },
+            { teamId: testTeamId, coins: 0, rumBottles: 0, wasteTime: 0 },
+        ],
+    });
+
+    // загруженная партия gameId: пират 200 выбран активным, его ход на клетку ниже подсвечен,
+    // у команды есть монета
+    const getInitialState = (loaded = true): GameState => {
+        const pirates = getPirates([
+            { id: '100', teamId: 5, position: { level: 0, x: 2, y: 0 } },
+            { id: '200', teamId: testTeamId, position: { level: 0, x: 2, y: 4 } },
+            { id: '300', teamId: testTeamId, position: { level: 0, x: 2, y: 4 } },
+        ]);
+
+        let state = getState(pirates);
+        state.gameSettings.gameId = loaded ? gameId : undefined;
+        state.teamScores = [
+            { teamId: 5, coins: 0, rumBottles: 0, wasteTime: 0 },
+            { teamId: testTeamId, coins: 1, rumBottles: 0, wasteTime: 0 },
+        ];
+        state = reducer(state, initMap(getMapData));
+        state = reducer(state, initTeams(twoTeamsData));
+        state = reducer(
+            state,
+            applyPirateChanges({
+                changes: pirates,
+                moves: [],
+            }),
+        );
+        state = reducer(state, setCurrentHumanTeam());
+        return reducer(state, highlightHumanMoves({ moves: [getMove(0, '200', { x: 2, y: 4 }, { x: 2, y: 3 })] }));
+    };
+
+    test('Ход другой партии не меняет состояние', () => {
+        const initialState = getInitialState();
+        // пиратов чужой партии в текущем состоянии нет - на таком событии приложение падало
+        const foreignTurn = getTurn({ turnNumber: 30, isCurrentUsersMove: false });
+        foreignTurn.pirateChanges[0] = {
+            id: '999',
+            type: Constants.pirateTypes.Usual,
+            teamId: 5,
+            position: { level: 0, x: 2, y: 3 },
+        };
+
+        const result = reducer(initialState, applyTurnChanges({ gameId: gameId + 1, data: foreignTurn }));
+
+        expect(result).toBe(initialState);
+    });
+
+    test('Ход текущей партии применяется целиком одним действием', () => {
+        // включён режим покупки клетки за монету
+        const initialState = reducer(getInitialState(), setBuyTileForCoin(true));
+
+        const result = reducer(initialState, applyTurnChanges({ gameId, data: getTurn() }));
+
+        // пират перешёл и остался активным
+        const pirate = result.pirates?.find((it) => it.id == '200');
+        expect(pirate?.position).toEqual({ level: 0, x: 2, y: 3 });
+        expect(result.teams.find((it) => it.id == testTeamId)?.activePirate).toEqual('200');
+        // статистика и очки
+        expect(result.stat?.turnNumber).toEqual(2);
+        expect(result.teamScores?.find((it) => it.teamId == testTeamId)?.coins).toEqual(0);
+        // монет стало меньше - режим покупки выключился до подсветки, поэтому ход виден
+        expect(result.buyTileForCoin).toBeFalsy();
+        // клетка открыта
+        expect(result.fields[3][2].tileType).toEqual('forest');
+        expect(result.fields[3][2].rotate).toEqual(1);
+        // прежняя подсветка снята, новый ход подсвечен
+        expect(result.fields[3][2].availableMoves).toHaveLength(0);
+        expect(result.fields[2][2].availableMoves).toEqual([expect.objectContaining({ num: 1 })]);
+    });
+
+    test('Конец игры: изменения применяются и подсветка снимается', () => {
+        const result = reducer(getInitialState(), applyTurnChanges({ gameId, data: getTurn({ isGameOver: true }) }));
+
+        // статистика применена до изменений на карте - открытая клетка затемнена
+        expect(result.stat?.isGameOver).toBeTruthy();
+        expect(result.fields[3][2].dark).toBeTruthy();
+        expect(result.fields[3][2].availableMoves).toHaveLength(0);
+        expect(result.fields[2][2].availableMoves).toHaveLength(0);
+    });
+
+    test('Пока партия не загружена, ход не применяется', () => {
+        const initialState = getInitialState(false);
+
+        const result = reducer(initialState, applyTurnChanges({ gameId, data: getTurn() }));
+
+        expect(result).toBe(initialState);
+    });
+});
+
+describe('загрузка партии', () => {
+    // jest работает в node, а initGame подбирает размер клетки по размеру окна
+    (global as unknown as { window: object }).window = { innerWidth: 800, innerHeight: 600 };
+
+    const gameId = 77;
+
+    const getMove = (moveNum: number, to: { x: number; y: number }, flags: Partial<GameMove> = {}): GameMove => ({
+        moveNum,
+        from: { pirateIds: ['200'], level: 0, x: 2, y: 4 },
+        to: { pirateIds: [], level: 0, x: to.x, y: to.y },
+        withCoin: false,
+        withBigCoin: false,
+        withRumBottle: false,
+        withRumOnMissioner: false,
+        withRumOnFriday: false,
+        withRespawn: false,
+        withLighthouse: false,
+        withQuakeFirst: false,
+        withQuakeLast: false,
+        withCannabis: false,
+        withBuyTile: false,
+        withAirplaneStay: false,
+        isShipMoving: false,
+        ...flags,
+    });
+
+    // загружаем партию как сага: initGame, статистика, пираты, подсветка ходов
+    const loadGame = (previous: GameState, data: GameStartResponse): GameState => {
+        let state = reducer(previous, initGame(data));
+        state = reducer(state, applyStat(data));
+        state = reducer(
+            state,
+            applyPirateChanges({
+                moves: data.moves,
+                changes: data.pirates,
+            }),
+        );
+        return reducer(state, highlightHumanMoves({ moves: data.moves }));
+    };
+
+    // пользователь за командой testTeamId, его пират 200 может сходить на клетку ниже или купить клетку
+    const getLoadData = (stats: Partial<GameStat> = {}): GameStartResponse => ({
+        gameId,
+        tilesPackName: 'extended',
+        mapId: 1,
+        map: getMapData,
+        teams: twoTeamsData,
+        pirates: getPirates([
+            { id: '100', teamId: 5, position: { level: 0, x: 2, y: 0 } },
+            { id: '200', teamId: testTeamId, position: { level: 0, x: 2, y: 4 } },
+        ]),
+        moves: [getMove(0, { x: 2, y: 3 }), getMove(1, { x: 1, y: 2 }, { withBuyTile: true })],
+        stats: {
+            turnNumber: 1,
+            currentTeamId: testTeamId,
+            currentUserId: 2,
+            isCurrentUsersMove: true,
+            isGameOver: false,
+            gameMessage: '',
+            ...stats,
+        },
+        teamScores: [
+            { teamId: 5, coins: 0, rumBottles: 0, wasteTime: 0 },
+            { teamId: testTeamId, coins: 1, rumBottles: 0, wasteTime: 0 },
+        ],
+    });
+
+    test('Режим покупки клетки за монету не переносится из прошлой позиции', () => {
+        const previous = getState(getPirates([{ id: '200', teamId: testTeamId, position: { level: 0, x: 2, y: 4 } }]));
+        previous.buyTileForCoin = true;
+
+        const result = loadGame(previous, getLoadData());
+
+        expect(result.buyTileForCoin).toBeFalsy();
+        // виден обычный ход, а не ход покупки
+        expect(result.fields[3][2].availableMoves).toEqual([expect.objectContaining({ num: 0 })]);
+        expect(result.fields[2][1].availableMoves).toHaveLength(0);
+    });
+
+    test('Текущей командой становится команда пользователя, даже если сейчас не его ход', () => {
+        const previous = getState([]);
+        // в прошлой партии пользователь был за другую команду
+        previous.currentHumanTeamId = 5;
+
+        const result = loadGame(
+            previous,
+            getLoadData({ currentTeamId: 5, currentUserId: 0, isCurrentUsersMove: false }),
+        );
+
+        expect(result.stat?.isCurrentUsersMove).toBeFalsy();
+        expect(result.currentHumanTeamId).toEqual(testTeamId);
+    });
+
+    test('При выключенном автовыборе персонажа после загрузки выбирается пират с ходами', () => {
+        const previous = getState([]);
+        previous.hasPirateAutoChange = false;
+
+        const result = loadGame(previous, getLoadData());
+
+        expect(result.teams.find((it) => it.id === testTeamId)?.activePirate).toEqual('200');
+        expect(result.fields[3][2].availableMoves).toEqual([expect.objectContaining({ num: 0 })]);
     });
 });

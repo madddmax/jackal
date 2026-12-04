@@ -175,7 +175,7 @@ public class TestGame
         var moves = _testGame.GetAvailableMoves();
         var moveNum = moves.FindIndex(a =>
             a.To == position && a.WithCoin == withCoin && a.WithBigCoin == withBigCoin &&
-            a.WithRumOnMissioner == false && a.WithBuyTile == false
+            a.WithRumOnMissioner == false && a.WithRumOnFriday == false && a.WithBuyTile == false
         );
         Turn(moveNum);
     }
@@ -191,7 +191,8 @@ public class TestGame
     {
         var moves = _testGame.GetAvailableMoves();
         var moveNum = moves.FindIndex(a =>
-            a.From == from && a.To == to && a.WithRumOnMissioner == false && a.WithBuyTile == false
+            a.From == from && a.To == to && a.WithRumOnMissioner == false && a.WithRumOnFriday == false &&
+            a.WithBuyTile == false
         );
         Turn(moveNum);
     }
@@ -210,7 +211,7 @@ public class TestGame
         var moves = _testGame.GetAvailableMoves();
         var moveNum = moves.FindIndex(a =>
             a.From == from && a.To == to &&
-            !a.WithRumBottle && a.WithRumOnMissioner == false && a.WithBuyTile == false &&
+            !a.WithRumBottle && a.WithRumOnMissioner == false && a.WithRumOnFriday == false && a.WithBuyTile == false &&
             a.WithCoin == withCoin && a.WithBigCoin == false
         );
         Turn(moveNum, pirate.Id);

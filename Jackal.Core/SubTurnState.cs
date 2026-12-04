@@ -9,6 +9,12 @@ public class SubTurnState
     /// Полет на самолете
     /// </summary>
     public bool AirplaneFlying { get; set; }
+
+    /// <summary>
+    /// Пират только что зашел на неиспользованный самолет -
+    /// в этом ходе он может остаться на клетке, отказавшись от полета
+    /// </summary>
+    public bool AirplaneEntered { get; set; }
         
     /// <summary>
     /// Количество просмотров карты с маяка
@@ -35,7 +41,7 @@ public class SubTurnState
 
     /// <summary>
     /// Бутылка с ромом уже потрачена в этом ходе
-    /// (использование рома на миссионере дает еще один ход,
+    /// (использование рома на миссионере или Пятнице дает еще один ход,
     /// но ходы за бутылку в нем больше недоступны)
     /// </summary>
     public bool RumBottleUsed { get; set; }
@@ -59,6 +65,7 @@ public class SubTurnState
     public void Clear()
     {
         AirplaneFlying = false;
+        AirplaneEntered = false;
         LighthouseViewCount = 0;
         FallingInTheHole = false;
         QuakePhase = 0;

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Jackal.Core;
 using Jackal.Core.Domain;
 using Jackal.Core.MapGenerator;
 using Xunit;
@@ -135,6 +136,122 @@ public class RumBottleTests
         Assert.Equal(2, game.TurnNumber);
     }
     
+    [Fact]
+    public void RumExitFromSpinningByCrocodile_GetAvailableMoves_ReturnMoveToSameSpinningTile()
+    {
+        // Arrange - пират с бутылкой рома на горе, рядом открытый крокодил
+        var map = new FixedMapGenerator(
+            new Dictionary<Position, TileParams>
+            {
+                [new Position(2, 2)] = TileParams.SpinningMount(),
+                [new Position(2, 3)] = TileParams.Crocodile(),
+            },
+            []);
+        var game = new TestGame(map);
+
+        // Act - высадка с корабля, заходим на гору и спускаемся на уровень ниже
+        game.Turn();
+        var pirate = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Usual);
+        game.Board.Teams[0].RumBottles = 1;
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2));
+        game.SetMoveAndTurn(new TilePosition(2, 2, 4), new TilePosition(2, 2, 3));
+        game.Board.OpenTile(new Position(2, 3));
+
+        var moves = game.GetAvailableMoves();
+
+        // Assert - выход за бутылку через крокодила - ход на ту же клетку горы, на верхний уровень:
+        // по совпадению клетки цели с клеткой пирата клиент отличает его от спуска на уровень ниже
+        // и просит подтверждение
+        var crocodileReturn = Assert.Single(moves, m => m.WithRumBottle && m.To.Position == m.From.Position);
+        Assert.Equal(new TilePosition(2, 2, 3), crocodileReturn.From);
+        Assert.Equal(new TilePosition(2, 2, 4), crocodileReturn.To);
+        Assert.Null(crocodileReturn.Prev);
+
+        // остальные выходы за бутылку ведут на соседние клетки (на карте 5x5 их три - крокодил четвёртый),
+        // обычный ход - на уровень ниже
+        Assert.Equal(3, moves.Count(m => m.WithRumBottle && m.To.Position != m.From.Position));
+        Assert.Equal(new TilePosition(2, 2, 2), Assert.Single(moves, m => !m.WithRumBottle).To);
+
+        // Act - выходим за бутылку через крокодила
+        game.Turn(moves.IndexOf(crocodileReturn), pirate.Id);
+
+        // Assert - пират вернулся на верхний уровень горы, бутылка потрачена
+        Assert.Equal(new TilePosition(2, 2, 4), pirate.Position);
+        Assert.Equal(0, game.Board.Teams[0].RumBottles);
+    }
+
+    /// <summary>
+    /// Пират с бутылкой рома на начальном уровне горы, рядом людоед, на нём свой Пятница
+    /// </summary>
+    private static (TestGame Game, Pirate Pirate, Pirate Friday) StartOnSpinningNearCannibalWithFriday()
+    {
+        var map = new FixedMapGenerator(
+            new Dictionary<Position, TileParams>
+            {
+                [new Position(2, 2)] = TileParams.SpinningMount(),
+                [new Position(2, 3)] = TileParams.Cannibal(),
+            },
+            []);
+        var game = new TestGame(map);
+
+        // высадка с корабля, заходим на гору
+        game.Turn();
+        var pirate = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Usual);
+        game.Board.Teams[0].RumBottles = 1;
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2));
+        game.Board.OpenTile(new Position(2, 3));
+        game.AddOwnTeamPirate(new TilePosition(2, 3), PirateType.Friday);
+        var friday = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Friday);
+        return (game, pirate, friday);
+    }
+
+    [Fact]
+    public void PirateOnSpinningNearFridayOnCannibal_GetAvailableMoves_ReturnRumExitAndRumOnFridayMoves()
+    {
+        // Arrange
+        var (game, pirate, friday) = StartOnSpinningNearCannibalWithFriday();
+
+        // Act
+        var moves = game.GetAvailableMoves();
+
+        // Assert - на клетку людоеда ведут два хода за бутылку:
+        // выход с горы шагом и ром на Пятнице
+        var cannibalMoves = moves.Where(m => m.To == new TilePosition(2, 3)).ToList();
+        Assert.Equal(2, cannibalMoves.Count);
+        Assert.All(cannibalMoves, m => Assert.Equal(new TilePosition(2, 2, 4), m.From));
+        var rumExit = Assert.Single(cannibalMoves, m => m.WithRumBottle);
+        var rumOnFriday = Assert.Single(cannibalMoves, m => m.WithRumOnFriday);
+        Assert.Equal(friday.Id, rumOnFriday.TargetPirateId);
+
+        // Act - выходим за бутылку шагом на людоеда
+        game.Turn(moves.IndexOf(rumExit), pirate.Id);
+
+        // Assert - пират погиб на людоеде, бутылка потрачена, Пятница жив
+        Assert.DoesNotContain(pirate, game.Board.Teams[0].Pirates);
+        Assert.Contains(friday, game.Board.Teams[0].Pirates);
+        Assert.Equal(0, game.Board.Teams[0].RumBottles);
+    }
+
+    [Fact]
+    public void RumOnFridayOnCannibal_Turn_FridayDiesAndPirateStaysOnSpinning()
+    {
+        // Arrange
+        var (game, pirate, friday) = StartOnSpinningNearCannibalWithFriday();
+
+        // Act - тратим ром на Пятницу
+        var moves = game.GetAvailableMoves();
+        var rumOnFriday = Assert.Single(moves, m => m.WithRumOnFriday);
+        game.Turn(moves.IndexOf(rumOnFriday), pirate.Id);
+
+        // Assert - Пятница погиб, пират остался на горе, бутылка потрачена,
+        // у команды дополнительный ход - номер хода не изменился
+        Assert.DoesNotContain(friday, game.Board.Teams[0].Pirates);
+        Assert.Contains(pirate, game.Board.Teams[0].Pirates);
+        Assert.Equal(new TilePosition(2, 2, 4), pirate.Position);
+        Assert.Equal(0, game.Board.Teams[0].RumBottles);
+        Assert.Equal(2, game.TurnNumber);
+    }
+
     [Fact]
     public void LighthouseThenSearchRumBottles_GetAvailableMoves_ReturnNearestMovesAndNoRumBottles()
     {

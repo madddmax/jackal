@@ -95,7 +95,7 @@ public class RandomMapGenerator : IMapGenerator
     /// </summary>
     private static readonly TileType[] TestingLayoutTiles =
     [
-        TileType.Friday, TileType.RumBottle, TileType.RumBottle,
+        TileType.Friday, TileType.Airplane, TileType.RumBottle, TileType.RumBottle,
         TileType.RumBarrel, TileType.RumBarrel,
         TileType.Cannabis, TileType.Missioner, TileType.Lighthouse,
         TileType.Hole, TileType.Hole, TileType.Ice, TileType.Arrow
@@ -118,9 +118,16 @@ public class RandomMapGenerator : IMapGenerator
 
                 // клетку для обмена выбираем без монет и не из клеток раскладки
                 var victimIndex = selected.FindIndex(x => TestingLayoutTiles.Contains(x.Type) == false && CoinsCount(x) == 0);
+
+                // клеток вне раскладки без монет не хватило (маленькая карта) - меняем лишнюю клетку раскладки
                 if (victimIndex < 0)
                 {
-                    // клеток без монет не хватило - меняем любую клетку вне раскладки
+                    victimIndex = selected.FindIndex(x => IsSurplusLayoutTile(selected, x.Type));
+                }
+
+                // лишних клеток раскладки нет - меняем любую клетку вне раскладки
+                if (victimIndex < 0)
+                {
                     victimIndex = selected.FindIndex(x => TestingLayoutTiles.Contains(x.Type) == false);
                 }
 
@@ -130,6 +137,13 @@ public class RandomMapGenerator : IMapGenerator
             }
         }
     }
+
+    /// <summary>
+    /// Клетка раскладки, которых на карте больше, чем нужно для раскладки
+    /// </summary>
+    private static bool IsSurplusLayoutTile(List<TileParams> selected, TileType type) =>
+        TestingLayoutTiles.Contains(type) &&
+        selected.Count(x => x.Type == type) > TestingLayoutTiles.Count(x => x == type);
 
     /// <summary>
     /// Число монет на клетке набора
@@ -148,24 +162,26 @@ public class RandomMapGenerator : IMapGenerator
         var mid = (mapSize - 1) / 2;
         var layoutTiles = new HashSet<Position>();
 
-        // 1-я команда (верхний берег): Пятница на высадке,
-        // рядом по берегу бутылка рома с одной стороны и бочка рома с другой
+        // 1-я команда (нижний берег): Пятница на высадке,
+        // рядом по берегу бутылка рома с одной стороны и бочка рома с другой,
+        // самолет на клетку ближе к центру
         PlaceTile(layoutTiles, TileType.Friday, new Position(mid, 1));
         PlaceTile(layoutTiles, TileType.RumBottle, new Position(mid - 1, 1));
         PlaceTile(layoutTiles, TileType.RumBarrel, new Position(mid + 1, 1));
+        PlaceTile(layoutTiles, TileType.Airplane, new Position(mid, 2));
 
-        // 2-я команда (левый берег): маяк на высадке
+        // 2-я команда (левый берег): маяк на высадке, и две пещеры рядом по берегу
         PlaceTile(layoutTiles, TileType.Lighthouse, new Position(1, mid));
         PlaceTile(layoutTiles, TileType.Hole, new Position(1, mid - 1));
         PlaceTile(layoutTiles, TileType.Hole, new Position(1, mid + 1));
 
-        // 3-я команда (нижний берег): миссионер на высадке,
+        // 3-я команда (верхний берег): миссионер на высадке,
         // рядом по берегу бутылка рома с одной стороны и бочка рома с другой
         PlaceTile(layoutTiles, TileType.Missioner, new Position(mid, mapSize - 2));
         PlaceTile(layoutTiles, TileType.RumBottle, new Position(mid - 1, mapSize - 2));
         PlaceTile(layoutTiles, TileType.RumBarrel, new Position(mid + 1, mapSize - 2));
 
-        // 4-я команда (правый берег): трава на высадке
+        // 4-я команда (правый берег): трава на высадке, рядом лед и стрелка 
         PlaceTile(layoutTiles, TileType.Cannabis, new Position(mapSize - 2, mid));
         PlaceTile(layoutTiles, TileType.Ice, new Position(mapSize - 2, mid - 1));
         PlaceTile(layoutTiles, TileType.Arrow, new Position(mapSize - 2, mid + 1));

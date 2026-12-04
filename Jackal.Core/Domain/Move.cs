@@ -41,6 +41,39 @@ public record Move(TilePosition From, TilePosition To, Position? Prev, MoveType 
     public readonly bool IsShipMoving = IsShipMoving;
 
     /// <summary>
+    /// ИД пирата-цели (Пятницы или миссионера), на которого тратится ром
+    /// </summary>
+    [JsonProperty]
+    public Guid? TargetPirateId { get; init; }
+
+    /// <summary>
+    /// Ход идёт через проходную клетку (стрелку, коня, льда, крокодила):
+    /// с клетки, где стоит миссионер в обычном состоянии, запрещена только прямая атака.
+    /// Заполняется при генерации ходов, на равенство ходов не влияет, клиенту не передаётся
+    /// </summary>
+    [JsonIgnore]
+    public bool ViaPassThrough { get; init; }
+
+    /// <summary>
+    /// Ходы равны, если совпадают клетки, тип и цель рома:
+    /// прямой ход и ход через проходную клетку в ту же клетку - это один ход
+    /// </summary>
+    public virtual bool Equals(Move? other)
+    {
+        if (ReferenceEquals(this, other)) return true;
+        return other != null &&
+               EqualityContract == other.EqualityContract &&
+               From == other.From &&
+               To == other.To &&
+               Prev == other.Prev &&
+               Type == other.Type &&
+               IsShipMoving == other.IsShipMoving &&
+               TargetPirateId == other.TargetPirateId;
+    }
+
+    public override int GetHashCode() => HashCode.Combine(From, To, Prev, Type, IsShipMoving, TargetPirateId);
+
+    /// <summary>
     /// Использовать бутылку с ромом
     /// </summary>
     public bool WithRumBottle =>
@@ -82,7 +115,25 @@ public record Move(TilePosition From, TilePosition To, Position? Prev, MoveType 
     public bool WithRumOnMissioner => Type == MoveType.WithRumOnMissioner;
 
     /// <summary>
+    /// Использование бутылки с ромом на Пятнице
+    /// </summary>
+    public bool WithRumOnFriday => Type == MoveType.WithRumOnFriday;
+
+    /// <summary>
     /// Покупка новой клетки за монету
     /// </summary>
     public bool WithBuyTile => Type == MoveType.WithBuyTile;
+
+    /// <summary>
+    /// Отказ от полета на самолете - пират остается на клетке
+    /// </summary>
+    public bool WithAirplaneStay => Type == MoveType.WithAirplaneStay;
+
+    /// <summary>
+    /// Ход перемещает героя - всё, кроме воскрешения, отказа от полета, рома на герое,
+    /// покупки клетки, разлома и просмотра с маяка
+    /// </summary>
+    public bool IsPirateMoving =>
+        Type is MoveType.Usual or MoveType.WithCoin or MoveType.WithBigCoin or MoveType.WithRumBottle
+            or MoveType.WithRumBottleAndCoin or MoveType.WithRumBottleAndBigCoin;
 }

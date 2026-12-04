@@ -37,35 +37,25 @@ public class Game : ICompletable
     public int LostCoins;
 
     /// <summary>
-    /// Есть ли на карте клетка с Пятницей,
+    /// Есть ли на карте клетка, из которой ещё может появиться Пятница:
+    /// закрытая клетка или открытая, но ещё не использованная,
     /// секретные данные о карте, поэтому не сериализуем
     /// </summary>
     [JsonIgnore]
-    public bool FridayTileExists { get; internal set; }
+    public bool FridayTileExists =>
+        Board.AllTiles(x => x is { Type: TileType.Friday, Used: false }).Any() ||
+        Board.AllTiles(x => x.Type == TileType.Unknown && Board.Generator.GetNext(x.Position).Type == TileType.Friday)
+            .Any();
 
     /// <summary>
-    /// Найден ли Пятница (пират присоединился к команде)
+    /// Есть ли на карте живой Пятница (пират присоединился к команде)
     /// </summary>
-    public bool FridayWasFound;
-
-    /// <summary>
-    /// Погиб ли Пятница
-    /// </summary>
-    public bool FridayWasKilled;
-
-    /// <summary>
-    /// Найден ли миссионер (пират присоединился к команде)
-    /// </summary>
-    public bool MissionerWasFound;
-
-    /// <summary>
-    /// Спился ли миссионер после первого использования рома
-    /// </summary>
-    public bool MissionerWasFallen;
+    [JsonIgnore]
+    public bool FridayIsActive => Board.AllPirates.Any(x => x.Type == PirateType.Friday);
 
     /// <summary>
     /// Ожидается дополнительный ход той же команды,
-    /// после использования рома на миссионере очередь хода не меняется
+    /// после использования рома на миссионере или Пятнице очередь хода не меняется
     /// </summary>
     public bool ExtraTurnPending;
 
@@ -110,7 +100,6 @@ public class Game : ICompletable
         }
 
         Board = new Board(request);
-        FridayTileExists = ValidateSpecialTiles();
         GameMessage = GameMessages.Kit[MessagesKitIndex][0];
         LastTurnTime = DateTime.Now;
     }
@@ -119,9 +108,8 @@ public class Game : ICompletable
     {
         var result = GetAvailableMoves(CurrentTeamId);
 
-        NeedSubTurnPirate = null;
-        PrevSubTurnPosition = null;
-
+        int moveNum = 0;
+        Guid? pirateId = null;
         if (result.AvailableMoves.Count > 0)
         {
             // есть возможные ходы
@@ -133,8 +121,21 @@ public class Game : ICompletable
                 UserId = Board.Teams[CurrentPlayerIndex].UserId,
                 PlayerName = Board.Teams[CurrentPlayerIndex].PlayerName
             };
-            var (moveNum, pirateId) = CurrentPlayer.OnMove(gameState);
+            (moveNum, pirateId) = CurrentPlayer.OnMove(gameState);
 
+            // номер хода проверяем до любого изменения состояния игры:
+            // иначе при неверном номере сбросится принудительное продолжение хода
+            if (moveNum < 0 || moveNum >= result.AvailableMoves.Count)
+            {
+                throw new ArgumentOutOfRangeException(nameof(moveNum), moveNum, "Move number is out of available moves range");
+            }
+        }
+
+        NeedSubTurnPirate = null;
+        PrevSubTurnPosition = null;
+
+        if (result.AvailableMoves.Count > 0)
+        {
             var move = result.AvailableMoves[moveNum];
             var currentTeamPirates = Board.GetMoveActors(CurrentTeamId, move);
 
@@ -218,6 +219,12 @@ public class Game : ICompletable
     {
         var result = new AvailableMoveResult();
         var targets = new List<AvailableMove>();
+
+        // обычные ходы команды (без бутылки рома) и ходы с бутылкой на Пятнице или миссионере
+        // собираем отдельно: вторые попадают в общий список между ходами за бутылку и обычными ходами,
+        // но только если у команды есть обычные ходы
+        var usualTargets = new List<AvailableMove>();
+        var rumOnHeroTargets = new List<AvailableMove>();
             
         Team ourTeam = Board.Teams[teamId];
         Team? allyTeam = ourTeam.AllyTeamId.HasValue 
@@ -266,29 +273,58 @@ public class Game : ICompletable
             }
         }
 
-        // использование бутылки с ромом на миссионере в обычном состоянии,
-        // миссионер может быть как своей, так и чужой команды,
+        // использование бутылки с ромом на миссионере в обычном состоянии -
+        // только в начале хода команды: не в продолжении составного хода,
+        // не в дополнительном ходе после использования рома и не в ход за чужую команду при траве, -
+        // и только если у команды есть обычные ходы;
+        // миссионеров на карте может быть несколько, каждый из них может быть как своей, так и чужой команды,
         // застрявшие в пещере герои не могут ни тратить ром, ни получать его
         if (SubTurn.CannabisTurnCount == 0 &&
             ourTeam.RumBottles > 0 &&
             SubTurn.RumBottleUsed == false &&
             NeedSubTurnPirate == null)
         {
-            var missioner = Board.AllPirates
-                .FirstOrDefault(x => x is { Type: PirateType.Missioner, IsFallen: false, IsInHole: false });
-            if (missioner != null)
+            var missioners = Board.AllPirates
+                .Where(x => x is { Type: PirateType.Missioner, IsFallen: false, IsInHole: false });
+            foreach (var missioner in missioners)
             {
-                // бутылку на миссионера могут потратить обычный пират и Бен Ганн,
-                // находящиеся на той же клетке (без учета уровней) или на соседней клетке
+                // бутылку на миссионера может потратить любой герой команды, кроме Пятницы
+                // и миссионера в обычном состоянии, -
+                // находящийся на той же клетке (без учета уровней) или на соседней клетке
                 IEnumerable<Pirate> piratesNearMissioner = ourTeam.Pirates
-                    .Where(x => x.IsActive)
-                    .Where(x => x.Type is PirateType.Usual or PirateType.BenGunn)
-                    .Where(x => x.IsInTrap == false)
-                    .Where(x => x.IsInHole == false)
+                    .Where(Board.CanSpendRumOnHero)
                     .Where(x => Board.Distance(x.Position.Position, missioner.Position.Position) <= 1);
                 foreach (var pirate in piratesNearMissioner)
                 {
-                    targets.Add(AvailableMoveFactory.RumOnMissionerMove(pirate.Position, missioner.Position));
+                    rumOnHeroTargets.Add(AvailableMoveFactory.RumOnMissionerMove(pirate.Position, missioner.Position, missioner.Id));
+                }
+            }
+        }
+
+        // использование бутылки с ромом на Пятнице: бутылка тратится, выбранный Пятница исчезает, -
+        // только в начале хода команды и только если у команды есть обычные ходы,
+        // как и использование рома на миссионере;
+        // Пятниц на карте может быть несколько, каждый из них может быть как из своей/дружественной команды,
+        // так и из чужой команды,
+        // застрявшие в пещере герои не могут ни тратить ром, ни получать его
+        if (SubTurn.CannabisTurnCount == 0 &&
+            ourTeam.RumBottles > 0 &&
+            SubTurn.RumBottleUsed == false &&
+            NeedSubTurnPirate == null)
+        {
+            var fridays = Board.AllPirates
+                .Where(x => x is { Type: PirateType.Friday, IsInHole: false });
+            foreach (var friday in fridays)
+            {
+                // бутылку на Пятницу может потратить любой герой команды, кроме самого Пятницы
+                // и миссионера в обычном состоянии, -
+                // находящийся на той же клетке (без учета уровней) или на соседней клетке
+                IEnumerable<Pirate> piratesNearFriday = ourTeam.Pirates
+                    .Where(Board.CanSpendRumOnHero)
+                    .Where(x => Board.Distance(x.Position.Position, friday.Position.Position) <= 1);
+                foreach (var pirate in piratesNearFriday)
+                {
+                    rumOnHeroTargets.Add(AvailableMoveFactory.RumOnFridayMove(pirate.Position, friday.Position, friday.Id));
                 }
             }
         }
@@ -313,11 +349,19 @@ public class Game : ICompletable
                 SubTurn,
                 allyShips
             );
-            targets.AddRange(moves);
+            usualTargets.AddRange(moves);
         }
 
+        // бутылку на Пятницу или миссионера можно потратить, только если у команды есть обычные ходы:
+        // бутылка тратится за ход один раз, поэтому после такого хода дополнительный ход
+        // не должен оставаться с одними лишь ходами за бутылку
+        if (usualTargets.Count > 0)
+            targets.AddRange(rumOnHeroTargets);
+
+        targets.AddRange(usualTargets);
+
         // покупка новой клетки за монету:
-        // ход доступен в начале хода (не сабтёрн, не трава и не ход после рома на миссионере),
+        // ход доступен в начале хода (не сабтёрн, не трава и не ход после использования рома на миссионере или Пятнице),
         // только если у команды есть другие ходы, не более одного раза за игру,
         // у команды (или команды-союзника) есть монета на счету,
         // в колоде остались нераспределенные клетки
@@ -337,22 +381,18 @@ public class Game : ICompletable
             var actor = ourTeam.Pirates.FirstOrDefault(x => x.IsActive);
             if (actor != null)
             {
-                // открытых пещер на карте ровно две - купить одну из них нельзя,
-                // иначе оставшаяся станет единственной открытой пещерой
-                bool twoOpenHoles = Board.AllTiles(x => x.Type == TileType.Hole).Count() == 2;
-
                 // открытые клетки, на которых ничего не лежит и никто не стоит,
-                // неиспользованные клетки с ромом, Бен Ганном, Пятницей и миссионером,
+                // неиспользованные клетки с ромом, Бен Ганном, Пятницей, миссионером и самолетом,
                 // открытые с маяка, купить нельзя,
-                // а также пещеру, если открытых пещер на карте ровно две
+                // а также пещеру, если открытых пещер на карте ровно две и хотя бы на одной из них есть монеты или герои
                 IEnumerable<Tile> buyTiles = Board.AllTiles(x =>
                     x.Type != TileType.Unknown &&
                     x.Type != TileType.Water &&
-                    (x.Type != TileType.Hole || twoOpenHoles == false) &&
+                    (x.Type != TileType.Hole || Board.CanBuyHole(x.Position)) &&
                     x.Coins == 0 &&
                     x.BigCoins == 0 &&
                     x.Levels.SelectMany(l => l.Pirates).Any() == false &&
-                    x is not { Used: false, Type: TileType.RumBottle or TileType.BenGunn or TileType.Friday or TileType.Missioner }
+                    x is not { Used: false, Type: TileType.RumBottle or TileType.BenGunn or TileType.Friday or TileType.Missioner or TileType.Airplane }
                 );
                 foreach (var tile in buyTiles)
                 {
@@ -364,8 +404,15 @@ public class Game : ICompletable
         foreach (var availableMove in targets)
         {
             var move = availableMove.ToMove;
-            if (result.AvailableMoves.Exists(x => x == move))
+            int existingMoveIndex = result.AvailableMoves.FindIndex(x => x == move);
+            if (existingMoveIndex >= 0)
+            {
+                // прямой ход и ход через проходную клетку в одну клетку - это один ход,
+                // но для запрета атак помним, что пройти можно и через проходную клетку
+                if (move.ViaPassThrough)
+                    result.AvailableMoves[existingMoveIndex] = move;
                 continue;
+            }
 
             result.AvailableMoves.Add(move);
             result.Actions.Add(availableMove.ActionList);
@@ -413,12 +460,6 @@ public class Game : ICompletable
     /// </summary>
     public void KillPirate(Pirate pirate)
     {
-        if (pirate.Type == PirateType.Friday)
-        {
-            // Пятница погиб
-            FridayWasKilled = true;
-        }
-
         int teamId = pirate.TeamId;
         Board.Teams[teamId].Pirates = Board.Teams[teamId].Pirates.Where(x => x != pirate).ToArray();
         var tile = Board.Map[pirate.Position];
@@ -429,26 +470,45 @@ public class Game : ICompletable
     }
 
     /// <summary>
+    /// Убрать с карты всех Пятниц и всех миссионеров в обычном состоянии
+    /// среди заданных пиратов
+    /// </summary>
+    internal void KillFridaysAndNormalMissioners(IEnumerable<Pirate> pirates)
+    {
+        // список копируем - KillPirate меняет пиратов на клетке
+        foreach (var pirate in pirates
+                     .Where(x => x.Type == PirateType.Friday || x is { Type: PirateType.Missioner, IsFallen: false })
+                     .ToList())
+        {
+            KillPirate(pirate);
+        }
+    }
+
+    /// <summary>
     /// Проверка встречи миссионера в обычном состоянии и Пятницы:
     /// если после хода они оказались на одной клетке и на одном уровне,
-    /// в том числе на одном корабле или после срабатывания клетки Карамба - погибают оба,
-    /// кроме случая, когда оба находятся в единственной открытой пещере
+    /// в том числе на одном корабле или после срабатывания клетки Карамба -
+    /// на этом месте погибают все Пятницы и все миссионеры в обычном состоянии,
+    /// кроме случая, когда они находятся в единственной открытой пещере
     /// </summary>
     private void CheckMissionerAndFriday()
     {
-        var friday = Board.AllPirates.FirstOrDefault(x => x.Type == PirateType.Friday);
-        var missioner = Board.AllPirates.FirstOrDefault(x => x is { Type: PirateType.Missioner, IsFallen: false });
-        if (friday != null && missioner != null && friday.Position == missioner.Position)
+        // места, где после хода оказались рядом Пятница и миссионер в обычном состоянии
+        List<TilePosition> meetingPositions = Board.AllPirates
+            .GroupBy(x => x.Position)
+            .Where(group => group.Any(x => x.Type == PirateType.Friday) &&
+                            group.Any(x => x is { Type: PirateType.Missioner, IsFallen: false }))
+            .Select(group => group.Key)
+            .ToList();
+        foreach (var position in meetingPositions)
         {
             // в единственной открытой пещере герои не атакуют друг друга
-            if (Board.Map[friday.Position.Position].Type == TileType.Hole &&
-                Board.AllTiles(x => x.Type == TileType.Hole).Count() == 1)
+            if (Board.IsSingleOpenHole(position.Position))
             {
-                return;
+                continue;
             }
 
-            KillPirate(friday);
-            KillPirate(missioner);
+            KillFridaysAndNormalMissioners(Board.Map[position].Pirates);
         }
     }
 
@@ -458,7 +518,6 @@ public class Game : ICompletable
     public void SetMissionerFallen(Pirate pirate)
     {
         pirate.IsFallen = true;
-        MissionerWasFallen = true;
     }
 
     /// <summary>
@@ -469,18 +528,6 @@ public class Game : ICompletable
         if (Board.Map[position.Position].Type == TileType.Unknown)
         {
             throw new Exception("Tile must not be Unknown");
-        }
-
-        if (type == PirateType.Friday)
-        {
-            // Пятница найден - присоединился к команде
-            FridayWasFound = true;
-        }
-
-        if (type == PirateType.Missioner)
-        {
-            // миссионер найден - присоединился к команде
-            MissionerWasFound = true;
         }
 
         var newPirate = new Pirate(teamId, position, type);
@@ -618,57 +665,16 @@ public class Game : ICompletable
 
     /// <summary>
     /// Недоступное золото на клетках с людоедом:
-    /// на карте нет клетки Пятницы, либо Пятница уже погиб
+    /// на карте нет живого Пятницы и клетки, из которой он ещё может появиться
     /// </summary>
     private int GetInaccessibleCannibalCoins()
     {
-        if (FridayTileExists == false || FridayWasKilled)
+        if (FridayTileExists == false && FridayIsActive == false)
         {
             return Board.AllTiles(x => x.Type == TileType.Cannibal)
                 .Sum(x => x.Coins + x.BigCoins * Constants.BigCoinValue);
         }
 
         return 0;
-    }
-
-    /// <summary>
-    /// Проверяем что клеток Пятницы и Миссионера на карте не больше одной каждого вида,
-    /// клетки этих героев должны быть единственными на игру,
-    /// возвращаем есть ли клетка Пятницы
-    /// </summary>
-    private bool ValidateSpecialTiles()
-    {
-        int fridayCount = 0;
-        int missionerCount = 0;
-        for (var x = 1; x <= Board.MapSize - 2; x++)
-        {
-            for (var y = 1; y <= Board.MapSize - 2; y++)
-            {
-                var position = new Position(x, y);
-                if (Utils.InCorners(position, 1, Board.MapSize - 2))
-                {
-                    // углы карты - вода
-                    continue;
-                }
-
-                var tileType = Board.Generator.GetNext(position).Type;
-                if (tileType == TileType.Friday)
-                {
-                    fridayCount++;
-                }
-                else if (tileType == TileType.Missioner)
-                {
-                    missionerCount++;
-                }
-            }
-        }
-
-        if (fridayCount > 1 || missionerCount > 1)
-        {
-            throw new InvalidOperationException(
-                "Клеток Пятницы и Миссионера должно быть не больше одной каждого вида на игру");
-        }
-
-        return fridayCount > 0;
     }
 }

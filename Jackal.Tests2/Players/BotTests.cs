@@ -56,7 +56,7 @@ public class BotTests
         // Act - высадка с корабля и ход бота рядом с Пятницей на обычной клетке
         var (game, friday) = PlayTwoBotTurns(map, new VeryEasyPlayer());
 
-        // Assert - на обычной клетке бот по-прежнему атакует Пятницу и переманивает её
+        // Assert - на обычной клетке бот по-прежнему атакует Пятницу и переманивает его
         Assert.Null(game.Board.DeadPirates);
         Assert.Equal(0, friday.TeamId);
         Assert.Contains(friday, game.Board.Teams[0].Pirates);
@@ -71,24 +71,104 @@ public class BotTests
         // Act - высадка с корабля и ход бота рядом с Пятницей на обычной клетке
         var (game, friday) = PlayTwoBotTurns(map, new EasyPlayer());
 
-        // Assert - на обычной клетке бот по-прежнему атакует Пятницу и переманивает её
+        // Assert - на обычной клетке бот по-прежнему атакует Пятницу и переманивает его
         Assert.Null(game.Board.DeadPirates);
         Assert.Equal(0, friday.TeamId);
         Assert.Contains(friday, game.Board.Teams[0].Pirates);
+    }
+
+    [Fact]
+    public void VeryEasyPlayer_OwnFridayNearBot_HasBottle_BotTurns_BotDoesNotUseRumOnFriday()
+    {
+        // Arrange
+        var map = new FixedMapGenerator([], []);
+
+        // Act - высадка с корабля и ход бота рядом со своим Пятницей, у команды бутылка
+        var (game, friday) = PlayBotTurnWithOwnFriday(map, new VeryEasyPlayer());
+
+        // Assert - бот не потратил бутылку на свою Пятницу: Пятница жив, бутылка на месте
+        Assert.Null(game.Board.DeadPirates);
+        Assert.Equal(0, friday.TeamId);
+        Assert.Equal(1, game.Board.Teams[0].RumBottles);
+    }
+
+    [Fact]
+    public void EasyPlayer_OwnFridayNearBot_HasBottle_BotTurns_BotDoesNotUseRumOnFriday()
+    {
+        // Arrange
+        var map = new FixedMapGenerator([], []);
+
+        // Act - высадка с корабля и ход бота рядом со своим Пятницей, у команды бутылка
+        var (game, friday) = PlayBotTurnWithOwnFriday(map, new EasyPlayer());
+
+        // Assert - бот не потратил бутылку на свою Пятницу: Пятница жив, бутылка на месте
+        Assert.Null(game.Board.DeadPirates);
+        Assert.Equal(0, friday.TeamId);
+        Assert.Equal(1, game.Board.Teams[0].RumBottles);
+    }
+
+    [Fact]
+    public void VeryEasyPlayer_EnemyFridayNearBot_HasBottle_BotTurns_BotDoesNotUseRumOnFriday()
+    {
+        // Arrange
+        var map = new FixedMapGenerator([], []);
+
+        // Act - высадка с корабля и ход бота рядом с Пятницей противника, у бота бутылка
+        var (game, _) = PlayTwoBotTurns(map, new VeryEasyPlayer(), rumBottles: 1);
+
+        // Assert - бот не потратил бутылку на Пятницу противника: Пятница жив, бутылка на месте
+        Assert.Null(game.Board.DeadPirates);
+        Assert.Equal(1, game.Board.Teams[0].RumBottles);
+    }
+
+    [Fact]
+    public void EasyPlayer_EnemyFridayNearBot_HasBottle_BotTurns_BotDoesNotUseRumOnFriday()
+    {
+        // Arrange
+        var map = new FixedMapGenerator([], []);
+
+        // Act - высадка с корабля и ход бота рядом с Пятницей противника, у бота бутылка
+        var (game, _) = PlayTwoBotTurns(map, new EasyPlayer(), rumBottles: 1);
+
+        // Assert - бот не потратил бутылку на Пятницу противника: Пятница жив, бутылка на месте
+        Assert.Null(game.Board.DeadPirates);
+        Assert.Equal(1, game.Board.Teams[0].RumBottles);
     }
 
     /// <summary>
     /// Два хода бота: высадка с корабля на клетку (2,1),
     /// затем ход рядом с Пятницей противника на открытой клетке (2,2)
     /// </summary>
-    private static (TestGame game, Pirate friday) PlayTwoBotTurns(IMapGenerator map, IPlayer bot)
+    private static (TestGame game, Pirate friday) PlayTwoBotTurns(IMapGenerator map, IPlayer bot, int rumBottles = 0)
     {
         var game = new TestGame(map, players: [bot]);
         game.Board.OpenTile(new Position(2, 2));
         game.AddEnemyTeamAndPirate(new TilePosition(2, 2), type: PirateType.Friday);
         var friday = game.Board.Teams[1].Pirates.Single();
+        game.Board.Teams[0].RumBottles = rumBottles;
 
         game.Turn();
+        game.Turn();
+
+        return (game, friday);
+    }
+
+    /// <summary>
+    /// Два хода бота: высадка с корабля на клетку (2,1),
+    /// затем ход рядом со своим Пятницей на открытой клетке (2,2), у команды бутылка рома
+    /// </summary>
+    private static (TestGame game, Pirate friday) PlayBotTurnWithOwnFriday(IMapGenerator map, IPlayer bot)
+    {
+        var game = new TestGame(map, players: [bot]);
+        game.Turn();
+        game.Board.OpenTile(new Position(2, 2));
+        game.AddOwnTeamPirate(new TilePosition(2, 2), PirateType.Friday);
+        var friday = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Friday);
+        game.Board.Teams[0].RumBottles = 1;
+
+        // движок предлагает потратить бутылку на Пятницу
+        Assert.Contains(game.GetAvailableMoves(), m => m.WithRumOnFriday);
+
         game.Turn();
 
         return (game, friday);

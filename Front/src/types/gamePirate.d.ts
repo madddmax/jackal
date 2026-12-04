@@ -4,6 +4,7 @@ interface GamePirate extends GamePiratePosition, GamePirateInitiation {
     isDrunk?: boolean;
     isInTrap?: boolean;
     isInHole?: boolean;
+    isFallen?: boolean;
     photo: string;
     type: string;
     isActive?: boolean;

@@ -39,9 +39,9 @@ public class BuyTileAction(TilePosition to) : IGameAction
         if (board.AllTiles(x => x.Type == TileType.Unknown).Any() == false)
             throw new Exception("No unknown tiles");
 
-        if (board.Map[To.Position].Type == TileType.Hole &&
-            board.AllTiles(x => x.Type == TileType.Hole).Count() == 2)
-            throw new Exception("Hole with two open holes");
+        // пещеру при ровно двух открытых пещерах можно купить, только если обе пустые
+        if (board.CanBuyHole(To.Position) == false)
+            throw new Exception("Hole with two open holes is not empty");
 
         if (ourTeam.Coins > 0)
             ourTeam.Coins -= 1;
@@ -58,14 +58,9 @@ public class BuyTileAction(TilePosition to) : IGameAction
         // потраченная монета выбывает из игры
         game.LostCoins += 1;
 
-        var newTile = board.Generator.TakeNextUnassignedTile(To.Position);
-        if (newTile.Type == TileType.Friday)
-        {
-            // клетка Пятницы попала на карту из колоды
-            game.FridayTileExists = true;
-        }
-
-        // выбранная клетка заменяется закрытой клеткой
+        // выбранная клетка заменяется закрытой клеткой из колоды -
+        // когда её откроют, она возьмётся из генератора уже с новым содержимым
+        board.Generator.TakeNextUnassignedTile(To.Position);
         board.Map[To.Position] = new Tile(TileParams.Unknown(To.Position.X, To.Position.Y));
     }
 }

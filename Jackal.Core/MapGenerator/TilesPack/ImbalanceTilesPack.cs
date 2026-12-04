@@ -10,7 +10,7 @@ namespace Jackal.Core.MapGenerator.TilesPack;
 public class ImbalanceTilesPack : ITilesPack
 {
     /// <summary>
-    /// 180 клеток
+    /// 185 клеток
     /// </summary>
     public TileParams[] AllTiles { get; } =
     [

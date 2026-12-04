@@ -1,3 +1,4 @@
+import { HubConnectionState } from '@microsoft/signalr';
 import cn from 'classnames';
 import { RefObject } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
@@ -8,21 +9,15 @@ import './cell.less';
 import Level from './level';
 import LevelZero from './levelZero';
 import TurnIcon from './turnIcon';
+import { debugLog, hubConnection } from '/app/global';
 import store from '/app/store';
 import { showMessage } from '/common/redux/commonSlice';
 import { TooltipTypes } from '/game/constants';
 import gameHub from '/game/hub/gameHub';
 import { CalcTooltipType } from '/game/logic/components/calcTooltipType';
-import { getLevelNumeral, getMoveVariantImage, getRumActionImage, hasFreeMoney } from '/game/logic/gameLogic';
+import { getCellActions, hasFreeMoney } from '/game/logic/gameLogic';
 import { getGameField, getGameSettings, getGameStatistics } from '/game/redux/gameSlice';
 import { AvailableMove, FieldState, GameState } from '/game/types';
-
-interface CellAvailableMove extends AvailableMove {
-    img?: string;
-    rotate?: number;
-    // номер уровня римской цифрой - для многоуровневых клеток
-    levelName?: string;
-}
 
 interface CellProps {
     row: number;
@@ -52,12 +47,30 @@ const Cell = ({ row, col, tooltipRef }: CellProps) => {
         }
 
         const makeMove = (move: AvailableMove) => {
-            gameHub.makeGameMove({
-                gameId: gameId,
-                moveNum: move.num,
-                pirateId: move.pirateId,
-                turnNumber: gameStat?.turnNumber,
-            });
+            gameHub
+                .makeGameMove({
+                    gameId: gameId,
+                    moveNum: move.num,
+                    pirateId: move.pirateId,
+                    turnNumber: gameStat?.turnNumber,
+                })
+                .catch((err: unknown) => {
+                    debugLog(err);
+                    // сервер не принял ход (позиция устарела) или соединение потеряно -
+                    // без ответа на клик пользователь не узнал бы причину;
+                    // при живом соединении заново загружаем партию: снимок вернёт актуальную позицию
+                    const isConnected = hubConnection.state === HubConnectionState.Connected;
+                    dispatch(
+                        showMessage({
+                            isError: true,
+                            errorCode: 'MoveRejected',
+                            messageText: isConnected ? 'Ход не принят. Обновляем позицию' : 'Нет соединения с сервером',
+                        }),
+                    );
+                    if (isConnected) {
+                        gameHub.loadGame(gameId);
+                    }
+                });
         };
         const tooltipOnClick = (move: AvailableMove) => () => {
             makeMove(move);
@@ -66,137 +79,67 @@ const Cell = ({ row, col, tooltipRef }: CellProps) => {
 
         const gameState = store.getState().game as GameState;
         const tooltipType = CalcTooltipType({ row, col, field, state: gameState });
-        switch (tooltipType) {
-            case TooltipTypes.Respawn:
-            case TooltipTypes.GroundHole:
-            case TooltipTypes.SkipMove:
-            case TooltipTypes.Seajump:
-                tooltipRef.current?.open({
-                    anchorSelect: `#cell_${col}_${row}`,
-                    content: (
-                        <div
-                            className={tooltipType}
-                            style={{
-                                width: pirateSize,
-                                height: pirateSize,
-                                cursor: 'pointer',
-                            }}
-                            onClick={tooltipOnClick(field.availableMoves[0])}
-                        />
-                    ),
-                });
-                break;
-            case TooltipTypes.SomeFields: {
-                const team = gameState.teams.find((it) => it.id == gameState.currentHumanTeamId);
-                const activePirate = gameState.pirates?.find((it) => it.id == team?.activePirate);
-                const pirateField = activePirate && gameState.fields[activePirate.position.y][activePirate.position.x];
-
-                // вариант хода показываем клеткой, через которую он проходит:
-                // ход через промежуточную клетку - её изображением, сдвиг корабля и прямой ход - клеткой пирата;
-                // для многоуровневой клетки подписываем уровень, на который приводит ход
-                const moves: CellAvailableMove[] = field.availableMoves.map((it) => {
-                    const viaField = it.prev ? gameState.fields[it.prev.y][it.prev.x] : pirateField;
-                    return {
-                        ...it,
-                        img: getMoveVariantImage(field, it, viaField),
-                        rotate: viaField?.rotate,
-                        levelName:
-                            field.levels.length > 1 ? getLevelNumeral(field.levels.length, it.level) : undefined,
-                    };
-                });
-
-                tooltipRef.current?.open({
-                    anchorSelect: `#cell_${col}_${row}`,
-                    content: (
-                        <>
-                            {moves.map((it) => (
-                                <span
-                                    key={`move-variant-${it.num}`}
-                                    style={{
-                                        margin: '5px 3px',
-                                        cursor: 'pointer',
-                                        display: 'inline-block',
-                                        textAlign: 'center',
-                                        color: 'black',
-                                    }}
-                                    onClick={tooltipOnClick(it)}
-                                >
-                                    {it.img ? (
-                                        <img
-                                            style={{
-                                                transform:
-                                                    it.rotate && it.rotate > 0 ? `rotate(${it.rotate * 90}deg)` : 'none',
-                                                width: pirateSize * 1.6,
-                                                height: pirateSize * 1.6,
-                                                cursor: 'pointer',
-                                                display: 'block',
-                                            }}
-                                            src={it.img}
-                                        />
-                                    ) : (
-                                        // прыжок в воду без сдвига корабля
-                                        <div
-                                            className="seajump"
-                                            style={{ width: pirateSize * 1.6, height: pirateSize * 1.6 }}
-                                        />
-                                    )}
-                                    {it.levelName && <div style={{ fontSize: 12 }}>{it.levelName}</div>}
-                                </span>
-                            ))}
-                        </>
-                    ),
-                });
-                break;
-            }
-            case TooltipTypes.RumActions: {
-                // использование рома на миссионере и покупку клетки за монету всегда подтверждаем,
-                // вместе с ромом на миссионера может быть доступен выход за бутылку - предлагаем выбор;
-                // обычный ход показываем следом
-                tooltipRef.current?.open({
-                    anchorSelect: `#cell_${col}_${row}`,
-                    content: (
-                        <>
-                            {field.availableMoves.map((it) => {
-                                // выход за бутылку показываем клеткой-целью, повёрнутой как на карте
-                                const rotate = it.isRumBottle ? field.rotate : undefined;
-                                const img = getRumActionImage(field, it);
-
-                                return (
-                                    <span
-                                        key={`rum-action-${it.num}`}
-                                        style={{ margin: '5px 3px', cursor: 'pointer' }}
-                                        onClick={tooltipOnClick(it)}
-                                    >
-                                        {img ? (
-                                            <img
-                                                src={img}
-                                                style={{
-                                                    transform:
-                                                        rotate && rotate > 0 ? `rotate(${rotate * 90}deg)` : 'none',
-                                                    width: pirateSize,
-                                                    height: pirateSize,
-                                                    cursor: 'pointer',
-                                                }}
-                                            />
-                                        ) : (
-                                            <GiFootprint
-                                                size={pirateSize}
-                                                style={{ color: 'dimGray', cursor: 'pointer' }}
-                                            />
-                                        )}
-                                    </span>
-                                );
-                            })}
-                        </>
-                    ),
-                });
-                break;
-            }
-            case TooltipTypes.NoTooltip:
-            default:
-                makeMove(field.availableMoves[0]);
-                break;
+        if (tooltipType == TooltipTypes.NoTooltip) {
+            makeMove(field.availableMoves[0]);
+            return;
         }
+
+        // подтверждение или выбор хода: все варианты хода на клетку показываем значками -
+        // редкий ход (возврат на ту же клетку, отказ от полета, прыжок в воду и т.п.) - своим значком,
+        // обычный ход - клеткой, через которую проходит: ход через промежуточную клетку - её изображением,
+        // сдвиг корабля и прямой ход - клеткой пирата; для многоуровневой клетки подписываем уровень;
+        // в подсказке рома обычный ход показываем следом
+        const actions = getCellActions(gameState, row, col, field, tooltipType == TooltipTypes.RumActions);
+        // несколько вариантов показываем крупнее, кроме подсказки рома - её варианты могут идти длинным рядом
+        const size = actions.length > 1 && tooltipType != TooltipTypes.RumActions ? pirateSize * 1.6 : pirateSize;
+        tooltipRef.current?.open({
+            anchorSelect: `#cell_${col}_${row}`,
+            content: (
+                <>
+                    {actions.map((it) => (
+                        <span
+                            key={`move-action-${it.move.num}`}
+                            style={{
+                                margin: '5px 3px',
+                                cursor: 'pointer',
+                                display: 'inline-block',
+                                textAlign: 'center',
+                                color: 'black',
+                            }}
+                            onClick={tooltipOnClick(it.move)}
+                        >
+                            {it.className ? (
+                                <div className={it.className} style={{ width: size, height: size }} />
+                            ) : it.img ? (
+                                <img
+                                    src={it.img}
+                                    style={{
+                                        transform: it.rotate && it.rotate > 0 ? `rotate(${it.rotate * 90}deg)` : 'none',
+                                        width: size,
+                                        height: size,
+                                        cursor: 'pointer',
+                                        display: 'block',
+                                        // цель рома показываем как пирата на карте - с рамкой цвета команды
+                                        borderRadius: it.target ? '50%' : undefined,
+                                        border: it.target
+                                            ? `3px ${it.target.backgroundColor || 'transparent'} solid`
+                                            : undefined,
+                                    }}
+                                />
+                            ) : (
+                                <GiFootprint size={size} style={{ color: 'dimGray', cursor: 'pointer' }} />
+                            )}
+                            {(it.target || it.levelName) && (
+                                <div style={{ fontSize: 12 }}>
+                                    {it.target?.name}
+                                    {it.levelName && ` ${it.levelName}`}
+                                </div>
+                            )}
+                        </span>
+                    ))}
+                </>
+            ),
+        });
     };
 
     return (

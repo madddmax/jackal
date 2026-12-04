@@ -1,6 +1,12 @@
+import { turnQueue } from '../sagas/turnQueue';
 import { GameSettings, makeGameMoveRequestProps } from '../types/hubContracts';
 import { debugLog, hubConnection } from '/app/global';
 import { sagaActions } from '/common/sagas';
+
+// ход отправлен и ждёт ответа сервера
+let moveInFlight = false;
+// страховка: если ответ сервера не придёт, блокировка повторных ходов снимается
+const MOVE_TIMEOUT_MS = 10000;
 
 const gameHub = {
     startGame: (settings: GameSettings) => {
@@ -13,13 +19,26 @@ const gameHub = {
             debugLog(err);
         });
     },
-    loadGame: (gameId: number) => {
-        hubConnection.invoke('load', { gameId }).catch((err) => {
+    loadGame: (gameId: number, keepRoute = false) => {
+        // события ходов, полученные до запроса, старше партии, которая придёт в ответ
+        turnQueue.reset(keepRoute);
+        return hubConnection.invoke('load', { gameId }).catch((err) => {
             debugLog(err);
         });
     },
     makeGameMove: (payload: makeGameMoveRequestProps) => {
-        hubConnection.send('move', payload);
+        // повторный клик до ответа сервера не отправляем: в продолжении составного хода номер хода
+        // не меняется, и второй запрос прошёл бы проверку номера и сделал лишний шаг
+        if (moveInFlight) return Promise.resolve();
+        moveInFlight = true;
+        setTimeout(() => {
+            moveInFlight = false;
+        }, MOVE_TIMEOUT_MS);
+
+        // ошибку сервера и потерю соединения возвращаем вызывающему коду: send о них не сообщал
+        return hubConnection.invoke('move', payload).finally(() => {
+            moveInFlight = false;
+        });
     },
     netCreate: (settings: GameSettings) => {
         hubConnection.send('netStart', { settings });

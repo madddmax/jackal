@@ -1,3 +1,4 @@
+using System;
 using Jackal.Core.Actions;
 using Jackal.Core.Domain;
 
@@ -14,12 +15,23 @@ public static class AvailableMoveFactory
         };
     }
 
-    public static AvailableMove RumOnMissionerMove(TilePosition from, TilePosition to)
+    public static AvailableMove RumOnMissionerMove(TilePosition from, TilePosition to, Guid targetPirateId)
     {
-        var useRumOnMissionerAction = new UseRumOnMissionerAction();
+        var useRumOnMissionerAction = new UseRumOnMissionerAction(targetPirateId);
         return new AvailableMove(from, to, useRumOnMissionerAction)
         {
-            MoveType = MoveType.WithRumOnMissioner
+            MoveType = MoveType.WithRumOnMissioner,
+            TargetPirateId = targetPirateId
+        };
+    }
+
+    public static AvailableMove RumOnFridayMove(TilePosition from, TilePosition to, Guid targetPirateId)
+    {
+        var useRumOnFridayAction = new UseRumOnFridayAction(targetPirateId);
+        return new AvailableMove(from, to, useRumOnFridayAction)
+        {
+            MoveType = MoveType.WithRumOnFriday,
+            TargetPirateId = targetPirateId
         };
     }
 
@@ -32,6 +44,15 @@ public static class AvailableMoveFactory
         };
     }
 
+    public static AvailableMove AirplaneStayMove(TilePosition from)
+    {
+        var airplaneStayAction = new AirplaneStayAction();
+        return new AvailableMove(from, from, airplaneStayAction)
+        {
+            MoveType = MoveType.WithAirplaneStay
+        };
+    }
+
     public static AvailableMove QuakeMove(TilePosition from, TilePosition to, TilePosition prev, int quakePhase)
     {
         var quakeAction = new QuakeAction(prev, to);
@@ -41,30 +62,34 @@ public static class AvailableMoveFactory
         };
     }
 
-    public static AvailableMove UsualMove(TilePosition from, TilePosition to, TilePosition prev, bool isShipMoving = false)
+    public static AvailableMove UsualMove(
+        TilePosition from, TilePosition to, TilePosition prev, bool isShipMoving = false, bool viaPassThrough = false)
     {
         var moving = new MovingAction(from, to, prev, isShipMoving);
         return new AvailableMove(from, to, moving)
         {
-            IsShipMoving = isShipMoving
+            IsShipMoving = isShipMoving,
+            ViaPassThrough = viaPassThrough
         };
     }
 
-    public static AvailableMove CoinMove(TilePosition from, TilePosition to, TilePosition prev)
+    public static AvailableMove CoinMove(TilePosition from, TilePosition to, TilePosition prev, bool viaPassThrough = false)
     {
         var movingWithCoin = new MovingWithCoinAction(from, to, prev);
         return new AvailableMove(from, to, movingWithCoin)
         {
-            MoveType = MoveType.WithCoin
+            MoveType = MoveType.WithCoin,
+            ViaPassThrough = viaPassThrough
         };
     }
     
-    public static AvailableMove BigCoinMove(TilePosition from, TilePosition to, TilePosition prev)
+    public static AvailableMove BigCoinMove(TilePosition from, TilePosition to, TilePosition prev, bool viaPassThrough = false)
     {
         var movingWithBigCoin = new MovingWithBigCoinAction(from, to, prev);
         return new AvailableMove(from, to, movingWithBigCoin)
         {
-            MoveType = MoveType.WithBigCoin
+            MoveType = MoveType.WithBigCoin,
+            ViaPassThrough = viaPassThrough
         };
     }
 }

@@ -27,7 +27,7 @@ Host, tests and arena all reference `Jackal.Core`; `Jackal.Core` references none
 Backend, from the repo root:
 
 - `dotnet build Jackal.sln`
-- `dotnet test Jackal.Tests2/Jackal.Tests2.csproj` — baseline: 233 passed, 0 skipped
+- `dotnet test Jackal.Tests2/Jackal.Tests2.csproj` — baseline: 323 passed, 0 skipped
 - `dotnet test Jackal.Tests2/Jackal.Tests2.csproj --filter "FullyQualifiedName~CannonTests"` — one test class
 - `dotnet run --project JackalWebHost2` — API on http://localhost:5130 with Swagger at `/swagger`; add `--launch-profile WebApiTest` to use local PostgreSQL instead of in-memory storage
 - `dotnet run --project Jackal.BotArena` — bot benchmark
@@ -40,7 +40,7 @@ Frontend, from `Front/`:
 - `npm run preview` — serves the existing `Front/dist` on http://localhost:4173 (needs a build first)
 - `npx tsc --noEmit` — strict mode, and unused locals/parameters are errors
 - `npm run lint` — **fails on master** (2026-11-29: 17 errors, 9 warnings, `--max-warnings 0`). A red lint is therefore not proof that your change broke something; don't bulk-fix unrelated files.
-- `npm test` — **broken**: Jest needs `ts-node` to load `jest.config.ts`, and it is missing from `package.json` and the lockfile. The fix is `npm i -D ts-node` (verified: 3 suites, 31 tests pass with it). Until that is done, pass the same config inline:
+- `npm test` — **broken**: Jest needs `ts-node` to load `jest.config.ts`, and it is missing from `package.json` and the lockfile. The fix is `npm i -D ts-node`. Until that is done, pass the same config inline (4 suites, 90 tests):
 
 ```
 npx jest --config '{"roots":["<rootDir>/src"],"testMatch":["<rootDir>/src/**/*.test.ts"],"preset":"ts-jest","modulePaths":["<rootDir>/src"],"moduleNameMapper":{"/app/(.*)":["<rootDir>/src/app/$1"],"/common/(.*)":["<rootDir>/src/common/$1"],"/game/(.*)":["<rootDir>/src/game/$1"]}}'
@@ -71,6 +71,7 @@ Flow: `Controllers/V1/*` (REST under `/api/v1/…`, mostly POST with `[FromBody]
 
 - Create `new Game(new GameRequest(mapSize, mapGenerator, players, gameMode, piratesPerPlayer))` and call `Turn()`. Each turn asks `IPlayer.OnMove(gameState)` for `(moveNum, pirateId)`, where `moveNum` indexes `gameState.AvailableMoves`. A human implements `IHumanPlayer.SetMove`, which the host calls before `Turn()`.
 - Maps are deterministic per `mapId` (`RandomMapGenerator(mapId, mapSize, tilesPackName)`); `OneTileMapGenerator` and `ThreeTileMapGenerator` give fixed layouts for tests, and `TestMapGenerator` (in `Jackal.Tests2`) wraps a random map with tiles pinned via `SetTile`. Tile packs are `extended` (the default), `basic`, `basic+expansion`, `treasury-island`, `fast`, `imbalance`, `all-gold` and `testing` (the last is only returned by `TilesPackFactory.GetAll` with `testingTilesPack: true`).
+- **Coordinates are Cartesian, not screen coordinates.** `Position(X, Y)` (`Domain/Position.cs`; `Map[x, y]`) has its origin `(0, 0)` in the **bottom-left** corner of the map as the browser draws it: `X` grows to the right, `Y` grows upwards, so `DirectionType.Up` is `+Y` (`ArrowsCodesHelper.GetExitDeltas`, `Board.GetCannonFly`). The board is not rotated per player: the 1st team's ship `((mapSize - 1) / 2, 0)` is at the bottom; with two players the 2nd team's is at the top, with four the 2nd, 3rd and 4th are on the left, top and right (`Domain/TeamsFactory.cs`).
 - Tile rules are spread over `Board.cs` (which moves are available), `Actions/*.cs` (what a move does) and `Domain/`. A new tile type usually touches the `TileType` enum, `TileParams`, the packs that should contain it, those rule files, the `TileType` → name `switch` in `DrawService.DrawTileBackground` (`JackalWebHost2/Services/DrawService.cs`), a `TileTests/<Type>Tests.cs` file and one image per image pack in `Front/public/fields*/`. The name from that `switch` is the image file name.
 - On every turn `GameService` serializes the whole `Board` to typed JSON (`JsonHelper.SerializeWithType`, `$type` names) and deserializes it to diff against. New domain state has to survive that round-trip; `JsonHelperTests` covers the existing types.
 - Bots live here: `VeryEasyPlayer` is `robot`, `EasyPlayer` is `robot2`. Use `Jackal.BotArena` to rate a new bot against them.
@@ -81,6 +82,7 @@ Flow: `Controllers/V1/*` (REST under `/api/v1/…`, mostly POST with `[FromBody]
 Features live in `src/<feature>/` (`app`, `auth`, `common`, `docs`, `game`, `lobby`, `rating`), usually split into `content/` (components), `redux/` (slice), `sagas/`, `types/` and `logic/`.
 
 - **Data flow**: a SignalR callback → `useClientMethods` dispatches a string action from `sagaActions` (`common/sagas.ts`) → the feature saga, wrapped in `errorsWrapper` → slice reducers → components. Thunks are disabled in the store, and `game/redux/gameThunks.ts` is unused — don't copy it.
+- **Board orientation**: row `y = 0` is drawn at the bottom, so the engine origin `(0, 0)` is the bottom-left cell and the top-left cell is `(0, mapSize - 1)`. `initMap` in `game/redux/gameSlice.ts` fills `state.fields[y][x]` row by row from the flat `changes` list that `DrawService.Map` emits with `y` as the outer loop — note `[y][x]`, the reverse of the engine's `Map[x, y]`. `Map` (`game/content/components/map/index.tsx`) renders the rows in reverse (`row={mapSize - 1 - rIndex}`; a cell gets `id="cell_<x>_<y>"`), and `girlsMap` (`game/logic/components/girlsMap.ts`) puts a pirate in the cell at `top = (mapSize - 1 - y) * (cellSize + 1)`, `left = x * (cellSize + 1)`.
 - **REST**: use `axiosInstance` from `common/sagas.ts`. Its `baseURL` ends in `/api/`, so URLs look like `'v1/auth/check'`.
 - **Token**: the JWT is kept in `localStorage.auth` and sent as `Authorization: Bearer …`, or as `?access_token=` for the hub.
 - **Imports**: cross-feature imports use `/`-rooted aliases such as `/app/global` or `/common/sagas`; imports inside a feature are relative. TypeScript maps any `/x` to `src/x`, but Vite resolves only the aliases listed in `vite.config.ts`, so a new top-level folder needs an alias there — otherwise `tsc` passes and the Vite build fails.
@@ -95,5 +97,6 @@ Features live in `src/<feature>/` (`app`, `auth`, `common`, `docs`, `game`, `lob
 
 - C#: nullable enabled; file-scoped namespaces; `_camelCase` private fields; XML `<summary>` comments in Russian on public members of the engine, hub and controllers. Newer code uses collection expressions (`[]`) and primary constructors.
 - `.cs` files are CRLF in the working tree, and many start with a UTF-8 BOM while others don't. Keep whatever the file already has when rewriting it.
+- The hero Пятница (`PirateType.Friday`, the "Крысобелка" artwork in `fridayPhotos`) is the man from *Robinson Crusoe*: in Russian comments, UI strings and test names refer to him in the masculine gender (он, жив, погиб, свой Пятница), even though the name looks feminine. Missioner and Бен Ганн are masculine too. Some comments still say "Пятницы" in the plural; that form stays.
 - TypeScript: Prettier with 4 spaces, single quotes, trailing commas, semicolons and 120 columns; ESLint `sort-imports` wants import members alphabetical. Styling is Less modules plus react-bootstrap. User-facing text is Russian.
 - Git: work reaches `master` through PRs from short-lived `feature_*` branches. Commit messages are a short single line, in Russian or English.

@@ -64,4 +64,14 @@ public enum MoveType
     /// Покупка новой клетки за монету
     /// </summary>
     WithBuyTile = 11,
+
+    /// <summary>
+    /// Отказ от полета на самолете - пират остается на клетке
+    /// </summary>
+    WithAirplaneStay = 12,
+
+    /// <summary>
+    /// Использование бутылки с ромом на Пятнице
+    /// </summary>
+    WithRumOnFriday = 13,
 };
