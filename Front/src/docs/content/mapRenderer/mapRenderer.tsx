@@ -64,7 +64,7 @@ const OpacityForm = () => {
 
     return (
         <div>
-            <Form.Label>Прозрачность хода: {opacity}%</Form.Label>
+            <Form.Label>Прозрачность хода: {Math.round(opacity * 100)}%</Form.Label>
             <Form.Range
                 value={opacity}
                 min={0}
@@ -94,10 +94,12 @@ const MapRenderer = () => {
     const cellSize = 70;
     const mapWidth = (cellSize + 1) * (mapSize + 2) - 1;
     const tiles = useMemo(() => {
-        // варианты рисунков добавляем отдельными клетками: клетка empty сама показывает один из вариантов
-        const tt = [...TileTypes];
-        Object.entries(Constants.imagesPackTiles[imagesPackName]).forEach(([tileType, variants]) => {
-            tt.push(...getTileVariants(tileType, variants).slice(1));
+        // варианты рисунков добавляем отдельными клетками: по клетке на каждый вариант из imagesPackTiles,
+        // включая первый (empty); сам тип с вариантами из TileTypes не берём, иначе он добавится дважды
+        const variantTileTypes = Constants.imagesPackTiles[imagesPackName];
+        const tt = TileTypes.filter((it) => !Object.keys(variantTileTypes).includes(it));
+        Object.entries(variantTileTypes).forEach(([tileType, variants]) => {
+            tt.push(...getTileVariants(tileType, variants));
         });
         while (tt.length < mapSize * mapSize) {
             tt.push(TileTypes[Math.floor(Math.random() * TileTypes.length)]);

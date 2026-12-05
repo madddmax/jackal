@@ -1,6 +1,5 @@
 import CellPhoto from './cellPhoto';
-import { ImagesPacksIds } from '/app/constants';
-import { getTileImage } from '/app/global';
+import { Constants, ImagesPacksIds } from '/app/constants';
 import { FieldState } from '/game/types';
 
 interface CellProps {
@@ -15,7 +14,9 @@ interface CellProps {
 const Cell = ({ row, col, onClick, cellSize, tileType, imagesPackName }: CellProps) => {
     const field: FieldState = {
         tileType,
-        image: getTileImage(imagesPackName, tileType, col, row),
+        // каждой клетке - свой файл: варианты рисунка (empty, empty_2) показываем отдельными клетками,
+        // поэтому случайный выбор варианта по координатам из getTileImage здесь не подходит
+        image: `${Constants.imagesPacks[imagesPackName]}${tileType}.png`,
         levels: [
             {
                 info: {
