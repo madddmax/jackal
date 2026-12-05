@@ -315,38 +315,59 @@ export const gameSlice = createSlice({
                 gameSlice.caseReducers.highlightHumanMoves(state, highlightHumanMoves({}));
             }
         },
-        // Начало хода: при включённом автовыборе персонажа, если у активного пирата нет ходов,
-        // активным становится пират, у которого ходы есть;
-        // режим рома включается, только если у активного пирата нет ходов без рома
+        // Начало хода: активного пирата и режим хода определяет первый подходящий ход в порядке приоритета:
+        // обычные ходы активного пирата, обычные ходы остальных пиратов,
+        // ходы за бутылку активного пирата, ходы за бутылку остальных пиратов;
+        // для обычных ходов переключатели рома и покупки клетки сняты,
+        // для ходов за бутылку включён переключатель рома
         // (покупка клетки за монету не в счёт - такой ход делает любой пират команды)
         selectActivePirateByMoves: (state) => {
             const selectors = gameSlice.getSelectors();
             const currentTeam = state.teams.find((it) => it.id == state.stat?.currentTeamId);
             if (!currentTeam) return;
 
-            const ownMoves = (pirateId: string) =>
-                state.lastMoves.filter((move) => !move.withBuyTile && move.from.pirateIds.includes(pirateId));
+            const isRumMove = (move: GameMove) => move.withRumBottle || move.withRumOnMissioner || move.withRumOnFriday;
+            // первый подходящий ход в порядке сервера: за бутылку или обычный, любого пирата или только заданного
+            const findMove = (withRum: boolean, pirateId?: string) =>
+                state.lastMoves.find(
+                    (move) =>
+                        !move.withBuyTile &&
+                        isRumMove(move) === withRum &&
+                        (pirateId === undefined || move.from.pirateIds.includes(pirateId)),
+                );
 
             // после загрузки партии ни один пират не выбран - выбираем первого с ходами
             // независимо от автовыбора: настройка о смене выбранного пирата, а не о первом выборе
             const hasActivePirate = !!selectors.getPirateById(state, currentTeam.activePirate);
-            if ((state.hasPirateAutoChange || !hasActivePirate) && ownMoves(currentTeam.activePirate).length === 0) {
-                const nextPirateId = state.lastMoves.find((move) => !move.withBuyTile)?.from.pirateIds[0];
-                const nextPirate = nextPirateId ? selectors.getPirateById(state, nextPirateId) : undefined;
-                if (nextPirateId && nextPirate) {
-                    const prevPirate = selectors.getPirateById(state, currentTeam.activePirate);
-                    if (prevPirate) prevPirate.isActive = false;
+            // ходы остальных пиратов показываем, только когда активного пирата можно сменить
+            const canChangePirate = state.hasPirateAutoChange || !hasActivePirate;
 
-                    currentTeam.activePirate = nextPirateId;
-                }
+            const activePirateId = currentTeam.activePirate;
+            const nextMove =
+                findMove(false, activePirateId) ??
+                (canChangePirate ? findMove(false) : undefined) ??
+                findMove(true, activePirateId) ??
+                (canChangePirate ? findMove(true) : undefined);
+
+            // подходящих ходов нет - активного пирата и переключатели не меняем
+            if (!nextMove) return;
+
+            // своим ходом пират остаётся активным, иначе активным становится первый пират найденного хода;
+            // на одной клетке могут стоять несколько пиратов, и ход доступен каждому из них
+            const isOwnMove = nextMove.from.pirateIds.includes(activePirateId);
+            const nextPirateId = isOwnMove ? activePirateId : nextMove.from.pirateIds[0];
+            const nextPirate = selectors.getPirateById(state, nextPirateId);
+            if (!nextPirate) return;
+
+            if (currentTeam.activePirate !== nextPirateId) {
+                const prevPirate = selectors.getPirateById(state, currentTeam.activePirate);
+                if (prevPirate) prevPirate.isActive = false;
+
+                currentTeam.activePirate = nextPirateId;
             }
 
-            const activePirateMoves = ownMoves(currentTeam.activePirate);
-            if (activePirateMoves.length > 0) {
-                state.includeMovesWithRum = activePirateMoves.every(
-                    (move) => move.withRumBottle || move.withRumOnMissioner || move.withRumOnFriday,
-                );
-            }
+            state.includeMovesWithRum = isRumMove(nextMove);
+            state.buyTileForCoin = false;
         },
         highlightHumanMoves: (state, action: PayloadAction<HighlightHumanMovesActionProps>) => {
             const selectors = gameSlice.getSelectors();

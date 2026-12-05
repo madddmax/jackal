@@ -1128,7 +1128,6 @@ describe('переключатель рома', () => {
                 moves: [
                     getMove(1, '200', { x: 1, y: 2 }, { withRumBottle: true }),
                     getMove(2, '200', { x: 2, y: 3 }, { withRumOnMissioner: true }),
-                    getMove(3, '300', { x: 2, y: 3 }),
                 ],
             }),
         );
@@ -1250,6 +1249,87 @@ describe('переключатель рома', () => {
         expect(withRumOnly.fields[3][2].availableMoves).toHaveLength(1);
     });
 
+    test('У активного пирата только ходы за бутылку, у другого есть обычный ход - выбирается другой пират', () => {
+        // активный пират 200, включён режим рома
+        const withRumPirate = reducer(getInitialState(true), chooseHumanPirate({ pirate: '200' }));
+
+        const result = reducer(
+            withRumPirate,
+            highlightHumanMoves({
+                moves: [
+                    getMove(1, '200', { x: 1, y: 2 }, { withRumBottle: true }),
+                    getMove(2, '300', { x: 2, y: 3 }),
+                ],
+            }),
+        );
+
+        // обычные ходы остальных пиратов выбираются раньше ходов за бутылку активного
+        expect(getActivePirateId(result)).toEqual('300');
+        expect(result.includeMovesWithRum).toBeFalsy();
+        expect(result.buyTileForCoin).toBeFalsy();
+        expect(result.fields[3][2].availableMoves).toHaveLength(1);
+        expect(result.fields[2][1].availableMoves).toHaveLength(0);
+    });
+
+    test('У активного пирата нет ходов - выбирается пират с обычным ходом, а не с ходом за бутылку', () => {
+        // активный пират 200; в порядке сервера первым идёт ход за бутылку пирата 300, затем обычный ход пирата 400
+        const initialState = reducer(getInitialState(), chooseHumanPirate({ pirate: '200' }));
+
+        const result = reducer(
+            initialState,
+            highlightHumanMoves({
+                moves: [
+                    getMove(1, '300', { x: 2, y: 3 }, { withRumBottle: true }),
+                    getMove(2, '400', { x: 1, y: 2 }),
+                ],
+            }),
+        );
+
+        expect(getActivePirateId(result)).toEqual('400');
+        expect(result.includeMovesWithRum).toBeFalsy();
+        expect(result.fields[3][2].availableMoves).toHaveLength(0);
+        expect(result.fields[2][1].availableMoves).toHaveLength(1);
+    });
+
+    test('Обычные ходы в начале хода снимают переключатели рома и покупки клетки', () => {
+        const moves = [getMove(1, '200', { x: 2, y: 3 })];
+
+        // был включён режим рома
+        const withRumPirate = reducer(getInitialState(true), chooseHumanPirate({ pirate: '200' }));
+        const withRum = reducer(withRumPirate, highlightHumanMoves({ moves }));
+
+        expect(withRum.includeMovesWithRum).toBeFalsy();
+        expect(withRum.buyTileForCoin).toBeFalsy();
+        expect(withRum.fields[3][2].availableMoves).toHaveLength(1);
+
+        // был включён режим покупки клетки
+        const withBuyMode = reducer(getInitialState(), setBuyTileForCoin(true));
+        const withBuy = reducer(withBuyMode, chooseHumanPirate({ pirate: '200' }));
+
+        const result = reducer(withBuy, highlightHumanMoves({ moves }));
+
+        expect(result.includeMovesWithRum).toBeFalsy();
+        expect(result.buyTileForCoin).toBeFalsy();
+        expect(result.fields[3][2].availableMoves).toHaveLength(1);
+    });
+
+    test('Ходы за бутылку в начале хода включают переключатель рома и снимают переключатель покупки клетки', () => {
+        // активный пират 200, включён режим покупки клетки
+        const withPirate = reducer(getInitialState(), chooseHumanPirate({ pirate: '200' }));
+        const initialState = reducer(withPirate, setBuyTileForCoin(true));
+
+        const result = reducer(
+            initialState,
+            highlightHumanMoves({
+                moves: [getMove(1, '200', { x: 1, y: 2 }, { withRumBottle: true })],
+            }),
+        );
+
+        expect(result.includeMovesWithRum).toBeTruthy();
+        expect(result.buyTileForCoin).toBeFalsy();
+        expect(result.fields[2][1].availableMoves).toEqual([expect.objectContaining({ isRumBottle: true })]);
+    });
+
     test('После начала хода переключатель и активный пират меняются только пользователем', () => {
         // в начале хода у активного пирата 200 есть ходы без рома
         const initialState = reducer(
@@ -1300,10 +1380,46 @@ describe('переключатель рома', () => {
         expect(result.fields[3][2].availableMoves).toHaveLength(0);
     });
 
+    test('При выключенном автовыборе персонажа ходы остальных пиратов не выбираются', () => {
+        // у активного пирата 200 только ходы за бутылку, у пирата 300 есть обычный ход
+        const withoutAutoChange = reducer(getInitialState(), setPirateAutoChange(false));
+        const initialState = reducer(withoutAutoChange, chooseHumanPirate({ pirate: '200' }));
+
+        const result = reducer(
+            initialState,
+            highlightHumanMoves({
+                moves: [
+                    getMove(1, '200', { x: 1, y: 2 }, { withRumBottle: true }),
+                    getMove(2, '300', { x: 2, y: 3 }),
+                ],
+            }),
+        );
+
+        expect(getActivePirateId(result)).toEqual('200');
+        expect(result.includeMovesWithRum).toBeTruthy();
+        expect(result.fields[2][1].availableMoves).toHaveLength(1);
+        expect(result.fields[3][2].availableMoves).toHaveLength(0);
+    });
+
     test('Пустой список ходов не меняет переключатель', () => {
         const result = reducer(getInitialState(true), highlightHumanMoves({ moves: [] }));
 
         expect(result.includeMovesWithRum).toBeTruthy();
+    });
+
+    test('Доступна только покупка клетки - переключатели не меняются', () => {
+        // включён режим покупки клетки
+        const initialState = reducer(getInitialState(), setBuyTileForCoin(true));
+
+        const result = reducer(
+            initialState,
+            highlightHumanMoves({
+                moves: [getMove(1, '200', { x: 3, y: 3 }, { withBuyTile: true })],
+            }),
+        );
+
+        expect(result.includeMovesWithRum).toBeFalsy();
+        expect(result.buyTileForCoin).toBeTruthy();
     });
 
     test('В ходы передаются уровень клетки и признак сдвига корабля', () => {
