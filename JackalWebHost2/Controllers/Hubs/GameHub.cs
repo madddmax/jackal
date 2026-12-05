@@ -30,6 +30,7 @@ public class GameHub : Hub
     private readonly IStateRepository<Game> _gameStateRepository;
     private readonly IStateRepository<NetGameSettings> _netgameStateRepository;
     private readonly IUsersOnlineService _usersOnlineService;
+    private readonly ILogger<GameHub> _logger;
     private readonly Random _random;
 
 
@@ -37,12 +38,14 @@ public class GameHub : Hub
         IGameService gameService, 
         IStateRepository<Game> gameStateRepository,
         IStateRepository<NetGameSettings> netgameStateRepository,
-        IUsersOnlineService usersOnlineService)
+        IUsersOnlineService usersOnlineService,
+        ILogger<GameHub> logger)
     {
         _gameService = gameService;
         _gameStateRepository = gameStateRepository;
         _netgameStateRepository = netgameStateRepository;
         _usersOnlineService = usersOnlineService;
+        _logger = logger;
         _random = new Random(DateTime.Now.Millisecond);
     }
 
@@ -97,13 +100,7 @@ public class GameHub : Hub
             Moves = result.Moves
         });
 
-        if (!result.Statistics.IsGameOver && result.Moves.Count == 0)
-        {
-            await Move(new TurnGameRequest
-            {
-                GameId = result.GameId
-            });
-        }
+        await PlayAutoTurns(user.Id, result.GameId, result.Statistics, result.Moves);
     }
 
     /// <summary>
@@ -136,13 +133,7 @@ public class GameHub : Hub
         });
         _gameStateRepository.ResetChanges();
 
-        if (!result.Statistics.IsGameOver && result.Moves.Count == 0)
-        {
-            await Move(new TurnGameRequest
-            {
-                GameId = result.GameId
-            });
-        }
+        await PlayAutoTurns(user.Id, result.GameId, result.Statistics, result.Moves);
     }
 
     /// <summary>
@@ -203,12 +194,40 @@ public class GameHub : Hub
             Moves = result.Moves
         });
         
-        if (!result.Statistics.IsGameOver && result.Moves.Count == 0)
+        await PlayAutoTurns(user.Id, request.GameId, result.Statistics, result.Moves);
+    }
+
+    /// <summary>
+    /// Автоматические ходы после отправки состояния партии:
+    /// ходы роботов и ходы игроков, у которых нет доступных ходов
+    /// </summary>
+    private async Task PlayAutoTurns(long userId, long gameId, GameStatistics statistics, List<DrawMove> moves)
+    {
+        try
         {
-            await Move(new TurnGameRequest
+            while (!statistics.IsGameOver && moves.Count == 0)
             {
-                GameId = request.GameId
-            });
+                var result = await _gameService.MakeGameTurn(userId, new TurnGameModel { GameId = gameId });
+
+                await Clients.Group(GetGroupName(gameId)).SendAsync(CALLBACK_GET_MOVE_CHANGES, new TurnGameResponse
+                {
+                    GameId = gameId,
+                    PirateChanges = result.PirateChanges,
+                    Changes = result.Changes,
+                    Stats = result.Statistics,
+                    TeamScores = result.TeamScores,
+                    Moves = result.Moves
+                });
+
+                statistics = result.Statistics;
+                moves = result.Moves;
+            }
+        }
+        catch (Exception ex)
+        {
+            // ход или загрузка партии, из-за которых выполнены автоматические ходы, уже применены и отправлены:
+            // сбой в них не должен возвращать клиенту ошибку - игрок решит, что его ход не принят
+            _logger.LogError(ex, "Automatic turns failed in game {GameId}", gameId);
         }
     }
 

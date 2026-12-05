@@ -63,7 +63,7 @@ Flow: `Controllers/V1/*` (REST under `/api/v1/…`, mostly POST with `[FromBody]
 - **Storage switch**: when `ConnectionStrings:DefaultConnection` is empty the host registers in-memory stubs and needs no database. That is the Development setup; a non-empty value switches to the PostgreSQL repositories.
 - **Live games live in process memory** (`StateRepositoryInMemory<Game>`, singleton, one-hour sliding expiry). PostgreSQL stores users, game metadata and scores but not boards, so games do not survive a restart and the host is single-instance.
 - **Two multiplayer paths coexist**: lobbies over REST (`LobbyController`, in-memory `ILobbyRepository`) and "public games" over the hub (`netStart`/`netUpdate`/`netJoin`/`netLeave`, `NetGameSettings` state).
-- **Bot turns**: if the player to move is a bot, the response carries `moves: []` and `GameHub` calls `Move` again with only `gameId`, repeating until a human's turn or game over.
+- **Automatic turns**: when the player to move has no moves to offer — a bot, or a human with zero available moves — the response carries `moves: []` and `GameHub.PlayAutoTurns` makes the next turn itself with only `gameId`, repeating until a human has moves or the game is over. `MakeGameTurn` checks who is calling only when the current player has moves, so a turn without moves is skipped whoever asks for it. A failure inside these turns is logged and does not fail the client's `move`/`load`/`start` invocation, whose own result was already applied and sent.
 - Allowed CORS origins are hard-coded in `Program.cs`; add new frontend origins there.
 - EF migrations are in `Migrations/`. The design-time factory `Data/JackalDbContextFactory.cs` hard-codes the local PostgreSQL connection.
 

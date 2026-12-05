@@ -159,17 +159,19 @@ public class GameService : IGameService
             
         if (game.CurrentPlayer is IHumanPlayer humanPlayer)
         {
-            if (humanPlayer.UserId != userId)
-            {
-                throw new PlayerNotFoundException();
-            }
-
-            // если ходов нет, ход пропускается;
+            // если ходов нет, ход пропускается - независимо от того, кто его запросил:
+            // например, соперник, после хода которого очередь перешла к этому игроку;
             // иначе номер хода обязателен и должен быть из списка доступных ходов,
             // без проверки повторился бы номер с прошлого хода этого игрока
             var availableMoves = game.GetAvailableMoves();
             if (availableMoves.Count > 0)
             {
+                // ход за игрока делает только он сам
+                if (humanPlayer.UserId != userId)
+                {
+                    throw new PlayerNotFoundException();
+                }
+
                 if (request.MoveNum is not int moveNum ||
                     moveNum < 0 ||
                     moveNum >= availableMoves.Count)
