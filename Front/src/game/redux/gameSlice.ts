@@ -52,6 +52,7 @@ export const gameSlice = createSlice({
             gameSpeed: 1,
             imagesPackName: ImagesPacksIds.classic,
             classicTeamColors: false,
+            showInitialCoinCells: false,
         },
         teams: [],
         currentHumanTeamId: 0,
@@ -107,6 +108,8 @@ export const gameSlice = createSlice({
                             getVersionsImage(customTilesConfig, change.tileType) +
                             '.png',
                         rotate: change.rotate,
+                        initialCoins: change.initialCoins,
+                        initialBigCoins: change.initialBigCoins,
                         levels: change.levels.map(constructGameLevel),
                         availableMoves: [],
                     });
@@ -572,6 +575,8 @@ export const gameSlice = createSlice({
                 // тип клетки меняется при открытии и разломе - запоминаем,
                 // иначе открытая по ходу игры клетка навсегда останется закрытой
                 cell.tileType = it.tileType;
+                cell.initialCoins = it.initialCoins;
+                cell.initialBigCoins = it.initialBigCoins;
                 const backgroundImageSrc =
                     Constants.imagesPacks[state.userSettings.imagesPackName] +
                     getVersionsImage(customTilesConfig, it.tileType) +

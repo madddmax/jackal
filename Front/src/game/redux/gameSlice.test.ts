@@ -1,6 +1,6 @@
 import { girlsMap, hasFreeMoney } from '../logic/gameLogic';
 import { GameState, TeamState } from '../types';
-import { GameStartResponse, GameTeamResponse, GameTurnResponse } from '../types/gameSaga';
+import { GameMapResponse, GameStartResponse, GameTeamResponse, GameTurnResponse } from '../types/gameSaga';
 import reducer, {
     applyChanges,
     applyPirateChanges,
@@ -163,6 +163,7 @@ const getState = (pirates: GamePirate[]): GameState => ({
         gameSpeed: 0,
         imagesPackName: ImagesPacksIds.classic,
         classicTeamColors: false,
+        showInitialCoinCells: false,
     },
     stat: {
         turnNumber: 1,
@@ -196,6 +197,21 @@ describe('redux init tests', () => {
         result.fields.forEach((it) => {
             expect(it).toHaveLength(5);
         });
+    });
+
+    test('При инициализации карты запоминаем исходные монеты клеток', () => {
+        // сервер передаёт исходные монеты каждой клетки, в том числе нулевые; клетка без них - ответ старого сервера
+        const mapData: GameMapResponse = {
+            ...getMapData,
+            changes: getMapData.changes.map((it, idx) =>
+                idx === 12 ? { ...it, tileType: 'chest', initialCoins: 3, initialBigCoins: 0 } : it,
+            ),
+        };
+        const result = reducer(defaultState, initMap(mapData));
+
+        expect(result.fields[2][2].initialCoins).toEqual(3);
+        expect(result.fields[2][2].initialBigCoins).toEqual(0);
+        expect(result.fields[0][0].initialCoins).toBeUndefined();
     });
 
     test('Инициализируем команды для игры 1х1', () => {
@@ -694,6 +710,29 @@ describe('redux logic tests', () => {
         // вместе с картинкой обновляются тип и поворот клетки
         expect(result.fields[4][2].tileType).toEqual('forest');
         expect(result.fields[4][2].rotate).toEqual(2);
+    });
+
+    test('Открываем клетку с монетами - запоминаем её исходные монеты', () => {
+        const result = reducer(
+            previousState,
+            applyChanges([
+                {
+                    tileType: 'chest',
+                    rotate: 0,
+                    initialCoins: 2,
+                    initialBigCoins: 0,
+                    levels: [{ level: 0, coins: 1, bigCoins: 0 }],
+                    x: 2,
+                    y: 3,
+                },
+            ]),
+        );
+
+        expect(result.fields[3][2].tileType).toEqual('chest');
+        expect(result.fields[3][2].initialCoins).toEqual(2);
+        expect(result.fields[3][2].initialBigCoins).toEqual(0);
+        // текущие монеты клетки приходят как есть
+        expect(result.fields[3][2].levels[0].info.coins).toEqual(1);
     });
 
     test('Открываем Бен Ганна', () => {

@@ -1,8 +1,9 @@
 import { TooltipTypes } from '../constants';
-import { AvailableMove, FieldState, GameState } from '../types';
+import { AvailableMove, BrowserStorage, FieldState, GameState } from '../types';
 import { GameLevel } from '../types/gameContent';
 import { LevelInfoResponse } from '../types/gameSaga';
 import girlsMap from './components/girlsMap';
+import { Constants } from '/app/constants';
 
 export { girlsMap };
 export const hasFreeMoney = (level: GameLevel) => {
@@ -15,6 +16,17 @@ export const constructGameLevel = (info: LevelInfoResponse): GameLevel => ({
         bigCoins: 0,
     },
 });
+
+// Фон клетки на карте: по настройке клетка с монетами показывается исходной картинкой -
+// сундук с числом лежавших на ней монет или сокровище (большая монета);
+// закрытые клетки и клетки без данных об исходных монетах - обычной картинкой
+export const getCellImage = (field: FieldState, userSettings: BrowserStorage): string | undefined => {
+    if (!userSettings.showInitialCoinCells) return field.image;
+    const pack = Constants.imagesPacks[userSettings.imagesPackName];
+    if (field.initialBigCoins) return `${pack}treasure.png`;
+    const coins = field.initialCoins ?? 0;
+    return coins >= 1 && coins <= 5 ? `${pack}chest${coins}.png` : field.image;
+};
 
 // Номера уровней клеток-вертушек - как на изображениях клеток
 const levelNumerals = ['I', 'II', 'III', 'IV', 'V'];

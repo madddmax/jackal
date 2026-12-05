@@ -34,6 +34,9 @@ interface CellDiffResponse {
     levels: LevelInfoResponse[];
     x: number;
     y: number;
+    // сколько монет лежало на клетке в начале игры; ответ старого сервера их не несёт
+    initialCoins?: number;
+    initialBigCoins?: number;
 }
 
 export interface LevelInfoResponse {

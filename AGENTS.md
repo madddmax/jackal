@@ -27,7 +27,7 @@ Host, tests and arena all reference `Jackal.Core`; `Jackal.Core` references none
 Backend, from the repo root:
 
 - `dotnet build Jackal.sln`
-- `dotnet test Jackal.Tests2/Jackal.Tests2.csproj` — baseline: 323 passed, 0 skipped
+- `dotnet test Jackal.Tests2/Jackal.Tests2.csproj` — baseline: 326 passed, 0 skipped
 - `dotnet test Jackal.Tests2/Jackal.Tests2.csproj --filter "FullyQualifiedName~CannonTests"` — one test class
 - `dotnet run --project JackalWebHost2` — API on http://localhost:5130 with Swagger at `/swagger`; add `--launch-profile WebApiTest` to use local PostgreSQL instead of in-memory storage
 - `dotnet run --project Jackal.BotArena` — bot benchmark
@@ -40,7 +40,7 @@ Frontend, from `Front/`:
 - `npm run preview` — serves the existing `Front/dist` on http://localhost:4173 (needs a build first)
 - `npx tsc --noEmit` — strict mode, and unused locals/parameters are errors
 - `npm run lint` — **fails on master** (2026-11-29: 17 errors, 9 warnings, `--max-warnings 0`). A red lint is therefore not proof that your change broke something; don't bulk-fix unrelated files.
-- `npm test` — **broken**: Jest needs `ts-node` to load `jest.config.ts`, and it is missing from `package.json` and the lockfile. The fix is `npm i -D ts-node`. Until that is done, pass the same config inline (6 suites, 95 tests):
+- `npm test` — **broken**: Jest needs `ts-node` to load `jest.config.ts`, and it is missing from `package.json` and the lockfile. The fix is `npm i -D ts-node`. Until that is done, pass the same config inline (5 suites, 99 tests):
 
 ```
 npx jest --config '{"roots":["<rootDir>/src"],"testMatch":["<rootDir>/src/**/*.test.ts"],"preset":"ts-jest","modulePaths":["<rootDir>/src"],"moduleNameMapper":{"/app/(.*)":["<rootDir>/src/app/$1"],"/common/(.*)":["<rootDir>/src/common/$1"],"/game/(.*)":["<rootDir>/src/game/$1"]}}'
@@ -72,7 +72,7 @@ Flow: `Controllers/V1/*` (REST under `/api/v1/…`, mostly POST with `[FromBody]
 - Create `new Game(new GameRequest(mapSize, mapGenerator, players, gameMode, piratesPerPlayer))` and call `Turn()`. Each turn asks `IPlayer.OnMove(gameState)` for `(moveNum, pirateId)`, where `moveNum` indexes `gameState.AvailableMoves`. A human implements `IHumanPlayer.SetMove`, which the host calls before `Turn()`.
 - Maps are deterministic per `mapId` (`RandomMapGenerator(mapId, mapSize, tilesPackName)`); `OneTileMapGenerator` and `ThreeTileMapGenerator` give fixed layouts for tests, and `TestMapGenerator` (in `Jackal.Tests2`) wraps a random map with tiles pinned via `SetTile`. Tile packs are `extended` (the default), `basic`, `basic+expansion`, `treasury-island`, `fast`, `imbalance`, `all-gold` and `testing` (the last is only returned by `TilesPackFactory.GetAll` with `testingTilesPack: true`).
 - **Coordinates are Cartesian, not screen coordinates.** `Position(X, Y)` (`Domain/Position.cs`; `Map[x, y]`) has its origin `(0, 0)` in the **bottom-left** corner of the map as the browser draws it: `X` grows to the right, `Y` grows upwards, so `DirectionType.Up` is `+Y` (`ArrowsCodesHelper.GetExitDeltas`, `Board.GetCannonFly`). The board is not rotated per player: the 1st team's ship `((mapSize - 1) / 2, 0)` is at the bottom; with two players the 2nd team's is at the top, with four the 2nd, 3rd and 4th are on the left, top and right (`Domain/TeamsFactory.cs`).
-- Tile rules are spread over `Board.cs` (which moves are available), `Actions/*.cs` (what a move does) and `Domain/`. A new tile type usually touches the `TileType` enum, `TileParams`, the packs that should contain it, those rule files, the `TileType` → name `switch` in `DrawService.DrawTileBackground` (`JackalWebHost2/Services/DrawService.cs`), a `TileTests/<Type>Tests.cs` file and one image per image pack in `Front/public/fields*/`. The name from that `switch` is the image file name and the `image` of the tile's card in `Front/src/docs/content/tileGallery/tilePhotos.ts` (the «Описание клеток» tab of the «Информация» page), where a new tile also needs a name and a description.
+- Tile rules are spread over `Board.cs` (which moves are available), `Actions/*.cs` (what a move does) and `Domain/`. A new tile type usually touches the `TileType` enum, `TileParams`, the packs that should contain it, those rule files, the `TileType` → name `switch` in `DrawService.DrawTileBackground` (`JackalWebHost2/Services/DrawService.cs`), a `TileTests/<Type>Tests.cs` file and one image per image pack in `Front/public/fields*/`. The name from that `switch` is the image file name.
 - On every turn `GameService` serializes the whole `Board` to typed JSON (`JsonHelper.SerializeWithType`, `$type` names) and deserializes it to diff against. New domain state has to survive that round-trip; `JsonHelperTests` covers the existing types.
 - Bots live here: `VeryEasyPlayer` is `robot`, `EasyPlayer` is `robot2`. Use `Jackal.BotArena` to rate a new bot against them.
 - Rule tests are built on the `TestGame` wrapper: one human team takes every turn, enemies are static pieces added with `AddEnemyTeamAndPirate`, and moves are made with `SetMoveAndTurn`.

@@ -169,7 +169,10 @@ public class DrawService : IDrawService
     {
         var tileElement = new TileChange
         {
-            Levels = new LevelChange[tile.Levels.Count]
+            Levels = new LevelChange[tile.Levels.Count],
+            // исходное число монет - сколько лежало на клетке до того, как пираты стали их уносить
+            InitialCoins = tile.CoinsCount(),
+            InitialBigCoins = tile.BigCoinsCount()
         };
         var teamShip = teams.FirstOrDefault(item => item.ShipPosition == tile.Position);
 

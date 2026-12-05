@@ -13,6 +13,7 @@ import { getMapData } from '../redux/mapDataForTests';
 import {
     constructGameLevel,
     getCellActions,
+    getCellImage,
     getLevelNumeral,
     getMoveVariantImage,
     getRumActionImage,
@@ -20,7 +21,7 @@ import {
     getRumTargetsCount,
     isReturnMove,
 } from '../logic/gameLogic';
-import { AvailableMove, FieldState, GameState } from '../types';
+import { AvailableMove, BrowserStorage, FieldState, GameState } from '../types';
 import { GameTeamResponse } from '../types/gameSaga';
 import { CalcTooltipType } from './components/calcTooltipType';
 import { InitPirate } from './components/initPirate';
@@ -88,6 +89,7 @@ const getState = (pirates: GamePirate[]): GameState => ({
         gameSpeed: 0,
         imagesPackName: ImagesPacksIds.classic,
         classicTeamColors: false,
+        showInitialCoinCells: false,
     },
     stat: {
         turnNumber: 1,
@@ -275,6 +277,63 @@ describe('варианты хода в подсказке выбора', () => {
                 getAvailableMove(3, { isRumBottle: true }),
             ]),
         ).toEqual(2);
+    });
+});
+
+describe('getCellImage tests', () => {
+    // клетка с монетами: image - обычная картинка клетки, initial - исходные монеты (без них - ответ старого сервера)
+    const getCoinField = (initial?: { coins: number; bigCoins: number }): FieldState => ({
+        tileType: 'chest',
+        image: '/fields/chest.png',
+        ...(initial ? { initialCoins: initial.coins, initialBigCoins: initial.bigCoins } : {}),
+        levels: [constructGameLevel({ level: 0, coins: 0, bigCoins: 0 })],
+        availableMoves: [],
+    });
+    const getSettings = (
+        showInitialCoinCells: boolean,
+        imagesPackName: ImagesPacksIds = ImagesPacksIds.classic,
+    ): BrowserStorage => ({
+        ...getState([]).userSettings,
+        showInitialCoinCells,
+        imagesPackName,
+    });
+
+    test('Настройка выключена - обычная картинка клетки', () => {
+        expect(getCellImage(getCoinField({ coins: 3, bigCoins: 0 }), getSettings(false))).toEqual('/fields/chest.png');
+        expect(getCellImage(getCoinField({ coins: 0, bigCoins: 1 }), getSettings(false))).toEqual('/fields/chest.png');
+    });
+
+    test('Исходная клетка монет - сундук с числом лежавших монет, большая монета - сокровище', () => {
+        const settings = getSettings(true);
+        expect(getCellImage(getCoinField({ coins: 1, bigCoins: 0 }), settings)).toEqual('/fields/chest1.png');
+        expect(getCellImage(getCoinField({ coins: 3, bigCoins: 0 }), settings)).toEqual('/fields/chest3.png');
+        expect(getCellImage(getCoinField({ coins: 5, bigCoins: 0 }), settings)).toEqual('/fields/chest5.png');
+        expect(getCellImage(getCoinField({ coins: 0, bigCoins: 1 }), settings)).toEqual('/fields/treasure.png');
+    });
+
+    test('Исходная клетка монет берётся из выбранного оформления карты', () => {
+        expect(getCellImage(getCoinField({ coins: 3, bigCoins: 0 }), getSettings(true, ImagesPacksIds.space))).toEqual(
+            '/fields_space/chest3.png',
+        );
+        expect(
+            getCellImage(getCoinField({ coins: 0, bigCoins: 1 }), getSettings(true, ImagesPacksIds.black_and_white)),
+        ).toEqual('/fields_black_and_white/treasure.png');
+    });
+
+    test('Клетка без исходных монет, закрытая клетка, ответ старого сервера и число вне сундуков - обычная картинка', () => {
+        const settings = getSettings(true);
+        const empty: FieldState = { tileType: 'empty', image: '/fields/empty_2.png', levels: [], availableMoves: [] };
+        const closed: FieldState = { tileType: 'back', image: '/fields/back.png', levels: [], availableMoves: [] };
+
+        // пустая и закрытая клетки - исходных монет нет
+        expect(getCellImage(empty, settings)).toEqual('/fields/empty_2.png');
+        expect(getCellImage(closed, settings)).toEqual('/fields/back.png');
+
+        // исходные монеты не пришли
+        expect(getCellImage(getCoinField(), settings)).toEqual('/fields/chest.png');
+
+        // сундуки есть только на 1-5 монет
+        expect(getCellImage(getCoinField({ coins: 6, bigCoins: 0 }), settings)).toEqual('/fields/chest.png');
     });
 });
 
