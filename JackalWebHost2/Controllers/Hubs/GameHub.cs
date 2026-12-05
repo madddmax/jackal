@@ -5,6 +5,7 @@ using JackalWebHost2.Controllers.Models.Game;
 using JackalWebHost2.Controllers.Models.Services;
 using JackalWebHost2.Data.Entities;
 using JackalWebHost2.Data.Interfaces;
+using JackalWebHost2.Infrastructure;
 using JackalWebHost2.Infrastructure.Auth;
 using JackalWebHost2.Interfaces;
 using JackalWebHost2.Models;
@@ -322,7 +323,7 @@ public class GameHub : Hub
         if (netGame == null || netGame.IsCompleted || netGame.CreatorId != user.Id) return;
 
         netGame.SecretMapVersion++;
-        netGame.SecretMapNumber = Random.Shared.Next();
+        netGame.SecretMapNumber = SecureRandom.Next();
         netGame.Settings.MapId = null;
         netGame.Settings.SecretMapId = SecretMapUtils.Create(netGame.Id, netGame.SecretMapVersion);
         _netgameStateRepository.UpdateObject(netGame.Id, netGame);

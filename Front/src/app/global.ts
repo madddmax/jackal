@@ -14,6 +14,10 @@ export const uuidGen = () => {
     );
 };
 
+// случайный номер карты: 0..int32.MaxValue без отрицательных чисел, как Random.Next() на сервере;
+// старший бит отбрасывается, поэтому в номере 31 бит
+export const getRandomMapId = (): number => crypto.getRandomValues(new Uint32Array(1))[0] >>> 1;
+
 export const getRandomValues = (min: number, max: number, count: number): number[] => {
     if (max - min + 1 < count) return [];
 

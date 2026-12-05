@@ -3,6 +3,7 @@ using Jackal.Core.MapGenerator;
 using Jackal.Core.Players;
 using JackalWebHost2.Data.Interfaces;
 using JackalWebHost2.Exceptions;
+using JackalWebHost2.Infrastructure;
 using JackalWebHost2.Interfaces;
 using JackalWebHost2.Models;
 using JackalWebHost2.Models.Player;
@@ -100,7 +101,7 @@ public class GameService : IGameService
             throw new SecretMapNotFoundException();
         }
 
-        gameSettings.MapId ??= new Random().Next();
+        gameSettings.MapId ??= SecureRandom.Next();
 
         // для ручной отладки можно использовать закомментированные генераторы карт
         int mapSize = gameSettings.MapSize ?? 5;

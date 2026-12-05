@@ -7,6 +7,7 @@ import { sagaActions } from '../../sagas';
 import { PlayersInfo } from '../../types/players';
 import classes from './newgame.module.less';
 import Players from './players';
+import { getRandomMapId } from '/app/global';
 import { getGameSettings, getMapForecasts, setMapForecasts } from '/game/redux/gameSlice';
 import { GameSettingsFormData } from '/game/types/hubContracts';
 
@@ -37,7 +38,7 @@ const GameSettingsForm = ({
     const { tilesPackNames } = useSelector(getGameSettings);
     const mapForecasts = useSelector(getMapForecasts);
 
-    if (!gameSettingsData.mapId) gameSettingsData.mapId = crypto.getRandomValues(new Int32Array(1))[0];
+    if (!gameSettingsData.mapId) gameSettingsData.mapId = getRandomMapId();
 
     useEffect(() => {
         dispatch({
@@ -91,8 +92,7 @@ const GameSettingsForm = ({
     };
 
     const changeMapId = () => {
-        const newId = crypto.getRandomValues(new Int32Array(1));
-        setMapId(newId[0]);
+        setMapId(getRandomMapId());
     };
 
     const storeMapId = (event: { target: { checked: boolean } }) => {

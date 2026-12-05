@@ -1,5 +1,5 @@
 import { Constants, ImageGroupsIds, ImagesPacksIds } from './constants';
-import { getAnotherRandomValue, getTileImage, getTileVariants } from './global';
+import { getAnotherRandomValue, getRandomMapId, getTileImage, getTileVariants } from './global';
 import { PiratePhotoIdentity } from '/common/types/common';
 
 interface GroupTest {
@@ -134,5 +134,41 @@ describe('getTileImage tests', () => {
 
     test('Имена вариантов: первый без номера, остальные с _2, _3', () => {
         expect(getTileVariants('empty', 4)).toEqual(['empty', 'empty_2', 'empty_3', 'empty_4']);
+    });
+});
+
+describe('getRandomMapId tests', () => {
+    test('Номер карты - целое число от 0 до int32.MaxValue', () => {
+        const mapIds = Array.from({ length: 100 }, () => getRandomMapId());
+
+        mapIds.forEach((it) => {
+            expect(Number.isInteger(it)).toBe(true);
+            expect(it).toBeGreaterThanOrEqual(0);
+            expect(it).toBeLessThanOrEqual(2147483647);
+        });
+        // номера разные, а не одно и то же число
+        expect(new Set(mapIds).size).toBeGreaterThan(1);
+    });
+
+    test('Границы диапазона: 0 и int32.MaxValue', () => {
+        const getRandomValues = jest.spyOn(crypto, 'getRandomValues');
+        const nextRandom = (value: number) =>
+            getRandomValues.mockImplementationOnce(((array: Uint32Array) => {
+                array[0] = value;
+                return array;
+            }) as typeof crypto.getRandomValues);
+
+        nextRandom(0);
+        expect(getRandomMapId()).toBe(0);
+
+        // старший бит отбрасывается: максимум беззнакового 32-битного числа даёт int32.MaxValue
+        nextRandom(0xffffffff);
+        expect(getRandomMapId()).toBe(2147483647);
+
+        // число со старшим битом не становится отрицательным
+        nextRandom(0x80000000);
+        expect(getRandomMapId()).toBe(1073741824);
+
+        getRandomValues.mockRestore();
     });
 });
