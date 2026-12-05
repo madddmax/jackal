@@ -31,13 +31,21 @@ export const Constants = {
         [ImagesPacksIds.dendy_8_bit]: '/fields_dendy_8_bit/',
         [ImagesPacksIds.black_and_white]: '/fields_black_and_white/',
     },
+    // варианты рисунков клеток: первый вариант - файл без номера, остальные - с _2, _3 и т.д.;
+    // файлы с такими именами есть во всех оформлениях
     imagesPackTiles: {
         [ImagesPacksIds.classic]: {
             empty: 4,
         },
-        [ImagesPacksIds.space]: {},
-        [ImagesPacksIds.dendy_8_bit]: {},
-        [ImagesPacksIds.black_and_white]: {},
+        [ImagesPacksIds.space]: {
+            empty: 4,
+        },
+        [ImagesPacksIds.dendy_8_bit]: {
+            empty: 4,
+        },
+        [ImagesPacksIds.black_and_white]: {
+            empty: 4,
+        },
     },
     gameModeTypes: {
         FreeForAll: 'FreeForAll',

@@ -17,6 +17,7 @@ import reducer, {
     initPiratePositions,
     initSizes,
     initTeams,
+    refreshMap,
     refreshTeamColors,
     removeHumanMoves,
     setBuyTileForCoin,
@@ -1663,5 +1664,70 @@ describe('загрузка партии', () => {
         // старому пирату остаётся его первая картинка, новый получает свободную
         expect(reloaded.pirates!.find((it) => it.id == '200')?.photoId).toEqual(1);
         expect(reloaded.pirates!.find((it) => it.id == '201')?.photoId).toEqual(6);
+    });
+});
+
+describe('рисунки клеток', () => {
+    const gameId = 77;
+
+    // карта 5x5, где все клетки пустые
+    const emptyMap: GameMapResponse = {
+        ...getMapData,
+        changes: getMapData.changes.map((it) => ({ ...it, tileType: 'empty' })),
+    };
+
+    const imagesOf = (state: GameState): (string | undefined)[][] =>
+        state.fields.map((row) => row.map((it) => it.image));
+
+    // состояние партии с заданным номером
+    const getGameState = (id: number): GameState => {
+        const state = getState([]);
+        state.gameSettings.gameId = id;
+        return state;
+    };
+
+    test('При повторной загрузке той же партии рисунки пустых клеток те же', () => {
+        const random = jest.spyOn(Math, 'random');
+
+        const first = reducer(getGameState(gameId), initMap(emptyMap));
+        const second = reducer(getGameState(gameId), initMap(emptyMap));
+
+        expect(imagesOf(second)).toEqual(imagesOf(first));
+        expect(random).not.toHaveBeenCalled();
+
+        random.mockRestore();
+    });
+
+    test('В другой партии рисунки другие', () => {
+        const first = reducer(getGameState(gameId), initMap(emptyMap));
+
+        const other = reducer(getGameState(gameId + 1), initMap(emptyMap));
+
+        expect(imagesOf(other)).not.toEqual(imagesOf(first));
+    });
+
+    test('Клетка, открытая по ходу игры, получает тот же рисунок, что и при загрузке партии', () => {
+        const previous = reducer(getGameState(gameId), initMap(getMapData));
+
+        const opened = reducer(
+            previous,
+            applyChanges([{ tileType: 'empty', rotate: 0, levels: [{ level: 0, coins: 0, bigCoins: 0 }], x: 2, y: 3 }]),
+        );
+        const loaded = reducer(previous, initMap(emptyMap));
+
+        expect(opened.fields[3][2].image).toEqual(loaded.fields[3][2].image);
+    });
+
+    test('При смене оформления вариант рисунка тот же, меняется только папка оформления', () => {
+        const state = reducer(getGameState(gameId), initMap(emptyMap));
+
+        const switched = reducer(
+            { ...state, userSettings: { ...state.userSettings, imagesPackName: ImagesPacksIds.space } },
+            refreshMap(),
+        );
+
+        expect(imagesOf(switched)).toEqual(
+            imagesOf(state).map((row) => row.map((it) => it!.replace('/fields/', '/fields_space/'))),
+        );
     });
 });

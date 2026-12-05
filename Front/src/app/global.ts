@@ -3,7 +3,7 @@ import dayjs from 'dayjs';
 import { NavigateFunction } from 'react-router-dom';
 
 import config from './config';
-import { Constants } from './constants';
+import { Constants, ImagesPacksIds } from './constants';
 import { PirateIdentity, PiratePhotoIdentity } from '/common/types/common';
 import { PlayerInfo, PlayersInfo } from '/common/types/players';
 import { GamePlayer, GameSettings, GameSettingsFormData } from '/game/types/hubContracts';
@@ -120,8 +120,35 @@ const getGamerByPlayer = (man: GamePlayer, gamers: PlayerInfo[]) => {
         : (gamers.find((gm) => gm.type === man.type.toLocaleLowerCase()) ?? gamers[0]);
 };
 
-export const getVersionsImage = (config: { [index: string]: number }, tileType: string) => {
-    const counter = config[tileType];
-    const tileVersionsCount = counter ? `_${Math.floor(Math.random() * counter) + 1}` : '';
-    return tileType + tileVersionsCount;
+// перемешивание битов числа (MurmurHash3): соседние клетки и соседние партии
+// дают независимые комбинации битов, поэтому узора на карте не видно
+const mixBits = (value: number): number => {
+    let mixed = value | 0;
+    mixed = Math.imul(mixed ^ (mixed >>> 16), 0x85ebca6b);
+    mixed = Math.imul(mixed ^ (mixed >>> 13), 0xc2b2ae35);
+    return (mixed ^ (mixed >>> 16)) >>> 0;
+};
+
+// имена файлов вариантов рисунка клетки: первый - без номера, остальные с _2, _3 и т.д.
+// (empty.png, empty_2.png, empty_3.png, empty_4.png)
+export const getTileVariants = (tileType: string, variants: number): string[] =>
+    Array.from({ length: variants }, (_, index) => (index === 0 ? tileType : `${tileType}_${index + 1}`));
+
+// рисунок клетки: вариант выбирается не случайно, а по координатам и номеру партии,
+// поэтому у всех игроков и при перезагрузке партии картинка одна и та же;
+// номера партии нет в конструкторе карт документации
+export const getTileImage = (
+    imagesPackName: ImagesPacksIds,
+    tileType: string,
+    x: number,
+    y: number,
+    gameId?: number,
+): string => {
+    const pack = Constants.imagesPacks[imagesPackName];
+    const tileVariants: { [tileType: string]: number } = Constants.imagesPackTiles[imagesPackName];
+    const variants = tileVariants[tileType];
+    if (!variants) return `${pack}${tileType}.png`;
+
+    const seed = Math.imul(x, 0x9e3779b1) ^ Math.imul(y, 0x85ebca77) ^ Math.imul(gameId ?? 0, 0xc2b2ae35);
+    return `${pack}${getTileVariants(tileType, variants)[mixBits(seed) % variants]}.png`;
 };

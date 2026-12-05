@@ -28,7 +28,7 @@ import {
 } from '../types/gameSaga';
 import { ScreenSizes, TeamScores } from './gameSlice.types';
 import { Constants, ImageGroupsIds, ImagesPacksIds } from '/app/constants';
-import { debugLog, getVersionsImage } from '/app/global';
+import { debugLog, getTileImage } from '/app/global';
 import { PlayerTypes } from '/common/constants';
 
 const getTeamColors = (userSettings: BrowserStorage) =>
@@ -98,18 +98,19 @@ export const gameSlice = createSlice({
         initMap: (state, action: PayloadAction<GameMapResponse>) => {
             const map = [];
             let j = 0;
-            const customTilesConfig: { [index: string]: number } =
-                Constants.imagesPackTiles[state.userSettings.imagesPackName];
             for (let i = 0; i < action.payload.height; i++) {
                 const row: FieldState[] = [];
                 for (let col = 0; col < action.payload.width; col++) {
                     const change = action.payload.changes[j];
                     row.push({
                         tileType: change.tileType,
-                        image:
-                            Constants.imagesPacks[state.userSettings.imagesPackName] +
-                            getVersionsImage(customTilesConfig, change.tileType) +
-                            '.png',
+                        image: getTileImage(
+                            state.userSettings.imagesPackName,
+                            change.tileType,
+                            col,
+                            i,
+                            state.gameSettings.gameId,
+                        ),
                         rotate: change.rotate,
                         initialCoins: change.initialCoins,
                         initialBigCoins: change.initialBigCoins,
@@ -124,14 +125,15 @@ export const gameSlice = createSlice({
             state.fields = map;
         },
         refreshMap: (state) => {
-            const customTilesConfig: { [index: string]: number } =
-                Constants.imagesPackTiles[state.userSettings.imagesPackName];
-            state.fields.map((col) => {
-                col.map((it) => {
-                    it.image =
-                        Constants.imagesPacks[state.userSettings.imagesPackName] +
-                        getVersionsImage(customTilesConfig, it.tileType) +
-                        '.png';
+            state.fields.forEach((row, y) => {
+                row.forEach((it, x) => {
+                    it.image = getTileImage(
+                        state.userSettings.imagesPackName,
+                        it.tileType,
+                        x,
+                        y,
+                        state.gameSettings.gameId,
+                    );
                 });
             });
         },
@@ -582,8 +584,6 @@ export const gameSlice = createSlice({
             }
         },
         applyChanges: (state, action: PayloadAction<CellDiffResponse[]>) => {
-            const customTilesConfig: { [index: string]: number } =
-                Constants.imagesPackTiles[state.userSettings.imagesPackName];
             action.payload.forEach((it) => {
                 const cell = state.fields[it.y][it.x];
                 // тип клетки меняется при открытии и разломе - запоминаем,
@@ -591,10 +591,13 @@ export const gameSlice = createSlice({
                 cell.tileType = it.tileType;
                 cell.initialCoins = it.initialCoins;
                 cell.initialBigCoins = it.initialBigCoins;
-                const backgroundImageSrc =
-                    Constants.imagesPacks[state.userSettings.imagesPackName] +
-                    getVersionsImage(customTilesConfig, it.tileType) +
-                    '.png';
+                const backgroundImageSrc = getTileImage(
+                    state.userSettings.imagesPackName,
+                    it.tileType,
+                    it.x,
+                    it.y,
+                    state.gameSettings.gameId,
+                );
                 if (cell.image != backgroundImageSrc) {
                     cell.image = backgroundImageSrc;
                     cell.rotate = it.rotate;
