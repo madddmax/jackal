@@ -131,6 +131,10 @@ public class Game : ICompletable
             }
         }
 
+        // ход без доступных ходов пропускается, но такие ходы считаем подряд:
+        // два полных круга без ходов у всех команд - конца игры не миновать
+        _turnsWithoutMoves = result.AvailableMoves.Count > 0 ? 0 : _turnsWithoutMoves + 1;
+
         NeedSubTurnPirate = null;
         PrevSubTurnPosition = null;
 
@@ -442,6 +446,11 @@ public class Game : ICompletable
     public int LastActionTurnNumber { get; internal set; }
 
     /// <summary>
+    /// Сколько ходов подряд команды не могли сделать ход
+    /// </summary>
+    private int _turnsWithoutMoves;
+
+    /// <summary>
     /// ИД команды пиратов чей ход
     /// </summary>
     public int CurrentTeamId => TurnNumber % _players.Length;
@@ -650,10 +659,17 @@ public class Game : ICompletable
             return (true, "исследования карты");
         }
 
-        // закончились пираты
-        if (Board.AllPirates.All(p => p.IsDisable))
+        // закончились пираты: все застряли в пещерах или ловушках,
+        // при этом ни одна команда не может уйти из ловушки за бутылку рома
+        if (Board.AllPirates.All(p => p.IsDisable) && CanLeaveTrapWithRumBottle() == false)
         {
             return (true, "конца всех пиратов");
+        }
+
+        // два полных круга подряд ни одна команда не могла сделать ход
+        if (_turnsWithoutMoves >= 2 * _players.Length)
+        {
+            return (true, "отсутствия ходов");
         }
             
         // защита от яичинга (ходов без открытия клеток или переноса монет)
@@ -679,4 +695,14 @@ public class Game : ICompletable
 
         return 0;
     }
+
+    /// <summary>
+    /// Может ли какая-нибудь команда уйти из ловушки за бутылку рома -
+    /// условия те же, что при подготовке ходов за бутылку в GetAvailableMoves
+    /// </summary>
+    private bool CanLeaveTrapWithRumBottle() =>
+        Board.Teams.Any(team => team.RumBottles > 0 &&
+                                team.Pirates.Any(p => p.IsInTrap &&
+                                                      p.Type != PirateType.Friday &&
+                                                      p is not { Type: PirateType.Missioner, IsFallen: false }));
 }

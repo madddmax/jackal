@@ -409,6 +409,215 @@ public class GameOverTests
     }
 
     [Fact]
+    public void TwoPlayersSingleHole_AllPiratesInHole_ReturnGameOverByAllPiratesEnd()
+    {
+        // Arrange - пещера в центре, у первой команды есть бутылка рома
+        var map = new FixedMapGenerator([], []);
+        map.SetTile(new Position(2, 2), TileParams.Hole());
+        var game = CreateTwoPlayersGame(map);
+        game.Board.Teams[0].RumBottles = 1;
+
+        // Act - высадка обеих команд с кораблей
+        game.SetMoveAndTurn(2, 1);
+        game.SetMoveAndTurn(2, 3);
+
+        // первый пират заходит в пещеру и застревает
+        game.SetMoveAndTurn(2, 2);
+
+        var isGameOverAfterFirstPirate = game.IsGameOver;
+
+        // второй пират заходит в ту же пещеру
+        game.SetMoveAndTurn(2, 2);
+
+        // Assert - пока в пещере не все пираты, конца игры нет
+        Assert.False(isGameOverAfterFirstPirate);
+
+        // все пираты застряли в единственной открытой пещере = конец игры, ром из пещеры не помогает
+        Assert.True(game.IsGameOver);
+        Assert.Equal("Победа дружбы путём конца всех пиратов!", game.GameMessage);
+        Assert.Equal(4, game.TurnNumber);
+        Assert.All(game.Board.AllPirates, pirate => Assert.True(pirate.IsInHole));
+    }
+    
+    [Fact]
+    public void TwoPlayersSingleHole_OwnPirateInHole_TurnIsPassedToAnotherPlayer_ReturnNoGameOver()
+    {
+        // Arrange - пещера в центре
+        var map = new FixedMapGenerator([], []);
+        map.SetTile(new Position(2, 2), TileParams.Hole());
+        var game = CreateTwoPlayersGame(map);
+
+        // Act - высадка обеих команд, первый пират застревает в пещере
+        game.SetMoveAndTurn(2, 1);
+        game.SetMoveAndTurn(2, 3);
+        game.SetMoveAndTurn(2, 2);
+
+        // второй пират уходит в сторону
+        game.SetMoveAndTurn(1, 2);
+
+        // ход первой команды без доступных ходов пропускается
+        var ownTeamMoves = game.GetAvailableMoves();
+        game.Turn();
+        var turnNumberAfterSkip = game.TurnNumber;
+        var currentPlayerIndexAfterSkip = game.CurrentPlayerIndex;
+
+        // второй пират ходит снова
+        game.SetMoveAndTurn(2, 1);
+
+        // Assert - конца игры нет, очередь перешла ко второму игроку и вернулась к первому,
+        // пират первой команды остался в пещере
+        Assert.Empty(ownTeamMoves);
+        Assert.False(game.IsGameOver);
+        Assert.Equal(5, turnNumberAfterSkip);
+        Assert.Equal(1, currentPlayerIndexAfterSkip);
+        Assert.Equal(6, game.TurnNumber);
+        Assert.Equal(0, game.CurrentPlayerIndex);
+        var ownPirate = game.Board.Teams[0].Pirates.Single();
+        Assert.Equal(new TilePosition(2, 2), ownPirate.Position);
+        Assert.True(ownPirate.IsInHole);
+    }
+    
+    [Fact]
+    public void TwoPlayersNoMoves_FourTurnsWithoutMoves_ReturnGameOverByNoMoves()
+    {
+        // Arrange - у каждой команды один пират на открытой клетке, все соседи которой вода:
+        // ходов нет, но никто не застрял в пещере или ловушке
+        const int mapSize = 7;
+        var map = new FixedMapGenerator([], []);
+        IPlayer[] players = [new HumanPlayer(1, "First player"), new HumanPlayer(2, "Second player")];
+        var game = new Game(new GameRequest(mapSize, map, players));
+
+        // убираем пиратов с кораблей
+        foreach (var pirate in game.Board.AllPirates)
+        {
+            game.KillPirate(pirate);
+        }
+
+        // полоса воды y=2..4 с двумя отрезанными водой клетками (2,3) и (4,3)
+        for (var x = 1; x <= mapSize - 2; x++)
+        {
+            for (var y = 2; y <= 4; y++)
+            {
+                var position = new Position(x, y);
+                if (y != 3 || x % 2 == 1)
+                {
+                    map.SetTile(position, TileParams.Water(x, y));
+                }
+
+                game.Board.OpenTile(position);
+            }
+        }
+
+        // по одному пирату на отрезанные клетки
+        game.AddPirate(0, new TilePosition(2, 3), PirateType.Usual);
+        game.AddPirate(1, new TilePosition(4, 3), PirateType.Usual);
+
+        // Act - три хода подряд ни одна команда не может походить
+        for (var turn = 0; turn < 3; turn++)
+        {
+            game.Turn();
+        }
+
+        var isGameOverAfterThreeTurns = game.IsGameOver;
+
+        // четвертый ход подряд без ходов - два полных круга
+        game.Turn();
+
+        // Assert - полтора круга без ходов - конца игры еще нет
+        Assert.False(isGameOverAfterThreeTurns);
+        Assert.All(game.Board.AllPirates, pirate => Assert.False(pirate.IsDisable));
+
+        // два полных круга без ходов = конец игры
+        Assert.True(game.IsGameOver);
+        Assert.Equal("Победа дружбы путём отсутствия ходов!", game.GameMessage);
+        Assert.Equal(4, game.TurnNumber);
+    }
+    
+    [Fact]
+    public void TwoPlayersHoleAndRumBarrel_OneRoundWithoutMoves_ReturnNoGameOver()
+    {
+        // Arrange - пещера в центре, бочка с ромом на месте высадки второй команды
+        var map = new FixedMapGenerator([], []);
+        map.SetTile(new Position(2, 2), TileParams.Hole());
+        map.SetTile(new Position(2, 3), TileParams.RumBarrel());
+        var game = CreateTwoPlayersGame(map);
+
+        // Act - высадка обеих команд, второй пират напился
+        game.SetMoveAndTurn(2, 1);
+        game.SetMoveAndTurn(2, 3);
+
+        // первый пират застревает в пещере
+        game.SetMoveAndTurn(2, 2);
+
+        // вторая команда пропускает ход - пират пьян, затем первая - пират в пещере
+        game.Turn();
+        game.Turn();
+
+        // Assert - один полный круг без ходов - конца игры нет, второй пират протрезвел и может ходить
+        Assert.False(game.IsGameOver);
+        Assert.Equal(5, game.TurnNumber);
+        var moves = game.GetAvailableMoves();
+        Assert.NotEmpty(moves);
+        Assert.All(moves, move => Assert.False(move.WithRumBottle));
+    }
+    
+    [Fact]
+    public void TwoPlayersAllPiratesInTraps_TeamHasRum_ReturnNoGameOver()
+    {
+        // Arrange - ловушки на местах высадки обеих команд, у первой команды бутылка рома
+        var map = new FixedMapGenerator([], []);
+        map.SetTile(new Position(2, 1), TileParams.Trap());
+        map.SetTile(new Position(2, 3), TileParams.Trap());
+        var game = CreateTwoPlayersGame(map);
+        game.Board.Teams[0].RumBottles = 1;
+
+        // Act - обе команды высаживаются в ловушки
+        game.SetMoveAndTurn(2, 1);
+        game.SetMoveAndTurn(2, 3);
+
+        var isGameOverAfterLanding = game.IsGameOver;
+        var allPiratesInTrapsAfterLanding = game.Board.AllPirates.All(pirate => pirate.IsInTrap);
+        var movesAfterLanding = game.GetAvailableMoves();
+
+        // первый пират уходит из ловушки за бутылку
+        game.SetMoveAndTurn(2, 2);
+
+        // Assert - конца игры нет: первая команда может уйти из ловушки только за бутылку
+        Assert.True(allPiratesInTrapsAfterLanding);
+        Assert.False(isGameOverAfterLanding);
+        Assert.NotEmpty(movesAfterLanding);
+        Assert.All(movesAfterLanding, move => Assert.True(move.WithRumBottle));
+
+        // бутылка потрачена, пират свободен
+        Assert.False(game.IsGameOver);
+        var ownPirate = game.Board.Teams[0].Pirates.Single();
+        Assert.Equal(new TilePosition(2, 2), ownPirate.Position);
+        Assert.False(ownPirate.IsInTrap);
+        Assert.Equal(0, game.Board.Teams[0].RumBottles);
+        Assert.Equal(3, game.TurnNumber);
+    }
+    
+    [Fact]
+    public void TwoPlayersAllPiratesInTraps_NoRum_ReturnGameOverByAllPiratesEnd()
+    {
+        // Arrange - ловушки на местах высадки обеих команд, рома ни у кого нет
+        var map = new FixedMapGenerator([], []);
+        map.SetTile(new Position(2, 1), TileParams.Trap());
+        map.SetTile(new Position(2, 3), TileParams.Trap());
+        var game = CreateTwoPlayersGame(map);
+
+        // Act - обе команды высаживаются в ловушки
+        game.SetMoveAndTurn(2, 1);
+        game.SetMoveAndTurn(2, 3);
+
+        // Assert - все пираты застряли в ловушках, уйти некуда = конец игры
+        Assert.All(game.Board.AllPirates, pirate => Assert.True(pirate.IsInTrap));
+        Assert.True(game.IsGameOver);
+        Assert.Equal("Победа дружбы путём конца всех пиратов!", game.GameMessage);
+        Assert.Equal(2, game.TurnNumber);
+    }
+    
+    [Fact]
     public void ImbalancePack_BotsPlayFullGame_GameIsOver()
     {
         // Arrange - партия ботов на несбалансированном наборе, на карте по несколько Пятниц и миссионеров
@@ -449,4 +658,10 @@ public class GameOverTests
         }
         return count;
     }
+
+    /// <summary>
+    /// Игра двух игроков, по одному пирату в команде
+    /// </summary>
+    private static TestGame CreateTwoPlayersGame(IMapGenerator map) =>
+        new(map, players: [new HumanPlayer(1, "First player"), new HumanPlayer(2, "Second player")]);
 }
