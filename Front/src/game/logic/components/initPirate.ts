@@ -1,10 +1,13 @@
 import { TeamGroup } from '../gameLogic.types';
+import { pirateIdentities } from './pirateIdentities';
 import { Constants, ImageGroupsIds } from '/app/constants';
 import { getAnotherRandomValue } from '/app/global';
-import { PirateIdentity } from '/common/types/common';
+import { PirateIdentity, PiratePhotoIdentity } from '/common/types/common';
 
 export interface InitPiratesPhotoProps {
     girlType: string;
+    // идентификатор пирата: по нему выбранная картинка запоминается на всю партию
+    pirateId: string;
     allGirls?: GamePirateInitiation[];
     teamId: number;
     imageGroupId: ImageGroupsIds;
@@ -21,8 +24,24 @@ export interface InitPirateDto {
     description?: string;
 }
 
+// картинку пирату выбираем один раз за партию, пока не менялся набор картинок команды
+const getPiratePhoto = (
+    pirateId: string,
+    imageGroupId: ImageGroupsIds,
+    photos: PirateIdentity[],
+    except: number[],
+): PiratePhotoIdentity => {
+    const known = pirateIdentities.get(pirateId, imageGroupId);
+    if (known) return known;
+
+    const photo = getAnotherRandomValue(photos, except);
+    pirateIdentities.set(pirateId, imageGroupId, photo);
+    return photo;
+};
+
 export const InitPirate = ({
     girlType,
+    pirateId,
     allGirls,
     teamId,
     imageGroupId,
@@ -31,7 +50,9 @@ export const InitPirate = ({
     isFallen,
 }: InitPiratesPhotoProps): InitPirateDto => {
     if (girlType == Constants.pirateTypes.BenGunn) {
-        const pnumber = getAnotherRandomValue(
+        const pnumber = getPiratePhoto(
+            pirateId,
+            imageGroupId,
             gannPhotos ?? Constants.gannPhotos,
             allGirls
                 ?.filter((pr) => pr.type == Constants.pirateTypes.BenGunn && pr.photoId > 0)
@@ -45,7 +66,7 @@ export const InitPirate = ({
             description: girl.description,
         };
     } else if (girlType == Constants.pirateTypes.Friday) {
-        const pnumber = getAnotherRandomValue(Constants.fridayPhotos, []);
+        const pnumber = getPiratePhoto(pirateId, imageGroupId, Constants.fridayPhotos, []);
         const girl = Constants.fridayPhotos[pnumber.type - 1] as PirateIdentity;
         return {
             photo: `commonfridays/friday_${pnumber.origin}.jpg`,
@@ -54,7 +75,7 @@ export const InitPirate = ({
             description: girl.description,
         };
     } else if (girlType == Constants.pirateTypes.Missioner) {
-        const pnumber = getAnotherRandomValue(Constants.missionerPhotos, []);
+        const pnumber = getPiratePhoto(pirateId, imageGroupId, Constants.missionerPhotos, []);
         const girl = Constants.missionerPhotos[pnumber.type - 1] as PirateIdentity;
         // спившийся миссионер - жёлудь с бутылкой рома
         return {
@@ -64,7 +85,9 @@ export const InitPirate = ({
             description: girl.description,
         };
     } else {
-        const pnumber = getAnotherRandomValue(
+        const pnumber = getPiratePhoto(
+            pirateId,
+            imageGroupId,
             teamGroup.photos,
             allGirls
                 ?.filter((pr) => pr.teamId == teamId && pr.type == Constants.pirateTypes.Usual && pr.photoId > 0)

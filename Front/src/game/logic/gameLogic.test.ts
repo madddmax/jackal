@@ -955,9 +955,10 @@ describe('InitPirates tests', () => {
                 type: Constants.pirateTypes.BenGunn,
             },
         ];
-        girls.forEach((it) => {
+        girls.forEach((it, idx) => {
             const initPhoto = InitPirate({
                 girlType: it.type,
+                pirateId: `pirate-${idx}`,
                 allGirls: girls,
                 teamId: 1,
                 imageGroupId: ImageGroupsIds.anime,
@@ -971,6 +972,7 @@ describe('InitPirates tests', () => {
             teamId: 1,
             photoId: InitPirate({
                 girlType: Constants.pirateTypes.BenGunn,
+                pirateId: 'new-ben-gunn',
                 allGirls: girls,
                 teamId: 1,
                 imageGroupId: ImageGroupsIds.anime,
@@ -984,6 +986,7 @@ describe('InitPirates tests', () => {
             teamId: 1,
             photoId: InitPirate({
                 girlType: Constants.pirateTypes.Usual,
+                pirateId: 'new-pirate',
                 allGirls: girls,
                 teamId: 1,
                 imageGroupId: ImageGroupsIds.anime,
@@ -1007,6 +1010,7 @@ describe('InitPirates tests', () => {
     test('Пятница получает фото Белки', () => {
         const initPhoto = InitPirate({
             girlType: Constants.pirateTypes.Friday,
+            pirateId: 'friday',
             teamId: 1,
             imageGroupId: ImageGroupsIds.anime,
             teamGroup: {
@@ -1023,6 +1027,7 @@ describe('InitPirates tests', () => {
     test('Миссионер получает фото Жёлудя', () => {
         const initPhoto = InitPirate({
             girlType: Constants.pirateTypes.Missioner,
+            pirateId: 'missioner',
             teamId: 1,
             imageGroupId: ImageGroupsIds.anime,
             teamGroup: {
@@ -1039,6 +1044,7 @@ describe('InitPirates tests', () => {
     test('спившийся Миссионер получает фото жёлудя с бутылкой рома', () => {
         const initPhoto = InitPirate({
             girlType: Constants.pirateTypes.Missioner,
+            pirateId: 'fallen-missioner',
             teamId: 1,
             imageGroupId: ImageGroupsIds.anime,
             teamGroup: {

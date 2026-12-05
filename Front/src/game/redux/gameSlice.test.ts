@@ -1,4 +1,5 @@
 import { girlsMap, hasFreeMoney } from '../logic/gameLogic';
+import { pirateIdentities } from '../logic/components/pirateIdentities';
 import { GameState, TeamState } from '../types';
 import { GameMapResponse, GameStartResponse, GameTeamResponse, GameTurnResponse } from '../types/gameSaga';
 import reducer, {
@@ -1480,6 +1481,13 @@ describe('загрузка партии', () => {
 
     const gameId = 77;
 
+    // выбор картинок помнится по партии - каждая проверка начинает с чистого выбора
+    beforeEach(() => pirateIdentities.init(undefined));
+    afterEach(() => {
+        jest.restoreAllMocks();
+        delete (globalThis as unknown as { localStorage?: unknown }).localStorage;
+    });
+
     const getMove = (moveNum: number, to: { x: number; y: number }, flags: Partial<GameMove> = {}): GameMove => ({
         moveNum,
         from: { pirateIds: ['200'], level: 0, x: 2, y: 4 },
@@ -1575,5 +1583,85 @@ describe('загрузка партии', () => {
 
         expect(result.teams.find((it) => it.id === testTeamId)?.activePirate).toEqual('200');
         expect(result.fields[3][2].availableMoves).toEqual([expect.objectContaining({ num: 0 })]);
+    });
+
+    // выбранные картинки: идентификатор пирата - картинка, имя и описание
+    const identities = (state: GameState) =>
+        state.pirates!.map((it) => ({ id: it.id, photo: it.photo, name: it.name, description: it.description }));
+
+    // у пользователя два пирата: первый всегда получает первую картинку, второй - случайную
+    const getTwoPiratesLoadData = (): GameStartResponse => ({
+        ...getLoadData(),
+        pirates: getPirates([
+            { id: '200', teamId: testTeamId, position: { level: 0, x: 2, y: 4 } },
+            { id: '201', teamId: testTeamId, position: { level: 0, x: 1, y: 4 } },
+        ]),
+    });
+
+    // jest работает в node без localStorage - подставляем хранилище в памяти
+    const fakeLocalStorage = () => {
+        const items = new Map<string, string>();
+        Object.defineProperty(globalThis, 'localStorage', {
+            configurable: true,
+            value: {
+                getItem: (key: string) => items.get(key) ?? null,
+                setItem: (key: string, value: string) => items.set(key, value),
+            },
+        });
+    };
+
+    test('При повторной загрузке той же партии картинки и имена пиратов остаются прежними', () => {
+        const random = jest.spyOn(Math, 'random').mockReturnValue(0.5);
+        const first = loadGame(getState([]), getTwoPiratesLoadData());
+        // другой случайный выбор дал бы второму пирату другую картинку
+        expect(first.pirates!.find((it) => it.id == '201')?.photoId).toEqual(4);
+        random.mockReturnValue(0.99);
+
+        const second = loadGame(getState([]), getTwoPiratesLoadData());
+
+        expect(identities(second)).toEqual(identities(first));
+    });
+
+    test('Выбор картинок переживает обновление страницы', () => {
+        fakeLocalStorage();
+        const random = jest.spyOn(Math, 'random').mockReturnValue(0.5);
+        const first = loadGame(getState([]), getTwoPiratesLoadData());
+        // страница обновилась: память страницы пуста, выбор берётся из localStorage
+        pirateIdentities.init(undefined);
+        random.mockReturnValue(0.99);
+
+        const second = loadGame(getState([]), getTwoPiratesLoadData());
+
+        expect(identities(second)).toEqual(identities(first));
+    });
+
+    test('В другой партии картинки выбираются заново', () => {
+        const random = jest.spyOn(Math, 'random').mockReturnValue(0.5);
+        loadGame(getState([]), getTwoPiratesLoadData());
+        random.mockReturnValue(0.99);
+
+        const other = loadGame(getState([]), { ...getTwoPiratesLoadData(), gameId: gameId + 1 });
+
+        expect(other.pirates!.find((it) => it.id == '201')?.photoId).toEqual(6);
+    });
+
+    test('Новый пират не занимает картинку, выбранную раньше другому пирату', () => {
+        const random = jest.spyOn(Math, 'random').mockReturnValue(0.5);
+        loadGame(getState([]), getLoadData());
+        // в перезагруженной партии перед старым пиратом команды появился новый
+        const data = getLoadData();
+        data.pirates = getPirates([
+            { id: '100', teamId: 5, position: { level: 0, x: 2, y: 0 } },
+            { id: '201', teamId: testTeamId, position: { level: 0, x: 1, y: 4 } },
+            { id: '200', teamId: testTeamId, position: { level: 0, x: 2, y: 4 } },
+        ]);
+        // без учёта занятых новый пират получил бы первую картинку
+        random.mockReturnValue(0.99);
+
+        const reloaded = loadGame(getState([]), data);
+
+        // старому пирату остаётся его первая картинка, новый получает свободную
+        expect(reloaded.pirates!.find((it) => it.id == '200')?.photoId).toEqual(1);
+        expect(reloaded.pirates!.find((it) => it.id == '201')?.photoId).toEqual(6);
     });
 });

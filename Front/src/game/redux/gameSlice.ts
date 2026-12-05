@@ -2,6 +2,7 @@ import { PayloadAction, createSlice, current } from '@reduxjs/toolkit';
 import { memoize } from 'proxy-memoize';
 
 import { InitPirate } from '../logic/components/initPirate';
+import { pirateIdentities } from '../logic/components/pirateIdentities';
 import { constructGameLevel, girlsMap } from '../logic/gameLogic';
 import {
     BrowserStorage,
@@ -85,6 +86,8 @@ export const gameSlice = createSlice({
 
             gameSlice.caseReducers.initMap(state, initMap(action.payload.map));
             gameSlice.caseReducers.initTeams(state, initTeams(action.payload.teams));
+            // выбранные картинки пиратов помнятся по партии: при перезагрузке партии они останутся прежними
+            pirateIdentities.init(action.payload.gameId);
             gameSlice.caseReducers.initPhotos(state);
             gameSlice.caseReducers.initSizes(
                 state,
@@ -150,6 +153,14 @@ export const gameSlice = createSlice({
             state.currentHumanTeamId = action.payload.find((it) => it.isCurrentUser)?.id ?? 0;
         },
         initPhotos: (state) => {
+            // выбранные раньше в этой партии картинки возвращаем до выбора новых:
+            // иначе новый пират мог бы занять картинку пирата, до которого очередь ещё не дошла
+            state.pirates?.forEach((it) => {
+                const team = state.teams.find((tm) => tm.id == it.teamId);
+                const known = team && pirateIdentities.get(it.id, team.imageGroupId);
+                if (known) it.photoId = known.type;
+            });
+
             state.teams.forEach((team) => {
                 gameSlice.caseReducers.initTeamPhotos(state, initTeamPhotos(team.id));
             });
@@ -170,6 +181,7 @@ export const gameSlice = createSlice({
                     .forEach((it) => {
                         const newGirl = InitPirate({
                             girlType: it.type,
+                            pirateId: it.id,
                             allGirls: state.pirates,
                             teamId: it.teamId,
                             imageGroupId: team.imageGroupId,
@@ -453,6 +465,7 @@ export const gameSlice = createSlice({
                 } else if (it.isAlive === true) {
                     const newGirl = InitPirate({
                         girlType: it.type,
+                        pirateId: it.id,
                         allGirls: state.pirates,
                         teamId: it.teamId,
                         imageGroupId: team.imageGroupId,
@@ -498,6 +511,7 @@ export const gameSlice = createSlice({
                         pirate.isFallen = true;
                         pirate.photo = InitPirate({
                             girlType: pirate.type,
+                            pirateId: pirate.id,
                             allGirls: state.pirates,
                             teamId: it.teamId,
                             imageGroupId: team.imageGroupId,
