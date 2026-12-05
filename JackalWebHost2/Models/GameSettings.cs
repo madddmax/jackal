@@ -31,7 +31,7 @@ public class GameSettings
     public GameModeType? GameMode { get; set; }
     
     /// <summary>
-    /// Стартовое количество пиратов у игрока
+    /// Стартовое количество пиратов у игрока: 1, 2 или 3; если не задано - 3
     /// </summary>
     public int? PiratesPerPlayer { get; set; }
 }

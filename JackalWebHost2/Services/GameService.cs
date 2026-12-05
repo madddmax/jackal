@@ -96,6 +96,12 @@ public class GameService : IGameService
         // );
 
         var gameMode = gameSettings.GameMode ?? GameModeType.FreeForAll;
+        // стартовое число пиратов: 1, 2 или 3 - воскрешение доступно, пока у команды меньше трёх обычных пиратов
+        if (gameSettings.PiratesPerPlayer is not (null or 1 or 2 or 3))
+        {
+            throw new InvalidPiratesPerPlayerException();
+        }
+
         var piratesPerPlayer = gameSettings.PiratesPerPlayer ?? 3;
         var gameRequest = new GameRequest(mapSize, mapGenerator, gamePlayers, gameMode, piratesPerPlayer);
         var game = new Game(gameRequest);
