@@ -3,6 +3,7 @@ using Jackal.Core.MapGenerator;
 using Jackal.Core.Players;
 using JackalWebHost2.Data.Interfaces;
 using JackalWebHost2.Exceptions;
+using JackalWebHost2.Interfaces;
 using JackalWebHost2.Models;
 using JackalWebHost2.Models.Player;
 
@@ -14,17 +15,20 @@ public class GameService : IGameService
     private readonly IGameRepository _gameRepository;
     private readonly IUserRepository _userRepository;
     private readonly IDrawService _drawService;
+    private readonly ISecretMapsService _secretMapsService;
     
     public GameService(
         IStateRepository<Game> gameStateRepository, 
         IGameRepository gameRepository,
         IUserRepository userRepository,
-        IDrawService drawService)
+        IDrawService drawService,
+        ISecretMapsService secretMapsService)
     {
         _gameStateRepository = gameStateRepository;
         _gameRepository = gameRepository;
         _userRepository = userRepository;
         _drawService = drawService;
+        _secretMapsService = secretMapsService;
     }
     
     public async Task<LoadGameResult> LoadGame(long userId, long gameId)
@@ -34,6 +38,10 @@ public class GameService : IGameService
         {
             throw new GameNotFoundException();
         }
+
+        // номер секретной карты скрыт до конца партии: клиенту отдаём код secret-N
+        string? secretMapId = null;
+        var isMapHidden = !game.IsGameOver && _secretMapsService.TryGet(gameId, out secretMapId);
         
         var map = _drawService.Map(game.Board);
 
@@ -50,7 +58,8 @@ public class GameService : IGameService
             TilesPackName = game.Board.Generator.TilesPackName,
             Pirates = pirateChanges,
             Map = map,
-            MapId = game.Board.Generator.MapId,
+            MapId = isMapHidden ? null : game.Board.Generator.MapId,
+            SecretMapId = isMapHidden ? secretMapId : null,
             Statistics = _drawService.GetStatistics(game),
             Teams = game.Board.Teams.Select(team => new DrawTeam(team)).ToList(),
             TeamScores = game.Board.Teams.Select(team => new TeamScore(team)).ToList(),
@@ -83,6 +92,12 @@ public class GameService : IGameService
                 PlayerType.Robot2 => new EasyPlayer(),
                 _ => throw new PlayerNotFoundException()
             };
+        }
+
+        // код секретной карты действует только в своей публичной игре: хаб заменяет его номером до вызова
+        if (gameSettings.SecretMapId != null)
+        {
+            throw new SecretMapNotFoundException();
         }
 
         gameSettings.MapId ??= new Random().Next();
@@ -157,6 +172,8 @@ public class GameService : IGameService
                 Changes = [],
                 Statistics = _drawService.GetStatistics(game),
                 TeamScores = game.Board.Teams.Select(team => new TeamScore(team)).ToList(),
+                // номер секретной карты раскрыт с концом партии
+                MapId = game.Board.Generator.MapId,
                 Moves = []
             };
         }
@@ -193,6 +210,7 @@ public class GameService : IGameService
         if (game.IsGameOver)
         {
             game.Board.ShowUnknownTiles();
+            _secretMapsService.Remove(request.GameId);
         }
 
         await _gameRepository.UpdateGame(request.GameId, game);
@@ -205,6 +223,8 @@ public class GameService : IGameService
             Changes = _drawService.GetTileChanges(game.Board, prevBoard),
             Statistics = _drawService.GetStatistics(game),
             TeamScores = game.Board.Teams.Select(team => new TeamScore(team)).ToList(),
+            // номер секретной карты раскрыт с концом партии
+            MapId = game.IsGameOver ? game.Board.Generator.MapId : null,
             Moves = game.CurrentPlayer is HumanPlayer
                 ? _drawService.GetAvailableMoves(game)
                 : []

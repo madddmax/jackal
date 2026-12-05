@@ -1467,6 +1467,27 @@ describe('применение хода из очереди анимации', (
         expect(result.fields[2][2].availableMoves).toHaveLength(0);
     });
 
+    // состояние после редьюсера заморожено: код секретной карты задаём в его копии
+    const getSecretMapState = (): GameState => {
+        const state = getInitialState();
+        return { ...state, gameSettings: { ...state.gameSettings, mapId: 'secret-77-1' } };
+    };
+
+    test('Конец игры: номер секретной карты заменяет её код', () => {
+        const result = reducer(
+            getSecretMapState(),
+            applyTurnChanges({ gameId, data: { ...getTurn({ isGameOver: true }), mapId: 1731500548 } }),
+        );
+
+        expect(result.gameSettings.mapId).toBe(1731500548);
+    });
+
+    test('Пока партия не окончена, код секретной карты не меняется', () => {
+        const result = reducer(getSecretMapState(), applyTurnChanges({ gameId, data: getTurn() }));
+
+        expect(result.gameSettings.mapId).toBe('secret-77-1');
+    });
+
     test('Пока партия не загружена, ход не применяется', () => {
         const initialState = getInitialState(false);
 
@@ -1574,6 +1595,18 @@ describe('загрузка партии', () => {
 
         expect(result.stat?.isCurrentUsersMove).toBeFalsy();
         expect(result.currentHumanTeamId).toEqual(testTeamId);
+    });
+
+    test('Код секретной карты показывается вместо номера до конца партии', () => {
+        const previous = getState([]);
+        previous.gameSettings.mapId = 'secret-77-1';
+
+        const running = loadGame(previous, { ...getLoadData(), mapId: undefined, secretMapId: 'secret-77-2' });
+        expect(running.gameSettings.mapId).toBe('secret-77-2');
+
+        // оконченная партия загружается с номером карты
+        const finished = loadGame(running, getLoadData({ isGameOver: true }));
+        expect(finished.gameSettings.mapId).toBe(1);
     });
 
     test('При выключенном автовыборе персонажа после загрузки выбирается пират с ходами', () => {

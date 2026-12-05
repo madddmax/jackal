@@ -13,8 +13,16 @@ public class LoadGameResult
     public List<PirateChange> Pirates { get; init; }
     
     public DrawMap Map { get; init; }
-    
-    public int MapId { get; init; }
+
+    /// <summary>
+    /// Номер карты; null, пока секретная карта не раскрыта - тогда заполнен SecretMapId
+    /// </summary>
+    public int? MapId { get; init; }
+
+    /// <summary>
+    /// Код секретной карты, пока партия не окончена
+    /// </summary>
+    public string? SecretMapId { get; init; }
     
     public GameStatistics Statistics { get; init; }
     

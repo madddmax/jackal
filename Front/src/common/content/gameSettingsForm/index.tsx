@@ -17,6 +17,8 @@ export interface GameSettingsFormProps {
     isEditGroupsOnly?: boolean;
     gameSettingsData: GameSettingsFormData;
     setGameSettingsData: (data: GameSettingsFormData) => void;
+    // задать секретную карту: номер карты знает только сервер, каждое обращение задаёт новую карту
+    onSecretMap?: () => void;
     children: React.ReactElement;
 }
 
@@ -27,6 +29,7 @@ const GameSettingsForm = ({
     isEditGroupsOnly,
     gameSettingsData,
     setGameSettingsData,
+    onSecretMap,
     children,
 }: GameSettingsFormProps) => {
     const dispatch = useDispatch();
@@ -72,7 +75,7 @@ const GameSettingsForm = ({
         });
     };
 
-    const setMapId = (data: number) => {
+    const setMapId = (data: number | string) => {
         setGameSettingsData({
             ...gameSettingsData,
             mapId: data,
@@ -229,6 +232,11 @@ const GameSettingsForm = ({
                     <Button variant="outline-secondary" disabled={isEditGroupsOnly} onClick={changeMapId}>
                         Поменять
                     </Button>
+                    {onSecretMap && (
+                        <Button variant="outline-secondary" disabled={isEditGroupsOnly} onClick={onSecretMap}>
+                            Секрет
+                        </Button>
+                    )}
                 </InputGroup>
             </Form.Group>
             <Form.Group className="mb-3" controlId="formBasicCheckbox">

@@ -6,9 +6,10 @@ namespace JackalWebHost2.Controllers.Models.Map;
 public class CheckLandingRequest
 {
     /// <summary>
-    /// ИД карты, по нему генерируется расположение клеток
+    /// Номер карты, по нему генерируется расположение клеток;
+    /// или код секретной карты вида secret-N - номер такой карты знает только сервер
     /// </summary>
-    public int MapId { get; set; }
+    public string? MapId { get; set; }
         
     /// <summary>
     /// Размер стороны карты с учетом воды

@@ -61,7 +61,8 @@ const Newgame = () => {
                 mapSize: formData.mapSize,
                 players: formData.players.gamers.map((it) => it.type),
                 playersMode: formData.players.mode,
-                mapId: formData.isStoredMap ? formData.mapId : undefined,
+                // код секретной карты в настройках не запоминаем
+                mapId: formData.isStoredMap && typeof formData.mapId === 'number' ? formData.mapId : undefined,
                 tilesPackName: formData.tilesPackName,
             }),
         );

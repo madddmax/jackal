@@ -75,7 +75,8 @@ export const gameSlice = createSlice({
             state.gameSettings.gameId = action.payload.gameId;
             state.gameSettings.gameMode = action.payload.gameMode;
             state.gameSettings.tilesPackName = action.payload.tilesPackName;
-            state.gameSettings.mapId = action.payload.mapId;
+            // номер секретной карты скрыт: в ответе вместо него код карты
+            state.gameSettings.mapId = action.payload.mapId ?? action.payload.secretMapId;
             state.pirates = action.payload.pirates;
             state.lastMoves = [];
             state.includeMovesWithRum = false;
@@ -674,6 +675,10 @@ export const gameSlice = createSlice({
 
             if (data.stats.isGameOver) {
                 gameSlice.caseReducers.removeHumanMoves(state);
+                // номер секретной карты сервер присылает с последним ходом
+                if (data.mapId !== undefined) {
+                    state.gameSettings.mapId = data.mapId;
+                }
             }
         },
         setTilesPackNames: (state, action: PayloadAction<string[]>) => {

@@ -101,7 +101,9 @@ const convertToPlayers = (data: PlayersInfo): GamePlayer[] => {
 
 export const convertToSettings = (data: GameSettingsFormData): GameSettings => ({
     players: convertToPlayers(data.players),
-    mapId: data.mapId,
+    // секретная карта задаётся кодом вместо номера
+    mapId: typeof data.mapId === 'number' ? data.mapId : undefined,
+    secretMapId: typeof data.mapId === 'string' ? data.mapId : undefined,
     mapSize: data.mapSize,
     tilesPackName: data.tilesPackName,
     gameMode: data.players.mode == 8 ? Constants.gameModeTypes.TwoPlayersInTeam : Constants.gameModeTypes.FreeForAll,

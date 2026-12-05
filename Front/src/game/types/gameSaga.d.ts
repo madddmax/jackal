@@ -2,7 +2,10 @@ export interface GameStartResponse {
     gameId: number;
     gameMode?: string;
     tilesPackName: string;
-    mapId: number;
+    // номер карты; отсутствует, пока секретная карта не раскрыта
+    mapId?: number;
+    // код секретной карты, пока партия не окончена
+    secretMapId?: string;
     map: GameMapResponse;
     teams: GameTeamResponse[];
     pirates: GamePirate[];
@@ -20,6 +23,8 @@ export interface GameTurnResponse {
     moves: GameMove[];
     stats: GameStat;
     teamScores?: GameScore[];
+    // номер карты; приходит только с последним ходом партии - с ним раскрывается секретная карта
+    mapId?: number;
 }
 
 export interface GameMapResponse {

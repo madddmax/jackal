@@ -9,6 +9,11 @@ public class TurnGameResult
     public GameStatistics Statistics { get; init; }
     
     public List<TeamScore> TeamScores { get; set; }
+
+    /// <summary>
+    /// Номер карты; заполнен только в последнем ходе партии - с ним сервер раскрывает секретную карту
+    /// </summary>
+    public int? MapId { get; set; }
     
     public List<DrawMove> Moves { get; init; }
 }

@@ -23,7 +23,8 @@ export interface GameState {
 export interface GameStateSettings {
     gameId?: number;
     gameMode?: string;
-    mapId?: number;
+    // номер карты или код секретной карты, пока партия не окончена
+    mapId?: number | string;
     mapSize?: number;
     cellSize: number;
     pirateSize: number;

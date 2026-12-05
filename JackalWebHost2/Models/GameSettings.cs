@@ -14,6 +14,11 @@ public class GameSettings
     /// ИД карты, по нему генерируется расположение клеток
     /// </summary>
     public int? MapId { get; set; }
+
+    /// <summary>
+    /// Код секретной карты вида secret-N; если задан, MapId не используется - номер карты знает только сервер
+    /// </summary>
+    public string? SecretMapId { get; set; }
         
     /// <summary>
     /// Размер стороны карты с учетом воды

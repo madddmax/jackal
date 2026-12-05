@@ -17,4 +17,5 @@ public static class ErrorCodes
     public const string UserIsNotFound = "UserIsNotFound";
     public const string TeamIsNotFound = "TeamIsNotFound";
     public const string PlayerNotFound = "PlayerNotFound";
+    public const string SecretMapNotFound = "SecretMapNotFound";
 }
