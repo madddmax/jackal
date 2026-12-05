@@ -14,6 +14,7 @@ import {
     constructGameLevel,
     getCellActions,
     getCellImage,
+    getCellRotate,
     getLevelNumeral,
     getMoveVariantImage,
     getRumActionImage,
@@ -630,6 +631,52 @@ describe('CalcTooltipType tests', () => {
     });
 });
 
+describe('getCellRotate tests', () => {
+    const settings = getState([]).userSettings;
+
+    const getField = (tileType: string, rotate?: number): FieldState => ({
+        tileType,
+        rotate,
+        levels: [],
+        availableMoves: [],
+    });
+
+    test('Пещера всегда рисуется входом в правый верхний угол, каким бы ни был поворот с сервера', () => {
+        [0, 1, 2, 3].forEach((rotate) => {
+            expect(getCellRotate(getField('hole', rotate), settings)).toEqual(3);
+        });
+    });
+
+    test('Бочка с ромом не поворачивается только в космическом оформлении', () => {
+        // в остальных оформлениях - как прислал сервер
+        expect(getCellRotate(getField('rumbar', 2), settings)).toEqual(2);
+        expect(
+            getCellRotate(getField('rumbar', 2), { ...settings, imagesPackName: ImagesPacksIds.dendy_8_bit }),
+        ).toEqual(2);
+
+        const space = { ...settings, imagesPackName: ImagesPacksIds.space };
+        expect(getCellRotate(getField('rumbar', 2), space)).toEqual(0);
+        expect(getCellRotate(getField('rumbar', 0), space)).toEqual(0);
+    });
+
+    test('Карамба поворачивается только на 90°, чтобы надпись читалась', () => {
+        // 0° и 180° с сервера показываем без поворота, 90° и 270° - поворотом на 90°
+        [0, 2].forEach((rotate) => {
+            expect(getCellRotate(getField('caramba', rotate), settings)).toEqual(0);
+        });
+        [1, 3].forEach((rotate) => {
+            expect(getCellRotate(getField('caramba', rotate), settings)).toEqual(1);
+        });
+        expect(getCellRotate(getField('caramba'), settings)).toBeUndefined();
+    });
+
+    test('Остальные клетки рисуются с поворотом с сервера', () => {
+        expect(getCellRotate(getField('native', 1), settings)).toEqual(1);
+        expect(getCellRotate(getField('missioner', 3), settings)).toEqual(3);
+        expect(getCellRotate(getField('empty'), settings)).toBeUndefined();
+    });
+});
+
 describe('getCellActions tests', () => {
     // пират 100 стоит на клетке (2, 0): клетка получает заданный тип и ходы
     const getCellState = (
@@ -757,6 +804,37 @@ describe('getCellActions tests', () => {
         const buyState = getCellState(2, 2, [getAvailableMove(1, { isBuyTile: true })]);
         expect(getCellActions(buyState.state, 2, 2, buyState.field, true)).toEqual([
             expect.objectContaining({ move: expect.objectContaining({ num: 1 }), img: '/pictures/land_sale.png' }),
+        ]);
+    });
+
+    test('Выход за бутылку на пещеру - подсказка повёрнута как на карте', () => {
+        // пещера всегда рисуется входом в правый верхний угол, каким бы ни был поворот с сервера
+        const { state, field } = getCellState(2, 2, [getAvailableMove(1, { isRumBottle: true })], 'hole');
+        field.rotate = 1;
+
+        expect(getCellActions(state, 2, 2, field, true)).toEqual([
+            expect.objectContaining({ move: expect.objectContaining({ num: 1 }), img: field.image, rotate: 3 }),
+        ]);
+    });
+
+    test('Ход через бочку с ромом - подсказка как на карте: без поворота в космическом оформлении', () => {
+        // ход через промежуточную клетку с бочкой, повёрнутой на 180°
+        const { state, field } = getCellState(2, 2, [getAvailableMove(1, { prev: { x: 1, y: 1 } })]);
+        state.fields[1][1].tileType = 'rumbar';
+        state.fields[1][1].rotate = 2;
+
+        expect(getCellActions(state, 2, 2, field, false)).toEqual([
+            expect.objectContaining({
+                move: expect.objectContaining({ num: 1 }),
+                img: state.fields[1][1].image,
+                rotate: 2,
+            }),
+        ]);
+
+        // в космическом оформлении бочка не поворачивается - и в подсказке тоже
+        const space = { ...state, userSettings: { ...state.userSettings, imagesPackName: ImagesPacksIds.space } };
+        expect(getCellActions(space, 2, 2, field, false)).toEqual([
+            expect.objectContaining({ move: expect.objectContaining({ num: 1 }), rotate: 0 }),
         ]);
     });
 

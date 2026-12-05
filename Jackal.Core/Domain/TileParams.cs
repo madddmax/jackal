@@ -140,9 +140,9 @@ public class TileParams : IClonable<TileParams>
     public static TileParams FourArrowsDiagonal() => new(TileType.Arrow, ArrowsCodesHelper.FourArrowsDiagonal);
 
     /// <summary>
-    /// Дыра, задаём направление клетки чтобы пираты не закрывали изображение дыры
+    /// Дыра
     /// </summary>
-    public static TileParams Hole() => new(TileType.Hole) { Direction = DirectionType.Left };
+    public static TileParams Hole() => new(TileType.Hole);
     
     /// <summary>
     /// Форт

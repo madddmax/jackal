@@ -1110,22 +1110,22 @@ public class FridayTests
     }
 
     [Fact]
-    public void RandomMap_FridayTile_NotRotated()
+    public void RandomMap_FridayTile_Rotated()
     {
-        // Arrange - ищем карту, на которой выпала Пятница
+        // Arrange - направления клетки Пятницы на случайных картах
         const int mapSize = 13;
-        Tile? fridayTile = null;
-        for (var mapId = 1; mapId <= 200 && fridayTile == null; mapId++)
+        var directions = new List<DirectionType>();
+        for (var mapId = 1; mapId <= 200; mapId++)
         {
             var randomMap = new RandomMapGenerator(mapId, mapSize, TilesPackFactory.Extended);
-            fridayTile = GetAllLandPositions(mapSize)
+            directions.AddRange(GetAllLandPositions(mapSize)
                 .Select(randomMap.GetNext)
-                .FirstOrDefault(tile => tile.Type == TileType.Friday);
+                .Where(tile => tile.Type == TileType.Friday)
+                .Select(tile => tile.Direction));
         }
 
-        // Assert
-        Assert.NotNull(fridayTile);
-        Assert.Equal(DirectionType.Up, fridayTile.Direction);
+        // Assert - направление задаёт генератор случайно: встречаются все четыре поворота
+        Assert.Equal(4, directions.Distinct().Count());
     }
 
     [Fact]

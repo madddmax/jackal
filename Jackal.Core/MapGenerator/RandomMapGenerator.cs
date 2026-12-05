@@ -245,14 +245,9 @@ public class RandomMapGenerator : IMapGenerator
     {
         var tempDef = def.Clone();
         if (tempDef.Type != TileType.Spinning &&
-            tempDef.Type != TileType.Caramba &&
             tempDef.Type != TileType.Coin &&
             tempDef.Type != TileType.BigCoin &&
-            tempDef.Type != TileType.Ice &&
-            tempDef.Type != TileType.Hole &&
-            tempDef.Type != TileType.RumBarrel &&
-            tempDef.Type != TileType.Friday &&
-            tempDef.Type != TileType.Missioner)
+            tempDef.Type != TileType.Ice)
         {
             // клетки не указанные в условии - вращаем при отображении на карте
             tempDef.Direction = (DirectionType)_rand.Next(4);

@@ -1,7 +1,9 @@
 using System.Collections.Generic;
 using System.Linq;
+using Jackal.Core;
 using Jackal.Core.Domain;
 using Jackal.Core.MapGenerator;
+using Jackal.Core.MapGenerator.TilesPack;
 using Xunit;
 
 namespace Jackal.Tests2.TileTests;
@@ -721,5 +723,40 @@ public class HoleTests
         Assert.Null(game.Board.DeadPirates);
         Assert.Equal(0, game.Board.Map[new TilePosition(2, 1)].Coins);
         Assert.Equal(1, game.Board.Map[new TilePosition(2, 2)].Coins);
+    }
+
+    [Fact]
+    public void RandomMap_HoleTile_Rotated()
+    {
+        // Arrange - направления клеток пещеры на случайных картах
+        const int mapSize = 13;
+        var directions = new List<DirectionType>();
+        for (var mapId = 1; mapId <= 200; mapId++)
+        {
+            var randomMap = new RandomMapGenerator(mapId, mapSize, TilesPackFactory.Extended);
+            directions.AddRange(GetAllLandPositions(mapSize)
+                .Select(randomMap.GetNext)
+                .Where(tile => tile.Type == TileType.Hole)
+                .Select(tile => tile.Direction));
+        }
+
+        // Assert - направление задаёт генератор случайно: встречаются все четыре поворота
+        Assert.Equal(4, directions.Distinct().Count());
+    }
+
+    /// <summary>
+    /// Все клетки суши карты
+    /// </summary>
+    private static IEnumerable<Position> GetAllLandPositions(int mapSize)
+    {
+        for (var x = 1; x <= mapSize - 2; x++)
+        {
+            for (var y = 1; y <= mapSize - 2; y++)
+            {
+                var position = new Position(x, y);
+                if (Utils.InCorners(position, 1, mapSize - 2) == false)
+                    yield return position;
+            }
+        }
     }
 }

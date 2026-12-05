@@ -598,9 +598,11 @@ export const gameSlice = createSlice({
                     it.y,
                     state.gameSettings.gameId,
                 );
+                // поворот относится к клетке, а не к рисунку (рисунок пустой клетки зависит от координат):
+                // при разломе меняются местами две клетки одного типа с одной картинкой - картинка та же, поворот другой
+                cell.rotate = it.rotate;
                 if (cell.image != backgroundImageSrc) {
                     cell.image = backgroundImageSrc;
-                    cell.rotate = it.rotate;
                 }
                 if (state.stat?.isGameOver) {
                     cell.dark = true;

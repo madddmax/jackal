@@ -1718,6 +1718,24 @@ describe('рисунки клеток', () => {
         expect(opened.fields[3][2].image).toEqual(loaded.fields[3][2].image);
     });
 
+    test('При том же рисунке поворот клетки обновляется: разлом меняет местами две пустые клетки', () => {
+        // карта, где клетка (2, 3) пустая и повёрнута на 90°
+        const map: GameMapResponse = {
+            ...emptyMap,
+            changes: emptyMap.changes.map((it) => (it.x == 2 && it.y == 3 ? { ...it, rotate: 1 } : it)),
+        };
+        const previous = reducer(getGameState(gameId), initMap(map));
+
+        // на месте клетки - другая пустая клетка: рисунок зависит от координат и тот же, поворот другой
+        const swapped = reducer(
+            previous,
+            applyChanges([{ tileType: 'empty', rotate: 3, levels: [{ level: 0, coins: 0, bigCoins: 0 }], x: 2, y: 3 }]),
+        );
+
+        expect(swapped.fields[3][2].image).toEqual(previous.fields[3][2].image);
+        expect(swapped.fields[3][2].rotate).toEqual(3);
+    });
+
     test('При смене оформления вариант рисунка тот же, меняется только папка оформления', () => {
         const state = reducer(getGameState(gameId), initMap(emptyMap));
 

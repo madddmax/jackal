@@ -15,7 +15,7 @@ import { showMessage } from '/common/redux/commonSlice';
 import { TooltipTypes } from '/game/constants';
 import gameHub from '/game/hub/gameHub';
 import { CalcTooltipType } from '/game/logic/components/calcTooltipType';
-import { getCellActions, getCellImage, hasFreeMoney } from '/game/logic/gameLogic';
+import { getCellActions, getCellImage, getCellRotate, hasFreeMoney } from '/game/logic/gameLogic';
 import { getGameField, getGameSettings, getGameStatistics, getUserSettings } from '/game/redux/gameSlice';
 import { AvailableMove, FieldState, GameState } from '/game/types';
 
@@ -33,6 +33,8 @@ const Cell = ({ row, col, tooltipRef }: CellProps) => {
     const hasMove = field.availableMoves.length > 0;
     // фон клетки: по настройке - исходная клетка монет, иначе обычная картинка клетки
     const image = getCellImage(field, userSettings);
+    // поворот фона клетки: как прислал сервер, если рисунок клетки можно поворачивать в выбранном оформлении
+    const rotate = getCellRotate(field, userSettings);
 
     const dispatch = useDispatch();
 
@@ -160,7 +162,7 @@ const Cell = ({ row, col, tooltipRef }: CellProps) => {
                     width: cellSize,
                     height: cellSize,
                     backgroundImage: image ? `url(${image})` : '',
-                    transform: field.rotate && field.rotate > 0 ? `rotate(${field.rotate * 90}deg)` : 'none',
+                    transform: rotate && rotate > 0 ? `rotate(${rotate * 90}deg)` : 'none',
                     opacity: hasMove ? '0.5' : '1',
                     cursor: hasMove ? 'pointer' : 'default',
                 }}

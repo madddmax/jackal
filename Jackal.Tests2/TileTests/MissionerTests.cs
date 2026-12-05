@@ -1618,22 +1618,22 @@ public class MissionerTests
     }
 
     [Fact]
-    public void RandomMap_MissionerTile_NotRotated()
+    public void RandomMap_MissionerTile_Rotated()
     {
-        // Arrange - ищем карту, на которой выпал миссионер
+        // Arrange - направления клетки миссионера на случайных картах
         const int mapSize = 13;
-        Tile? missionerTile = null;
-        for (var mapId = 1; mapId <= 200 && missionerTile == null; mapId++)
+        var directions = new List<DirectionType>();
+        for (var mapId = 1; mapId <= 200; mapId++)
         {
             var randomMap = new RandomMapGenerator(mapId, mapSize, TilesPackFactory.Extended);
-            missionerTile = GetAllLandPositions(mapSize)
+            directions.AddRange(GetAllLandPositions(mapSize)
                 .Select(randomMap.GetNext)
-                .FirstOrDefault(tile => tile.Type == TileType.Missioner);
+                .Where(tile => tile.Type == TileType.Missioner)
+                .Select(tile => tile.Direction));
         }
 
-        // Assert
-        Assert.NotNull(missionerTile);
-        Assert.Equal(DirectionType.Up, missionerTile.Direction);
+        // Assert - направление задаёт генератор случайно: встречаются все четыре поворота
+        Assert.Equal(4, directions.Distinct().Count());
     }
 
     [Fact]

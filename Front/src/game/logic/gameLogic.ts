@@ -3,7 +3,7 @@ import { AvailableMove, BrowserStorage, FieldState, GameState } from '../types';
 import { GameLevel } from '../types/gameContent';
 import { LevelInfoResponse } from '../types/gameSaga';
 import girlsMap from './components/girlsMap';
-import { Constants } from '/app/constants';
+import { Constants, ImagesPacksIds } from '/app/constants';
 
 export { girlsMap };
 export const hasFreeMoney = (level: GameLevel) => {
@@ -26,6 +26,19 @@ export const getCellImage = (field: FieldState, userSettings: BrowserStorage): s
     if (field.initialBigCoins) return `${pack}treasure.png`;
     const coins = field.initialCoins ?? 0;
     return coins >= 1 && coins <= 5 ? `${pack}chest${coins}.png` : field.image;
+};
+
+// Поворот фона клетки: как прислал сервер, кроме клеток, чей рисунок нельзя поворачивать как угодно:
+// вход пещеры должен оставаться в правом верхнем углу, куда пираты не ставятся
+// (рисунок повёрнут на 270° - как DirectionType.Left на сервере),
+// в космическом оформлении бочка с ромом нарисована стоящими песочными часами,
+// а надпись на карамбе не должна оказаться вверх ногами - оставляем только поворот до 90°
+export const getCellRotate = (field: FieldState, userSettings: BrowserStorage): number | undefined => {
+    if (field.tileType == 'hole') return 3;
+    if (field.tileType == 'rumbar' && userSettings.imagesPackName == ImagesPacksIds.space) return 0;
+    // повороты на 180° и 270° (2 и 3) превращаются в 0° и 90°
+    if (field.tileType == 'caramba') return field.rotate == undefined ? undefined : field.rotate % 2;
+    return field.rotate;
 };
 
 // Номера уровней клеток-вертушек - как на изображениях клеток
@@ -144,10 +157,10 @@ export const getCellActions = (
         } else if (it.isRumBottle) {
             // выход за бутылку показываем клеткой-целью, повёрнутой как на карте
             img = field.image;
-            rotate = field.rotate;
+            rotate = getCellRotate(field, state.userSettings);
         } else if (!usualAsFootprint) {
             img = getMoveVariantImage(field, it, viaField);
-            rotate = viaField?.rotate;
+            rotate = viaField && getCellRotate(viaField, state.userSettings);
             // прыжок в воду без сдвига корабля и выстрел пушкой - значком прыжка
             if (!img || (field.tileType == 'cannon' && !it.isQuakeBegin && !it.isQuakeEnd)) {
                 className = TooltipTypes.Seajump;
