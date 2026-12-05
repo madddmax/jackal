@@ -362,7 +362,9 @@ public class Game : ICompletable
 
         // покупка новой клетки за монету:
         // ход доступен в начале хода (не сабтёрн, не трава и не ход после использования рома на миссионере или Пятнице),
-        // только если у команды есть другие ходы, не более одного раза за игру,
+        // только если у команды есть другие ходы,
+        // не более одного раза за игру для команды и для пары союзников,
+        // всего за игру не более двух покупок,
         // у команды (или команды-союзника) есть монета на счету,
         // в колоде остались нераспределенные клетки
         // и на карте ещё есть закрытая клетка
@@ -370,7 +372,7 @@ public class Game : ICompletable
             SubTurn.RumBottleUsed == false &&
             NeedSubTurnPirate == null &&
             targets.Count > 0 &&
-            BuyTileTurnCount < 1 &&
+            BuyTileTurnCount < Constants.MaxBuyTilePerGame &&
             ourTeam.BuyTileUsed == false &&
             (allyTeam == null || allyTeam.BuyTileUsed == false) &&
             (ourTeam.Coins > 0 || (allyTeam != null && allyTeam.Coins > 0)) &&
