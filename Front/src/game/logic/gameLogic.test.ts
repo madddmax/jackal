@@ -13,6 +13,8 @@ import { getMapData } from '../redux/mapDataForTests';
 import {
     constructGameLevel,
     getCellActions,
+    getCellImage,
+    getCellRotate,
     getLevelNumeral,
     getMoveVariantImage,
     getRumActionImage,
@@ -20,10 +22,11 @@ import {
     getRumTargetsCount,
     isReturnMove,
 } from '../logic/gameLogic';
-import { AvailableMove, FieldState, GameState } from '../types';
+import { AvailableMove, BrowserStorage, FieldState, GameState } from '../types';
 import { GameTeamResponse } from '../types/gameSaga';
 import { CalcTooltipType } from './components/calcTooltipType';
-import { InitPirate } from './components/initPirate';
+import { InitPirate, InitPirateDto } from './components/initPirate';
+import { pirateIdentities } from './components/pirateIdentities';
 import { Constants, ImageGroupsIds, ImagesPacksIds } from '/app/constants';
 import { PlayerTypes } from '/common/constants';
 
@@ -88,6 +91,7 @@ const getState = (pirates: GamePirate[]): GameState => ({
         gameSpeed: 0,
         imagesPackName: ImagesPacksIds.classic,
         classicTeamColors: false,
+        showInitialCoinCells: false,
     },
     stat: {
         turnNumber: 1,
@@ -275,6 +279,63 @@ describe('варианты хода в подсказке выбора', () => {
                 getAvailableMove(3, { isRumBottle: true }),
             ]),
         ).toEqual(2);
+    });
+});
+
+describe('getCellImage tests', () => {
+    // клетка с монетами: image - обычная картинка клетки, initial - исходные монеты (без них - ответ старого сервера)
+    const getCoinField = (initial?: { coins: number; bigCoins: number }): FieldState => ({
+        tileType: 'chest',
+        image: '/fields/chest.png',
+        ...(initial ? { initialCoins: initial.coins, initialBigCoins: initial.bigCoins } : {}),
+        levels: [constructGameLevel({ level: 0, coins: 0, bigCoins: 0 })],
+        availableMoves: [],
+    });
+    const getSettings = (
+        showInitialCoinCells: boolean,
+        imagesPackName: ImagesPacksIds = ImagesPacksIds.classic,
+    ): BrowserStorage => ({
+        ...getState([]).userSettings,
+        showInitialCoinCells,
+        imagesPackName,
+    });
+
+    test('Настройка выключена - обычная картинка клетки', () => {
+        expect(getCellImage(getCoinField({ coins: 3, bigCoins: 0 }), getSettings(false))).toEqual('/fields/chest.png');
+        expect(getCellImage(getCoinField({ coins: 0, bigCoins: 1 }), getSettings(false))).toEqual('/fields/chest.png');
+    });
+
+    test('Исходная клетка монет - сундук с числом лежавших монет, большая монета - сокровище', () => {
+        const settings = getSettings(true);
+        expect(getCellImage(getCoinField({ coins: 1, bigCoins: 0 }), settings)).toEqual('/fields/chest1.png');
+        expect(getCellImage(getCoinField({ coins: 3, bigCoins: 0 }), settings)).toEqual('/fields/chest3.png');
+        expect(getCellImage(getCoinField({ coins: 5, bigCoins: 0 }), settings)).toEqual('/fields/chest5.png');
+        expect(getCellImage(getCoinField({ coins: 0, bigCoins: 1 }), settings)).toEqual('/fields/treasure.png');
+    });
+
+    test('Исходная клетка монет берётся из выбранного оформления карты', () => {
+        expect(getCellImage(getCoinField({ coins: 3, bigCoins: 0 }), getSettings(true, ImagesPacksIds.space))).toEqual(
+            '/fields_space/chest3.png',
+        );
+        expect(
+            getCellImage(getCoinField({ coins: 0, bigCoins: 1 }), getSettings(true, ImagesPacksIds.black_and_white)),
+        ).toEqual('/fields_black_and_white/treasure.png');
+    });
+
+    test('Клетка без исходных монет, закрытая клетка, ответ старого сервера и число вне сундуков - обычная картинка', () => {
+        const settings = getSettings(true);
+        const empty: FieldState = { tileType: 'empty', image: '/fields/empty_2.png', levels: [], availableMoves: [] };
+        const closed: FieldState = { tileType: 'back', image: '/fields/back.png', levels: [], availableMoves: [] };
+
+        // пустая и закрытая клетки - исходных монет нет
+        expect(getCellImage(empty, settings)).toEqual('/fields/empty_2.png');
+        expect(getCellImage(closed, settings)).toEqual('/fields/back.png');
+
+        // исходные монеты не пришли
+        expect(getCellImage(getCoinField(), settings)).toEqual('/fields/chest.png');
+
+        // сундуки есть только на 1-5 монет
+        expect(getCellImage(getCoinField({ coins: 6, bigCoins: 0 }), settings)).toEqual('/fields/chest.png');
     });
 });
 
@@ -571,6 +632,52 @@ describe('CalcTooltipType tests', () => {
     });
 });
 
+describe('getCellRotate tests', () => {
+    const settings = getState([]).userSettings;
+
+    const getField = (tileType: string, rotate?: number): FieldState => ({
+        tileType,
+        rotate,
+        levels: [],
+        availableMoves: [],
+    });
+
+    test('Пещера всегда рисуется входом в правый верхний угол, каким бы ни был поворот с сервера', () => {
+        [0, 1, 2, 3].forEach((rotate) => {
+            expect(getCellRotate(getField('hole', rotate), settings)).toEqual(3);
+        });
+    });
+
+    test('Бочка с ромом не поворачивается только в космическом оформлении', () => {
+        // в остальных оформлениях - как прислал сервер
+        expect(getCellRotate(getField('rumbar', 2), settings)).toEqual(2);
+        expect(
+            getCellRotate(getField('rumbar', 2), { ...settings, imagesPackName: ImagesPacksIds.dendy_8_bit }),
+        ).toEqual(2);
+
+        const space = { ...settings, imagesPackName: ImagesPacksIds.space };
+        expect(getCellRotate(getField('rumbar', 2), space)).toEqual(0);
+        expect(getCellRotate(getField('rumbar', 0), space)).toEqual(0);
+    });
+
+    test('Карамба поворачивается только на 90°, чтобы надпись читалась', () => {
+        // 0° и 180° с сервера показываем без поворота, 90° и 270° - поворотом на 90°
+        [0, 2].forEach((rotate) => {
+            expect(getCellRotate(getField('caramba', rotate), settings)).toEqual(0);
+        });
+        [1, 3].forEach((rotate) => {
+            expect(getCellRotate(getField('caramba', rotate), settings)).toEqual(1);
+        });
+        expect(getCellRotate(getField('caramba'), settings)).toBeUndefined();
+    });
+
+    test('Остальные клетки рисуются с поворотом с сервера', () => {
+        expect(getCellRotate(getField('native', 1), settings)).toEqual(1);
+        expect(getCellRotate(getField('missioner', 3), settings)).toEqual(3);
+        expect(getCellRotate(getField('empty'), settings)).toBeUndefined();
+    });
+});
+
 describe('getCellActions tests', () => {
     // пират 100 стоит на клетке (2, 0): клетка получает заданный тип и ходы
     const getCellState = (
@@ -698,6 +805,37 @@ describe('getCellActions tests', () => {
         const buyState = getCellState(2, 2, [getAvailableMove(1, { isBuyTile: true })]);
         expect(getCellActions(buyState.state, 2, 2, buyState.field, true)).toEqual([
             expect.objectContaining({ move: expect.objectContaining({ num: 1 }), img: '/pictures/land_sale.png' }),
+        ]);
+    });
+
+    test('Выход за бутылку на пещеру - подсказка повёрнута как на карте', () => {
+        // пещера всегда рисуется входом в правый верхний угол, каким бы ни был поворот с сервера
+        const { state, field } = getCellState(2, 2, [getAvailableMove(1, { isRumBottle: true })], 'hole');
+        field.rotate = 1;
+
+        expect(getCellActions(state, 2, 2, field, true)).toEqual([
+            expect.objectContaining({ move: expect.objectContaining({ num: 1 }), img: field.image, rotate: 3 }),
+        ]);
+    });
+
+    test('Ход через бочку с ромом - подсказка как на карте: без поворота в космическом оформлении', () => {
+        // ход через промежуточную клетку с бочкой, повёрнутой на 180°
+        const { state, field } = getCellState(2, 2, [getAvailableMove(1, { prev: { x: 1, y: 1 } })]);
+        state.fields[1][1].tileType = 'rumbar';
+        state.fields[1][1].rotate = 2;
+
+        expect(getCellActions(state, 2, 2, field, false)).toEqual([
+            expect.objectContaining({
+                move: expect.objectContaining({ num: 1 }),
+                img: state.fields[1][1].image,
+                rotate: 2,
+            }),
+        ]);
+
+        // в космическом оформлении бочка не поворачивается - и в подсказке тоже
+        const space = { ...state, userSettings: { ...state.userSettings, imagesPackName: ImagesPacksIds.space } };
+        expect(getCellActions(space, 2, 2, field, false)).toEqual([
+            expect.objectContaining({ move: expect.objectContaining({ num: 1 }), rotate: 0 }),
         ]);
     });
 
@@ -896,9 +1034,10 @@ describe('InitPirates tests', () => {
                 type: Constants.pirateTypes.BenGunn,
             },
         ];
-        girls.forEach((it) => {
+        girls.forEach((it, idx) => {
             const initPhoto = InitPirate({
                 girlType: it.type,
+                pirateId: `pirate-${idx}`,
                 allGirls: girls,
                 teamId: 1,
                 imageGroupId: ImageGroupsIds.anime,
@@ -912,6 +1051,7 @@ describe('InitPirates tests', () => {
             teamId: 1,
             photoId: InitPirate({
                 girlType: Constants.pirateTypes.BenGunn,
+                pirateId: 'new-ben-gunn',
                 allGirls: girls,
                 teamId: 1,
                 imageGroupId: ImageGroupsIds.anime,
@@ -925,6 +1065,7 @@ describe('InitPirates tests', () => {
             teamId: 1,
             photoId: InitPirate({
                 girlType: Constants.pirateTypes.Usual,
+                pirateId: 'new-pirate',
                 allGirls: girls,
                 teamId: 1,
                 imageGroupId: ImageGroupsIds.anime,
@@ -945,52 +1086,85 @@ describe('InitPirates tests', () => {
             });
     });
 
-    test('Пятница получает фото Белки', () => {
-        const initPhoto = InitPirate({
-            girlType: Constants.pirateTypes.Friday,
+    // у каждого героя два рисунка со своими именем и описанием:
+    // случайное число ниже 0.5 выбирает первый, от 0.5 - второй;
+    // выбор картинок не запоминается - каждый вызов выбирает рисунок заново
+    beforeEach(() => pirateIdentities.init(undefined));
+    afterEach(() => jest.restoreAllMocks());
+
+    const initHero = (girlType: string, isFallen?: boolean): InitPirateDto =>
+        InitPirate({
+            girlType,
+            pirateId: 'hero',
             teamId: 1,
             imageGroupId: ImageGroupsIds.anime,
             teamGroup: {
                 photos: [{ subTypeCount: 1 }],
                 extension: '.jpg',
             },
+            isFallen,
         });
 
-        expect(initPhoto.photo).toEqual('commonfridays/friday_1.jpg');
-        expect(initPhoto.photoId).toEqual(1);
-        expect(initPhoto.name).toEqual('Пятница Белка');
+    test('каждый рисунок Пятницы - со своим именем и описанием', () => {
+        jest.spyOn(Math, 'random').mockReturnValue(0.1);
+        const first = initHero(Constants.pirateTypes.Friday);
+        jest.spyOn(Math, 'random').mockReturnValue(0.9);
+        const second = initHero(Constants.pirateTypes.Friday);
+
+        // Пятница Белка и Пятница
+        expect(first).toEqual({
+            photo: 'commonfridays/friday_1.jpg',
+            photoId: 1,
+            name: 'Пятница Белка',
+            description: Constants.fridayPhotos[0].description,
+        });
+        expect(second).toEqual({
+            photo: 'commonfridays/friday_2.jpg',
+            photoId: 2,
+            name: 'Пятница',
+            description: Constants.fridayPhotos[1].description,
+        });
     });
 
-    test('Миссионер получает фото Жёлудя', () => {
-        const initPhoto = InitPirate({
-            girlType: Constants.pirateTypes.Missioner,
-            teamId: 1,
-            imageGroupId: ImageGroupsIds.anime,
-            teamGroup: {
-                photos: [{ subTypeCount: 1 }],
-                extension: '.jpg',
-            },
-        });
+    test('каждый рисунок Миссионера - со своим именем и описанием', () => {
+        jest.spyOn(Math, 'random').mockReturnValue(0.1);
+        const first = initHero(Constants.pirateTypes.Missioner);
+        jest.spyOn(Math, 'random').mockReturnValue(0.9);
+        const second = initHero(Constants.pirateTypes.Missioner);
 
-        expect(initPhoto.photo).toEqual('common_missioners/missioner_1.jpg');
-        expect(initPhoto.photoId).toEqual(1);
-        expect(initPhoto.name).toEqual('Миссионер Жёлудь');
+        // Миссионер Жёлудь и Проповедник
+        expect(first).toEqual({
+            photo: 'common_missioners/missioner_1.jpg',
+            photoId: 1,
+            name: 'Миссионер Жёлудь',
+            description: Constants.missionerPhotos[0].description,
+        });
+        expect(second).toEqual({
+            photo: 'common_missioners/missioner_2.jpg',
+            photoId: 2,
+            name: 'Проповедник',
+            description: Constants.missionerPhotos[1].description,
+        });
     });
 
-    test('спившийся Миссионер получает фото жёлудя с бутылкой рома', () => {
-        const initPhoto = InitPirate({
-            girlType: Constants.pirateTypes.Missioner,
-            teamId: 1,
-            imageGroupId: ImageGroupsIds.anime,
-            teamGroup: {
-                photos: [{ subTypeCount: 1 }],
-                extension: '.jpg',
-            },
-            isFallen: true,
-        });
+    test('спившийся Миссионер получает тот же рисунок с бутылкой рома', () => {
+        jest.spyOn(Math, 'random').mockReturnValue(0.1);
+        const first = initHero(Constants.pirateTypes.Missioner, true);
+        jest.spyOn(Math, 'random').mockReturnValue(0.9);
+        const second = initHero(Constants.pirateTypes.Missioner, true);
 
-        expect(initPhoto.photo).toEqual('common_missioners/missioner_1_fallen.jpg');
-        expect(initPhoto.photoId).toEqual(1);
-        expect(initPhoto.name).toEqual('Миссионер Жёлудь');
+        // жёлудь с бутылкой рома и спившийся проповедник - с прежними именем и описанием
+        expect(first).toEqual({
+            photo: 'common_missioners/missioner_1_fallen.jpg',
+            photoId: 1,
+            name: 'Миссионер Жёлудь',
+            description: Constants.missionerPhotos[0].description,
+        });
+        expect(second).toEqual({
+            photo: 'common_missioners/missioner_2_fallen.jpg',
+            photoId: 2,
+            name: 'Проповедник',
+            description: Constants.missionerPhotos[1].description,
+        });
     });
 });

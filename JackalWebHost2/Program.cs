@@ -186,6 +186,7 @@ public class Program
         services.AddSingleton<IStateRepository<Game>, StateRepositoryInMemory<Game>>();
         services.AddSingleton<IStateRepository<NetGameSettings>, StateRepositoryInMemory<NetGameSettings>>();
         services.AddSingleton<IUsersOnlineService, UsersOnlineService>();
+        services.AddSingleton<ISecretMapsService, SecretMapsService>();
         services.AddScoped<ILobbyRepository, LobbyRepositoryInMemory>();
     }
 }

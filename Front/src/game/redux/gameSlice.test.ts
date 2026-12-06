@@ -1,6 +1,7 @@
 import { girlsMap, hasFreeMoney } from '../logic/gameLogic';
+import { pirateIdentities } from '../logic/components/pirateIdentities';
 import { GameState, TeamState } from '../types';
-import { GameStartResponse, GameTeamResponse, GameTurnResponse } from '../types/gameSaga';
+import { GameMapResponse, GameStartResponse, GameTeamResponse, GameTurnResponse } from '../types/gameSaga';
 import reducer, {
     applyChanges,
     applyPirateChanges,
@@ -16,6 +17,7 @@ import reducer, {
     initPiratePositions,
     initSizes,
     initTeams,
+    refreshMap,
     refreshTeamColors,
     removeHumanMoves,
     setBuyTileForCoin,
@@ -163,6 +165,7 @@ const getState = (pirates: GamePirate[]): GameState => ({
         gameSpeed: 0,
         imagesPackName: ImagesPacksIds.classic,
         classicTeamColors: false,
+        showInitialCoinCells: false,
     },
     stat: {
         turnNumber: 1,
@@ -185,6 +188,8 @@ const getState = (pirates: GamePirate[]): GameState => ({
 describe('redux init tests', () => {
     let defaultState: GameState;
 
+    afterEach(() => jest.restoreAllMocks());
+
     beforeAll(() => {
         defaultState = getState(testPirates);
     });
@@ -196,6 +201,21 @@ describe('redux init tests', () => {
         result.fields.forEach((it) => {
             expect(it).toHaveLength(5);
         });
+    });
+
+    test('При инициализации карты запоминаем исходные монеты клеток', () => {
+        // сервер передаёт исходные монеты каждой клетки, в том числе нулевые; клетка без них - ответ старого сервера
+        const mapData: GameMapResponse = {
+            ...getMapData,
+            changes: getMapData.changes.map((it, idx) =>
+                idx === 12 ? { ...it, tileType: 'chest', initialCoins: 3, initialBigCoins: 0 } : it,
+            ),
+        };
+        const result = reducer(defaultState, initMap(mapData));
+
+        expect(result.fields[2][2].initialCoins).toEqual(3);
+        expect(result.fields[2][2].initialBigCoins).toEqual(0);
+        expect(result.fields[0][0].initialCoins).toBeUndefined();
     });
 
     test('Инициализируем команды для игры 1х1', () => {
@@ -228,6 +248,8 @@ describe('redux init tests', () => {
     });
 
     test('Спившийся миссионер при загрузке игры сразу получает фото жёлудя с бутылкой рома', () => {
+        // выпадает первый рисунок героя
+        jest.spyOn(Math, 'random').mockReturnValue(0.1);
         // при перезагрузке игры миссионер приходит спившимся, фото пиратов ещё не определены
         const missioner: GamePirate = {
             id: '600',
@@ -640,6 +662,8 @@ describe('redux money actions tests', () => {
 describe('redux logic tests', () => {
     let previousState: GameState;
 
+    afterEach(() => jest.restoreAllMocks());
+
     beforeAll(() => {
         const pirates = getPirates([
             { id: '100', teamId: 5, position: { level: 0, x: 2, y: 0 } },
@@ -694,6 +718,29 @@ describe('redux logic tests', () => {
         // вместе с картинкой обновляются тип и поворот клетки
         expect(result.fields[4][2].tileType).toEqual('forest');
         expect(result.fields[4][2].rotate).toEqual(2);
+    });
+
+    test('Открываем клетку с монетами - запоминаем её исходные монеты', () => {
+        const result = reducer(
+            previousState,
+            applyChanges([
+                {
+                    tileType: 'chest',
+                    rotate: 0,
+                    initialCoins: 2,
+                    initialBigCoins: 0,
+                    levels: [{ level: 0, coins: 1, bigCoins: 0 }],
+                    x: 2,
+                    y: 3,
+                },
+            ]),
+        );
+
+        expect(result.fields[3][2].tileType).toEqual('chest');
+        expect(result.fields[3][2].initialCoins).toEqual(2);
+        expect(result.fields[3][2].initialBigCoins).toEqual(0);
+        // текущие монеты клетки приходят как есть
+        expect(result.fields[3][2].levels[0].info.coins).toEqual(1);
     });
 
     test('Открываем Бен Ганна', () => {
@@ -770,6 +817,8 @@ describe('redux logic tests', () => {
     });
 
     test('Находим Пятницу', () => {
+        // выпадает первый рисунок героя
+        jest.spyOn(Math, 'random').mockReturnValue(0.1);
         const result = reducer(
             previousState,
             applyPirateChanges({
@@ -810,6 +859,8 @@ describe('redux logic tests', () => {
     });
 
     test('Находим миссионера', () => {
+        // выпадает первый рисунок героя
+        jest.spyOn(Math, 'random').mockReturnValue(0.1);
         const result = reducer(
             previousState,
             applyPirateChanges({
@@ -850,6 +901,8 @@ describe('redux logic tests', () => {
     });
 
     test('Миссионер спивается - фото меняется на жёлудь с бутылкой рома', () => {
+        // выпадает первый рисунок героя
+        jest.spyOn(Math, 'random').mockReturnValue(0.1);
         // миссионер найден в обычном состоянии
         const withMissioner = reducer(
             previousState,
@@ -1087,7 +1140,6 @@ describe('переключатель рома', () => {
                 moves: [
                     getMove(1, '200', { x: 1, y: 2 }, { withRumBottle: true }),
                     getMove(2, '200', { x: 2, y: 3 }, { withRumOnMissioner: true }),
-                    getMove(3, '300', { x: 2, y: 3 }),
                 ],
             }),
         );
@@ -1209,6 +1261,87 @@ describe('переключатель рома', () => {
         expect(withRumOnly.fields[3][2].availableMoves).toHaveLength(1);
     });
 
+    test('У активного пирата только ходы за бутылку, у другого есть обычный ход - выбирается другой пират', () => {
+        // активный пират 200, включён режим рома
+        const withRumPirate = reducer(getInitialState(true), chooseHumanPirate({ pirate: '200' }));
+
+        const result = reducer(
+            withRumPirate,
+            highlightHumanMoves({
+                moves: [
+                    getMove(1, '200', { x: 1, y: 2 }, { withRumBottle: true }),
+                    getMove(2, '300', { x: 2, y: 3 }),
+                ],
+            }),
+        );
+
+        // обычные ходы остальных пиратов выбираются раньше ходов за бутылку активного
+        expect(getActivePirateId(result)).toEqual('300');
+        expect(result.includeMovesWithRum).toBeFalsy();
+        expect(result.buyTileForCoin).toBeFalsy();
+        expect(result.fields[3][2].availableMoves).toHaveLength(1);
+        expect(result.fields[2][1].availableMoves).toHaveLength(0);
+    });
+
+    test('У активного пирата нет ходов - выбирается пират с обычным ходом, а не с ходом за бутылку', () => {
+        // активный пират 200; в порядке сервера первым идёт ход за бутылку пирата 300, затем обычный ход пирата 400
+        const initialState = reducer(getInitialState(), chooseHumanPirate({ pirate: '200' }));
+
+        const result = reducer(
+            initialState,
+            highlightHumanMoves({
+                moves: [
+                    getMove(1, '300', { x: 2, y: 3 }, { withRumBottle: true }),
+                    getMove(2, '400', { x: 1, y: 2 }),
+                ],
+            }),
+        );
+
+        expect(getActivePirateId(result)).toEqual('400');
+        expect(result.includeMovesWithRum).toBeFalsy();
+        expect(result.fields[3][2].availableMoves).toHaveLength(0);
+        expect(result.fields[2][1].availableMoves).toHaveLength(1);
+    });
+
+    test('Обычные ходы в начале хода снимают переключатели рома и покупки клетки', () => {
+        const moves = [getMove(1, '200', { x: 2, y: 3 })];
+
+        // был включён режим рома
+        const withRumPirate = reducer(getInitialState(true), chooseHumanPirate({ pirate: '200' }));
+        const withRum = reducer(withRumPirate, highlightHumanMoves({ moves }));
+
+        expect(withRum.includeMovesWithRum).toBeFalsy();
+        expect(withRum.buyTileForCoin).toBeFalsy();
+        expect(withRum.fields[3][2].availableMoves).toHaveLength(1);
+
+        // был включён режим покупки клетки
+        const withBuyMode = reducer(getInitialState(), setBuyTileForCoin(true));
+        const withBuy = reducer(withBuyMode, chooseHumanPirate({ pirate: '200' }));
+
+        const result = reducer(withBuy, highlightHumanMoves({ moves }));
+
+        expect(result.includeMovesWithRum).toBeFalsy();
+        expect(result.buyTileForCoin).toBeFalsy();
+        expect(result.fields[3][2].availableMoves).toHaveLength(1);
+    });
+
+    test('Ходы за бутылку в начале хода включают переключатель рома и снимают переключатель покупки клетки', () => {
+        // активный пират 200, включён режим покупки клетки
+        const withPirate = reducer(getInitialState(), chooseHumanPirate({ pirate: '200' }));
+        const initialState = reducer(withPirate, setBuyTileForCoin(true));
+
+        const result = reducer(
+            initialState,
+            highlightHumanMoves({
+                moves: [getMove(1, '200', { x: 1, y: 2 }, { withRumBottle: true })],
+            }),
+        );
+
+        expect(result.includeMovesWithRum).toBeTruthy();
+        expect(result.buyTileForCoin).toBeFalsy();
+        expect(result.fields[2][1].availableMoves).toEqual([expect.objectContaining({ isRumBottle: true })]);
+    });
+
     test('После начала хода переключатель и активный пират меняются только пользователем', () => {
         // в начале хода у активного пирата 200 есть ходы без рома
         const initialState = reducer(
@@ -1259,10 +1392,46 @@ describe('переключатель рома', () => {
         expect(result.fields[3][2].availableMoves).toHaveLength(0);
     });
 
+    test('При выключенном автовыборе персонажа ходы остальных пиратов не выбираются', () => {
+        // у активного пирата 200 только ходы за бутылку, у пирата 300 есть обычный ход
+        const withoutAutoChange = reducer(getInitialState(), setPirateAutoChange(false));
+        const initialState = reducer(withoutAutoChange, chooseHumanPirate({ pirate: '200' }));
+
+        const result = reducer(
+            initialState,
+            highlightHumanMoves({
+                moves: [
+                    getMove(1, '200', { x: 1, y: 2 }, { withRumBottle: true }),
+                    getMove(2, '300', { x: 2, y: 3 }),
+                ],
+            }),
+        );
+
+        expect(getActivePirateId(result)).toEqual('200');
+        expect(result.includeMovesWithRum).toBeTruthy();
+        expect(result.fields[2][1].availableMoves).toHaveLength(1);
+        expect(result.fields[3][2].availableMoves).toHaveLength(0);
+    });
+
     test('Пустой список ходов не меняет переключатель', () => {
         const result = reducer(getInitialState(true), highlightHumanMoves({ moves: [] }));
 
         expect(result.includeMovesWithRum).toBeTruthy();
+    });
+
+    test('Доступна только покупка клетки - переключатели не меняются', () => {
+        // включён режим покупки клетки
+        const initialState = reducer(getInitialState(), setBuyTileForCoin(true));
+
+        const result = reducer(
+            initialState,
+            highlightHumanMoves({
+                moves: [getMove(1, '200', { x: 3, y: 3 }, { withBuyTile: true })],
+            }),
+        );
+
+        expect(result.includeMovesWithRum).toBeFalsy();
+        expect(result.buyTileForCoin).toBeTruthy();
     });
 
     test('В ходы передаются уровень клетки и признак сдвига корабля', () => {
@@ -1426,6 +1595,27 @@ describe('применение хода из очереди анимации', (
         expect(result.fields[2][2].availableMoves).toHaveLength(0);
     });
 
+    // состояние после редьюсера заморожено: код секретной карты задаём в его копии
+    const getSecretMapState = (): GameState => {
+        const state = getInitialState();
+        return { ...state, gameSettings: { ...state.gameSettings, mapId: 'secret-77-1' } };
+    };
+
+    test('Конец игры: номер секретной карты заменяет её код', () => {
+        const result = reducer(
+            getSecretMapState(),
+            applyTurnChanges({ gameId, data: { ...getTurn({ isGameOver: true }), mapId: 1731500548 } }),
+        );
+
+        expect(result.gameSettings.mapId).toBe(1731500548);
+    });
+
+    test('Пока партия не окончена, код секретной карты не меняется', () => {
+        const result = reducer(getSecretMapState(), applyTurnChanges({ gameId, data: getTurn() }));
+
+        expect(result.gameSettings.mapId).toBe('secret-77-1');
+    });
+
     test('Пока партия не загружена, ход не применяется', () => {
         const initialState = getInitialState(false);
 
@@ -1440,6 +1630,13 @@ describe('загрузка партии', () => {
     (global as unknown as { window: object }).window = { innerWidth: 800, innerHeight: 600 };
 
     const gameId = 77;
+
+    // выбор картинок помнится по партии - каждая проверка начинает с чистого выбора
+    beforeEach(() => pirateIdentities.init(undefined));
+    afterEach(() => {
+        jest.restoreAllMocks();
+        delete (globalThis as unknown as { localStorage?: unknown }).localStorage;
+    });
 
     const getMove = (moveNum: number, to: { x: number; y: number }, flags: Partial<GameMove> = {}): GameMove => ({
         moveNum,
@@ -1528,6 +1725,18 @@ describe('загрузка партии', () => {
         expect(result.currentHumanTeamId).toEqual(testTeamId);
     });
 
+    test('Код секретной карты показывается вместо номера до конца партии', () => {
+        const previous = getState([]);
+        previous.gameSettings.mapId = 'secret-77-1';
+
+        const running = loadGame(previous, { ...getLoadData(), mapId: undefined, secretMapId: 'secret-77-2' });
+        expect(running.gameSettings.mapId).toBe('secret-77-2');
+
+        // оконченная партия загружается с номером карты
+        const finished = loadGame(running, getLoadData({ isGameOver: true }));
+        expect(finished.gameSettings.mapId).toBe(1);
+    });
+
     test('При выключенном автовыборе персонажа после загрузки выбирается пират с ходами', () => {
         const previous = getState([]);
         previous.hasPirateAutoChange = false;
@@ -1536,5 +1745,257 @@ describe('загрузка партии', () => {
 
         expect(result.teams.find((it) => it.id === testTeamId)?.activePirate).toEqual('200');
         expect(result.fields[3][2].availableMoves).toEqual([expect.objectContaining({ num: 0 })]);
+    });
+
+    // выбранные картинки: идентификатор пирата - картинка, имя и описание
+    const identities = (state: GameState) =>
+        state.pirates!.map((it) => ({ id: it.id, photo: it.photo, name: it.name, description: it.description }));
+
+    // у пользователя два пирата: первый всегда получает первую картинку, второй - случайную
+    const getTwoPiratesLoadData = (): GameStartResponse => ({
+        ...getLoadData(),
+        pirates: getPirates([
+            { id: '200', teamId: testTeamId, position: { level: 0, x: 2, y: 4 } },
+            { id: '201', teamId: testTeamId, position: { level: 0, x: 1, y: 4 } },
+        ]),
+    });
+
+    // jest работает в node без localStorage - подставляем хранилище в памяти
+    const fakeLocalStorage = () => {
+        const items = new Map<string, string>();
+        Object.defineProperty(globalThis, 'localStorage', {
+            configurable: true,
+            value: {
+                getItem: (key: string) => items.get(key) ?? null,
+                setItem: (key: string, value: string) => items.set(key, value),
+            },
+        });
+    };
+
+    test('При повторной загрузке той же партии картинки и имена пиратов остаются прежними', () => {
+        const random = jest.spyOn(Math, 'random').mockReturnValue(0.5);
+        const first = loadGame(getState([]), getTwoPiratesLoadData());
+        // другой случайный выбор дал бы второму пирату другую картинку
+        expect(first.pirates!.find((it) => it.id == '201')?.photoId).toEqual(4);
+        random.mockReturnValue(0.99);
+
+        const second = loadGame(getState([]), getTwoPiratesLoadData());
+
+        expect(identities(second)).toEqual(identities(first));
+    });
+
+    test('Выбор картинок переживает обновление страницы', () => {
+        fakeLocalStorage();
+        const random = jest.spyOn(Math, 'random').mockReturnValue(0.5);
+        const first = loadGame(getState([]), getTwoPiratesLoadData());
+        // страница обновилась: память страницы пуста, выбор берётся из localStorage
+        pirateIdentities.init(undefined);
+        random.mockReturnValue(0.99);
+
+        const second = loadGame(getState([]), getTwoPiratesLoadData());
+
+        expect(identities(second)).toEqual(identities(first));
+    });
+
+    test('В другой партии картинки выбираются заново', () => {
+        const random = jest.spyOn(Math, 'random').mockReturnValue(0.5);
+        loadGame(getState([]), getTwoPiratesLoadData());
+        random.mockReturnValue(0.99);
+
+        const other = loadGame(getState([]), { ...getTwoPiratesLoadData(), gameId: gameId + 1 });
+
+        expect(other.pirates!.find((it) => it.id == '201')?.photoId).toEqual(6);
+    });
+
+    test('Новый пират не занимает картинку, выбранную раньше другому пирату', () => {
+        const random = jest.spyOn(Math, 'random').mockReturnValue(0.5);
+        loadGame(getState([]), getLoadData());
+        // в перезагруженной партии перед старым пиратом команды появился новый
+        const data = getLoadData();
+        data.pirates = getPirates([
+            { id: '100', teamId: 5, position: { level: 0, x: 2, y: 0 } },
+            { id: '201', teamId: testTeamId, position: { level: 0, x: 1, y: 4 } },
+            { id: '200', teamId: testTeamId, position: { level: 0, x: 2, y: 4 } },
+        ]);
+        // без учёта занятых новый пират получил бы первую картинку
+        random.mockReturnValue(0.99);
+
+        const reloaded = loadGame(getState([]), data);
+
+        // старому пирату остаётся его первая картинка, новый получает свободную
+        expect(reloaded.pirates!.find((it) => it.id == '200')?.photoId).toEqual(1);
+        expect(reloaded.pirates!.find((it) => it.id == '201')?.photoId).toEqual(6);
+    });
+
+    // герой в партии: картинку для него ещё не выбирали
+    const getHero = (id: string, type: string, teamId: number): GamePirate => ({
+        id,
+        teamId,
+        position: { level: 0, x: 2, y: 2 },
+        photo: '',
+        photoId: 0,
+        type,
+    });
+
+    // у пользователя Пятница и найденный миссионер
+    const getHeroesLoadData = (fridayTeamId = testTeamId): GameStartResponse => ({
+        ...getLoadData(),
+        pirates: [
+            ...getLoadData().pirates,
+            getHero('500', Constants.pirateTypes.Friday, fridayTeamId),
+            getHero('600', Constants.pirateTypes.Missioner, testTeamId),
+        ],
+    });
+
+    const photoOf = (state: GameState, id: string) => state.pirates?.find((it) => it.id == id)?.photo;
+
+    // у героев два рисунка: случайное число от 0.5 выбирает второй, ниже - первый
+    const secondPicture = () => jest.spyOn(Math, 'random').mockReturnValue(0.9);
+
+    test('Рисунки героев те же после перезагрузки партии', () => {
+        const random = secondPicture();
+        const first = loadGame(getState([]), getHeroesLoadData());
+        expect(photoOf(first, '500')).toEqual('commonfridays/friday_2.jpg');
+        expect(photoOf(first, '600')).toEqual('common_missioners/missioner_2.jpg');
+        random.mockReturnValue(0.1);
+
+        const second = loadGame(getState([]), getHeroesLoadData());
+
+        expect(identities(second)).toEqual(identities(first));
+    });
+
+    test('Смена набора картинок команды не меняет рисунок героя', () => {
+        const random = secondPicture();
+        const loaded = loadGame(getState([]), getHeroesLoadData());
+        expect(photoOf(loaded, '600')).toEqual('common_missioners/missioner_2.jpg');
+        random.mockReturnValue(0.1);
+
+        const result = reducer(
+            loaded,
+            changeTeamImageGroup({ teamId: testTeamId, imageGroupId: ImageGroupsIds.anime }),
+        );
+
+        expect(photoOf(result, '500')).toEqual('commonfridays/friday_2.jpg');
+        expect(photoOf(result, '600')).toEqual('common_missioners/missioner_2.jpg');
+    });
+
+    test('Пятница, перешедшая на сторону врага, после перезагрузки партии с прежним рисунком', () => {
+        const random = secondPicture();
+        loadGame(getState([]), getHeroesLoadData());
+        // у новой команды Пятницы другой набор картинок, теперь выпал бы первый рисунок
+        random.mockReturnValue(0.1);
+
+        const reloaded = loadGame(getState([]), getHeroesLoadData(5));
+
+        expect(photoOf(reloaded, '500')).toEqual('commonfridays/friday_2.jpg');
+    });
+
+    test('Спившийся миссионер получает тот же рисунок с бутылкой рома', () => {
+        const random = secondPicture();
+        const loaded = loadGame(getState([]), getHeroesLoadData());
+        expect(photoOf(loaded, '600')).toEqual('common_missioners/missioner_2.jpg');
+        // на миссионера потратили ром - приходит только изменение состояния; теперь выпал бы первый рисунок
+        random.mockReturnValue(0.1);
+
+        const fallen = reducer(
+            loaded,
+            applyPirateChanges({
+                changes: [
+                    {
+                        id: '600',
+                        type: Constants.pirateTypes.Missioner,
+                        teamId: testTeamId,
+                        position: { level: 0, x: 2, y: 2 },
+                        isFallen: true,
+                    },
+                ],
+                moves: [],
+            }),
+        );
+
+        expect(photoOf(fallen, '600')).toEqual('common_missioners/missioner_2_fallen.jpg');
+    });
+});
+
+describe('рисунки клеток', () => {
+    const gameId = 77;
+
+    // карта 5x5, где все клетки пустые
+    const emptyMap: GameMapResponse = {
+        ...getMapData,
+        changes: getMapData.changes.map((it) => ({ ...it, tileType: 'empty' })),
+    };
+
+    const imagesOf = (state: GameState): (string | undefined)[][] =>
+        state.fields.map((row) => row.map((it) => it.image));
+
+    // состояние партии с заданным номером
+    const getGameState = (id: number): GameState => {
+        const state = getState([]);
+        state.gameSettings.gameId = id;
+        return state;
+    };
+
+    test('При повторной загрузке той же партии рисунки пустых клеток те же', () => {
+        const random = jest.spyOn(Math, 'random');
+
+        const first = reducer(getGameState(gameId), initMap(emptyMap));
+        const second = reducer(getGameState(gameId), initMap(emptyMap));
+
+        expect(imagesOf(second)).toEqual(imagesOf(first));
+        expect(random).not.toHaveBeenCalled();
+
+        random.mockRestore();
+    });
+
+    test('В другой партии рисунки другие', () => {
+        const first = reducer(getGameState(gameId), initMap(emptyMap));
+
+        const other = reducer(getGameState(gameId + 1), initMap(emptyMap));
+
+        expect(imagesOf(other)).not.toEqual(imagesOf(first));
+    });
+
+    test('Клетка, открытая по ходу игры, получает тот же рисунок, что и при загрузке партии', () => {
+        const previous = reducer(getGameState(gameId), initMap(getMapData));
+
+        const opened = reducer(
+            previous,
+            applyChanges([{ tileType: 'empty', rotate: 0, levels: [{ level: 0, coins: 0, bigCoins: 0 }], x: 2, y: 3 }]),
+        );
+        const loaded = reducer(previous, initMap(emptyMap));
+
+        expect(opened.fields[3][2].image).toEqual(loaded.fields[3][2].image);
+    });
+
+    test('При том же рисунке поворот клетки обновляется: разлом меняет местами две пустые клетки', () => {
+        // карта, где клетка (2, 3) пустая и повёрнута на 90°
+        const map: GameMapResponse = {
+            ...emptyMap,
+            changes: emptyMap.changes.map((it) => (it.x == 2 && it.y == 3 ? { ...it, rotate: 1 } : it)),
+        };
+        const previous = reducer(getGameState(gameId), initMap(map));
+
+        // на месте клетки - другая пустая клетка: рисунок зависит от координат и тот же, поворот другой
+        const swapped = reducer(
+            previous,
+            applyChanges([{ tileType: 'empty', rotate: 3, levels: [{ level: 0, coins: 0, bigCoins: 0 }], x: 2, y: 3 }]),
+        );
+
+        expect(swapped.fields[3][2].image).toEqual(previous.fields[3][2].image);
+        expect(swapped.fields[3][2].rotate).toEqual(3);
+    });
+
+    test('При смене оформления вариант рисунка тот же, меняется только папка оформления', () => {
+        const state = reducer(getGameState(gameId), initMap(emptyMap));
+
+        const switched = reducer(
+            { ...state, userSettings: { ...state.userSettings, imagesPackName: ImagesPacksIds.space } },
+            refreshMap(),
+        );
+
+        expect(imagesOf(switched)).toEqual(
+            imagesOf(state).map((row) => row.map((it) => it!.replace('/fields/', '/fields_space/'))),
+        );
     });
 });

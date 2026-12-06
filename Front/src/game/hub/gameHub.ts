@@ -46,6 +46,10 @@ const gameHub = {
     netChange: (id: number, settings: GameSettings) => {
         hubConnection.send('netUpdate', { id, settings });
     },
+    // код секретной карты приходит с новым состоянием публичной игры
+    netSecret: (id: number) => {
+        hubConnection.send('netSecret', { id });
+    },
     netJoin: (id: number) => {
         hubConnection.send('netJoin', { id });
     },

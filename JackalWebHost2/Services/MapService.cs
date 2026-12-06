@@ -2,15 +2,29 @@ using Jackal.Core;
 using Jackal.Core.Domain;
 using Jackal.Core.MapGenerator;
 using JackalWebHost2.Controllers.Models.Map;
+using JackalWebHost2.Data.Interfaces;
+using JackalWebHost2.Exceptions;
+using JackalWebHost2.Models;
 using JackalWebHost2.Models.Map;
 
 namespace JackalWebHost2.Services;
 
 public class MapService : IMapService
 {
+    private readonly IStateRepository<NetGameSettings> _netgameStateRepository;
+
+    public MapService(IStateRepository<NetGameSettings> netgameStateRepository)
+    {
+        _netgameStateRepository = netgameStateRepository;
+    }
+
     public List<CheckLandingResult> CheckLanding(CheckLandingRequest request)
     {
-        var mapGenerator = new RandomMapGenerator(request.MapId, request.MapSize, request.TilesPackName);
+        var mapId = int.TryParse(request.MapId, out var mapNumber)
+            ? mapNumber
+            : GetSecretMapNumber(request.MapId!);
+
+        var mapGenerator = new RandomMapGenerator(mapId, request.MapSize, request.TilesPackName);
         
         var downLanding = new CheckLandingResult(MapPositionId.Down);
         var leftLanding = new CheckLandingResult(MapPositionId.Left);
@@ -44,6 +58,14 @@ public class MapService : IMapService
         }
 
         return landingResults;
+    }
+
+    // номер секретной карты знает только сервер: по коду карты берём его из его публичной игры
+    private int GetSecretMapNumber(string secretMapId)
+    {
+        SecretMapUtils.TryParseNetGameId(secretMapId, out var netGameId);
+        var netGame = _netgameStateRepository.GetObject(netGameId);
+        return netGame?.SecretMapNumber ?? throw new SecretMapNotFoundException();
     }
 
     private static void SetLandingResult(CheckLandingResult landing, Tile tile)

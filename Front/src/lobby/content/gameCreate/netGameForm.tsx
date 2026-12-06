@@ -66,7 +66,8 @@ const NetGameForm = ({ netGame }: NetGameFormProps) => {
             groups: groups,
         },
         allowedGamers,
-        mapId: netGame.settings.mapId,
+        // код секретной карты занимает место номера карты
+        mapId: netGame.settings.mapId ?? netGame.settings.secretMapId,
         mapSize: netGame.settings.mapSize,
         tilesPackName: netGame.settings.tilesPackName,
         isStoredMap: true,
@@ -98,6 +99,7 @@ const NetGameForm = ({ netGame }: NetGameFormProps) => {
             viewers={netGame.users}
             isPublic
             isEditGroupsOnly={!netGame.isCreator}
+            onSecretMap={() => gameHub.netSecret(netGame.id)}
             gameSettingsData={formData}
             setGameSettingsData={setFormData}
         >

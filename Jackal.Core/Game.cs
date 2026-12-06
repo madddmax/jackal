@@ -131,6 +131,10 @@ public class Game : ICompletable
             }
         }
 
+        // ход без доступных ходов пропускается, но такие ходы считаем подряд:
+        // два полных круга без ходов у всех команд - конца игры не миновать
+        _turnsWithoutMoves = result.AvailableMoves.Count > 0 ? 0 : _turnsWithoutMoves + 1;
+
         NeedSubTurnPirate = null;
         PrevSubTurnPosition = null;
 
@@ -362,7 +366,9 @@ public class Game : ICompletable
 
         // покупка новой клетки за монету:
         // ход доступен в начале хода (не сабтёрн, не трава и не ход после использования рома на миссионере или Пятнице),
-        // только если у команды есть другие ходы, не более одного раза за игру,
+        // только если у команды есть другие ходы,
+        // не более одного раза за игру для команды и для пары союзников,
+        // всего за игру не более двух покупок,
         // у команды (или команды-союзника) есть монета на счету,
         // в колоде остались нераспределенные клетки
         // и на карте ещё есть закрытая клетка
@@ -370,7 +376,7 @@ public class Game : ICompletable
             SubTurn.RumBottleUsed == false &&
             NeedSubTurnPirate == null &&
             targets.Count > 0 &&
-            BuyTileTurnCount < 1 &&
+            BuyTileTurnCount < Constants.MaxBuyTilePerGame &&
             ourTeam.BuyTileUsed == false &&
             (allyTeam == null || allyTeam.BuyTileUsed == false) &&
             (ourTeam.Coins > 0 || (allyTeam != null && allyTeam.Coins > 0)) &&
@@ -438,6 +444,11 @@ public class Game : ICompletable
     /// открытие новой клетки или перенос монеты 
     /// </summary>
     public int LastActionTurnNumber { get; internal set; }
+
+    /// <summary>
+    /// Сколько ходов подряд команды не могли сделать ход
+    /// </summary>
+    private int _turnsWithoutMoves;
 
     /// <summary>
     /// ИД команды пиратов чей ход
@@ -648,10 +659,17 @@ public class Game : ICompletable
             return (true, "исследования карты");
         }
 
-        // закончились пираты
-        if (Board.AllPirates.All(p => p.IsDisable))
+        // закончились пираты: все застряли в пещерах или ловушках,
+        // при этом ни одна команда не может уйти из ловушки за бутылку рома
+        if (Board.AllPirates.All(p => p.IsDisable) && CanLeaveTrapWithRumBottle() == false)
         {
             return (true, "конца всех пиратов");
+        }
+
+        // два полных круга подряд ни одна команда не могла сделать ход
+        if (_turnsWithoutMoves >= 2 * _players.Length)
+        {
+            return (true, "отсутствия ходов");
         }
             
         // защита от яичинга (ходов без открытия клеток или переноса монет)
@@ -677,4 +695,14 @@ public class Game : ICompletable
 
         return 0;
     }
+
+    /// <summary>
+    /// Может ли какая-нибудь команда уйти из ловушки за бутылку рома -
+    /// условия те же, что при подготовке ходов за бутылку в GetAvailableMoves
+    /// </summary>
+    private bool CanLeaveTrapWithRumBottle() =>
+        Board.Teams.Any(team => team.RumBottles > 0 &&
+                                team.Pirates.Any(p => p.IsInTrap &&
+                                                      p.Type != PirateType.Friday &&
+                                                      p is not { Type: PirateType.Missioner, IsFallen: false }));
 }

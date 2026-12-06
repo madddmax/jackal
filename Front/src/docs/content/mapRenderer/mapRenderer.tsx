@@ -5,6 +5,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import Cell from './components/cell';
 import MapPirate from './components/mapPirate';
 import { Constants, ImagesPacksIds } from '/app/constants';
+import { getTileVariants } from '/app/global';
 import { getStepOpacity, setPiratePosition, setStepOpacity } from '/docs/redux/docsSlice';
 
 const TileTypes = [
@@ -63,7 +64,7 @@ const OpacityForm = () => {
 
     return (
         <div>
-            <Form.Label>Прозрачность хода: {opacity}%</Form.Label>
+            <Form.Label>Прозрачность хода: {Math.round(opacity * 100)}%</Form.Label>
             <Form.Range
                 value={opacity}
                 min={0}
@@ -93,15 +94,13 @@ const MapRenderer = () => {
     const cellSize = 70;
     const mapWidth = (cellSize + 1) * (mapSize + 2) - 1;
     const tiles = useMemo(() => {
-        let tt = [...TileTypes];
-        const customTilesConfig: { [index: string]: number } = Constants.imagesPackTiles[imagesPackName];
-        if (customTilesConfig) {
-            Object.entries(customTilesConfig).forEach(([key, value], _) => {
-                for (let i = 1; i <= value; i++) {
-                    tt.push(`${key}_${i}`);
-                }
-            });
-        }
+        // варианты рисунков добавляем отдельными клетками: по клетке на каждый вариант из imagesPackTiles,
+        // включая первый (empty); сам тип с вариантами из TileTypes не берём, иначе он добавится дважды
+        const variantTileTypes = Constants.imagesPackTiles[imagesPackName];
+        const tt = TileTypes.filter((it) => !Object.keys(variantTileTypes).includes(it));
+        Object.entries(variantTileTypes).forEach(([tileType, variants]) => {
+            tt.push(...getTileVariants(tileType, variants));
+        });
         while (tt.length < mapSize * mapSize) {
             tt.push(TileTypes[Math.floor(Math.random() * TileTypes.length)]);
         }

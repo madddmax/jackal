@@ -25,7 +25,7 @@ public class BuyTileAction(TilePosition to) : IGameAction
         if (ourTeam.BuyTileUsed || (allyTeam != null && allyTeam.BuyTileUsed))
             throw new Exception("Buy tile already used");
 
-        if (game.BuyTileTurnCount > 0)
+        if (game.BuyTileTurnCount >= Constants.MaxBuyTilePerGame)
             throw new Exception("Buy tile turn count exceeded");
 
         // монету можно потратить как со счета своей команды, так и команды-союзника,

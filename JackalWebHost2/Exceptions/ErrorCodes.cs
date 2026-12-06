@@ -6,6 +6,7 @@ public static class ErrorCodes
     public const string GameNotFound = "GameNotFound";
     public const string InvalidTurnNumber = "InvalidTurnNumber";
     public const string InvalidMove = "InvalidMove";
+    public const string InvalidPiratesPerPlayer = "InvalidPiratesPerPlayer";
     public const string LobbyNotFound = "LobbyNotFound";
     public const string LobbyIsFull = "LobbyIsFull";
     public const string UserIsNotLobbyMember = "UserIsNotLobbyMember";
@@ -16,4 +17,5 @@ public static class ErrorCodes
     public const string UserIsNotFound = "UserIsNotFound";
     public const string TeamIsNotFound = "TeamIsNotFound";
     public const string PlayerNotFound = "PlayerNotFound";
+    public const string SecretMapNotFound = "SecretMapNotFound";
 }

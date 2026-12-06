@@ -2,6 +2,7 @@ import { PayloadAction, createSlice, current } from '@reduxjs/toolkit';
 import { memoize } from 'proxy-memoize';
 
 import { InitPirate } from '../logic/components/initPirate';
+import { pirateIdentities } from '../logic/components/pirateIdentities';
 import { constructGameLevel, girlsMap } from '../logic/gameLogic';
 import {
     BrowserStorage,
@@ -27,7 +28,7 @@ import {
 } from '../types/gameSaga';
 import { ScreenSizes, TeamScores } from './gameSlice.types';
 import { Constants, ImageGroupsIds, ImagesPacksIds } from '/app/constants';
-import { debugLog, getVersionsImage } from '/app/global';
+import { debugLog, getTileImage } from '/app/global';
 import { PlayerTypes } from '/common/constants';
 
 const getTeamColors = (userSettings: BrowserStorage) =>
@@ -52,6 +53,7 @@ export const gameSlice = createSlice({
             gameSpeed: 1,
             imagesPackName: ImagesPacksIds.classic,
             classicTeamColors: false,
+            showInitialCoinCells: false,
         },
         teams: [],
         currentHumanTeamId: 0,
@@ -73,7 +75,8 @@ export const gameSlice = createSlice({
             state.gameSettings.gameId = action.payload.gameId;
             state.gameSettings.gameMode = action.payload.gameMode;
             state.gameSettings.tilesPackName = action.payload.tilesPackName;
-            state.gameSettings.mapId = action.payload.mapId;
+            // номер секретной карты скрыт: в ответе вместо него код карты
+            state.gameSettings.mapId = action.payload.mapId ?? action.payload.secretMapId;
             state.pirates = action.payload.pirates;
             state.lastMoves = [];
             state.includeMovesWithRum = false;
@@ -84,6 +87,8 @@ export const gameSlice = createSlice({
 
             gameSlice.caseReducers.initMap(state, initMap(action.payload.map));
             gameSlice.caseReducers.initTeams(state, initTeams(action.payload.teams));
+            // выбранные картинки пиратов помнятся по партии: при перезагрузке партии они останутся прежними
+            pirateIdentities.init(action.payload.gameId);
             gameSlice.caseReducers.initPhotos(state);
             gameSlice.caseReducers.initSizes(
                 state,
@@ -94,19 +99,22 @@ export const gameSlice = createSlice({
         initMap: (state, action: PayloadAction<GameMapResponse>) => {
             const map = [];
             let j = 0;
-            const customTilesConfig: { [index: string]: number } =
-                Constants.imagesPackTiles[state.userSettings.imagesPackName];
             for (let i = 0; i < action.payload.height; i++) {
                 const row: FieldState[] = [];
                 for (let col = 0; col < action.payload.width; col++) {
                     const change = action.payload.changes[j];
                     row.push({
                         tileType: change.tileType,
-                        image:
-                            Constants.imagesPacks[state.userSettings.imagesPackName] +
-                            getVersionsImage(customTilesConfig, change.tileType) +
-                            '.png',
+                        image: getTileImage(
+                            state.userSettings.imagesPackName,
+                            change.tileType,
+                            col,
+                            i,
+                            state.gameSettings.gameId,
+                        ),
                         rotate: change.rotate,
+                        initialCoins: change.initialCoins,
+                        initialBigCoins: change.initialBigCoins,
                         levels: change.levels.map(constructGameLevel),
                         availableMoves: [],
                     });
@@ -118,14 +126,15 @@ export const gameSlice = createSlice({
             state.fields = map;
         },
         refreshMap: (state) => {
-            const customTilesConfig: { [index: string]: number } =
-                Constants.imagesPackTiles[state.userSettings.imagesPackName];
-            state.fields.map((col) => {
-                col.map((it) => {
-                    it.image =
-                        Constants.imagesPacks[state.userSettings.imagesPackName] +
-                        getVersionsImage(customTilesConfig, it.tileType) +
-                        '.png';
+            state.fields.forEach((row, y) => {
+                row.forEach((it, x) => {
+                    it.image = getTileImage(
+                        state.userSettings.imagesPackName,
+                        it.tileType,
+                        x,
+                        y,
+                        state.gameSettings.gameId,
+                    );
                 });
             });
         },
@@ -147,6 +156,14 @@ export const gameSlice = createSlice({
             state.currentHumanTeamId = action.payload.find((it) => it.isCurrentUser)?.id ?? 0;
         },
         initPhotos: (state) => {
+            // выбранные раньше в этой партии картинки возвращаем до выбора новых:
+            // иначе новый пират мог бы занять картинку пирата, до которого очередь ещё не дошла
+            state.pirates?.forEach((it) => {
+                const team = state.teams.find((tm) => tm.id == it.teamId);
+                const known = team && pirateIdentities.get(it.id, team.imageGroupId);
+                if (known) it.photoId = known.type;
+            });
+
             state.teams.forEach((team) => {
                 gameSlice.caseReducers.initTeamPhotos(state, initTeamPhotos(team.id));
             });
@@ -167,6 +184,7 @@ export const gameSlice = createSlice({
                     .forEach((it) => {
                         const newGirl = InitPirate({
                             girlType: it.type,
+                            pirateId: it.id,
                             allGirls: state.pirates,
                             teamId: it.teamId,
                             imageGroupId: team.imageGroupId,
@@ -297,38 +315,59 @@ export const gameSlice = createSlice({
                 gameSlice.caseReducers.highlightHumanMoves(state, highlightHumanMoves({}));
             }
         },
-        // Начало хода: при включённом автовыборе персонажа, если у активного пирата нет ходов,
-        // активным становится пират, у которого ходы есть;
-        // режим рома включается, только если у активного пирата нет ходов без рома
+        // Начало хода: активного пирата и режим хода определяет первый подходящий ход в порядке приоритета:
+        // обычные ходы активного пирата, обычные ходы остальных пиратов,
+        // ходы за бутылку активного пирата, ходы за бутылку остальных пиратов;
+        // для обычных ходов переключатели рома и покупки клетки сняты,
+        // для ходов за бутылку включён переключатель рома
         // (покупка клетки за монету не в счёт - такой ход делает любой пират команды)
         selectActivePirateByMoves: (state) => {
             const selectors = gameSlice.getSelectors();
             const currentTeam = state.teams.find((it) => it.id == state.stat?.currentTeamId);
             if (!currentTeam) return;
 
-            const ownMoves = (pirateId: string) =>
-                state.lastMoves.filter((move) => !move.withBuyTile && move.from.pirateIds.includes(pirateId));
+            const isRumMove = (move: GameMove) => move.withRumBottle || move.withRumOnMissioner || move.withRumOnFriday;
+            // первый подходящий ход в порядке сервера: за бутылку или обычный, любого пирата или только заданного
+            const findMove = (withRum: boolean, pirateId?: string) =>
+                state.lastMoves.find(
+                    (move) =>
+                        !move.withBuyTile &&
+                        isRumMove(move) === withRum &&
+                        (pirateId === undefined || move.from.pirateIds.includes(pirateId)),
+                );
 
             // после загрузки партии ни один пират не выбран - выбираем первого с ходами
             // независимо от автовыбора: настройка о смене выбранного пирата, а не о первом выборе
             const hasActivePirate = !!selectors.getPirateById(state, currentTeam.activePirate);
-            if ((state.hasPirateAutoChange || !hasActivePirate) && ownMoves(currentTeam.activePirate).length === 0) {
-                const nextPirateId = state.lastMoves.find((move) => !move.withBuyTile)?.from.pirateIds[0];
-                const nextPirate = nextPirateId ? selectors.getPirateById(state, nextPirateId) : undefined;
-                if (nextPirateId && nextPirate) {
-                    const prevPirate = selectors.getPirateById(state, currentTeam.activePirate);
-                    if (prevPirate) prevPirate.isActive = false;
+            // ходы остальных пиратов показываем, только когда активного пирата можно сменить
+            const canChangePirate = state.hasPirateAutoChange || !hasActivePirate;
 
-                    currentTeam.activePirate = nextPirateId;
-                }
+            const activePirateId = currentTeam.activePirate;
+            const nextMove =
+                findMove(false, activePirateId) ??
+                (canChangePirate ? findMove(false) : undefined) ??
+                findMove(true, activePirateId) ??
+                (canChangePirate ? findMove(true) : undefined);
+
+            // подходящих ходов нет - активного пирата и переключатели не меняем
+            if (!nextMove) return;
+
+            // своим ходом пират остаётся активным, иначе активным становится первый пират найденного хода;
+            // на одной клетке могут стоять несколько пиратов, и ход доступен каждому из них
+            const isOwnMove = nextMove.from.pirateIds.includes(activePirateId);
+            const nextPirateId = isOwnMove ? activePirateId : nextMove.from.pirateIds[0];
+            const nextPirate = selectors.getPirateById(state, nextPirateId);
+            if (!nextPirate) return;
+
+            if (currentTeam.activePirate !== nextPirateId) {
+                const prevPirate = selectors.getPirateById(state, currentTeam.activePirate);
+                if (prevPirate) prevPirate.isActive = false;
+
+                currentTeam.activePirate = nextPirateId;
             }
 
-            const activePirateMoves = ownMoves(currentTeam.activePirate);
-            if (activePirateMoves.length > 0) {
-                state.includeMovesWithRum = activePirateMoves.every(
-                    (move) => move.withRumBottle || move.withRumOnMissioner || move.withRumOnFriday,
-                );
-            }
+            state.includeMovesWithRum = isRumMove(nextMove);
+            state.buyTileForCoin = false;
         },
         highlightHumanMoves: (state, action: PayloadAction<HighlightHumanMovesActionProps>) => {
             const selectors = gameSlice.getSelectors();
@@ -450,6 +489,7 @@ export const gameSlice = createSlice({
                 } else if (it.isAlive === true) {
                     const newGirl = InitPirate({
                         girlType: it.type,
+                        pirateId: it.id,
                         allGirls: state.pirates,
                         teamId: it.teamId,
                         imageGroupId: team.imageGroupId,
@@ -495,6 +535,7 @@ export const gameSlice = createSlice({
                         pirate.isFallen = true;
                         pirate.photo = InitPirate({
                             girlType: pirate.type,
+                            pirateId: pirate.id,
                             allGirls: state.pirates,
                             teamId: it.teamId,
                             imageGroupId: team.imageGroupId,
@@ -565,20 +606,25 @@ export const gameSlice = createSlice({
             }
         },
         applyChanges: (state, action: PayloadAction<CellDiffResponse[]>) => {
-            const customTilesConfig: { [index: string]: number } =
-                Constants.imagesPackTiles[state.userSettings.imagesPackName];
             action.payload.forEach((it) => {
                 const cell = state.fields[it.y][it.x];
                 // тип клетки меняется при открытии и разломе - запоминаем,
                 // иначе открытая по ходу игры клетка навсегда останется закрытой
                 cell.tileType = it.tileType;
-                const backgroundImageSrc =
-                    Constants.imagesPacks[state.userSettings.imagesPackName] +
-                    getVersionsImage(customTilesConfig, it.tileType) +
-                    '.png';
+                cell.initialCoins = it.initialCoins;
+                cell.initialBigCoins = it.initialBigCoins;
+                const backgroundImageSrc = getTileImage(
+                    state.userSettings.imagesPackName,
+                    it.tileType,
+                    it.x,
+                    it.y,
+                    state.gameSettings.gameId,
+                );
+                // поворот относится к клетке, а не к рисунку (рисунок пустой клетки зависит от координат):
+                // при разломе меняются местами две клетки одного типа с одной картинкой - картинка та же, поворот другой
+                cell.rotate = it.rotate;
                 if (cell.image != backgroundImageSrc) {
                     cell.image = backgroundImageSrc;
-                    cell.rotate = it.rotate;
                 }
                 if (state.stat?.isGameOver) {
                     cell.dark = true;
@@ -650,6 +696,10 @@ export const gameSlice = createSlice({
 
             if (data.stats.isGameOver) {
                 gameSlice.caseReducers.removeHumanMoves(state);
+                // номер секретной карты сервер присылает с последним ходом
+                if (data.mapId !== undefined) {
+                    state.gameSettings.mapId = data.mapId;
+                }
             }
         },
         setTilesPackNames: (state, action: PayloadAction<string[]>) => {

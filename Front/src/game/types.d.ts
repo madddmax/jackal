@@ -23,7 +23,8 @@ export interface GameState {
 export interface GameStateSettings {
     gameId?: number;
     gameMode?: string;
-    mapId?: number;
+    // номер карты или код секретной карты, пока партия не окончена
+    mapId?: number | string;
     mapSize?: number;
     cellSize: number;
     pirateSize: number;
@@ -43,6 +44,7 @@ export interface BrowserStorage {
     tilesPackName?: string;
     gameSpeed: number;
     classicTeamColors: boolean;
+    showInitialCoinCells: boolean;
 }
 
 export interface TeamState {
@@ -64,6 +66,9 @@ export interface FieldState {
     tileType: string;
     image?: string;
     rotate?: number;
+    // сколько монет лежало на клетке в начале игры
+    initialCoins?: number;
+    initialBigCoins?: number;
     levels: GameLevel[];
     availableMoves: AvailableMove[];
     highlight?: boolean;

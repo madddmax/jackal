@@ -7,6 +7,7 @@ import { sagaActions } from '../../sagas';
 import { PlayersInfo } from '../../types/players';
 import classes from './newgame.module.less';
 import Players from './players';
+import { getRandomMapId } from '/app/global';
 import { getGameSettings, getMapForecasts, setMapForecasts } from '/game/redux/gameSlice';
 import { GameSettingsFormData } from '/game/types/hubContracts';
 
@@ -17,6 +18,8 @@ export interface GameSettingsFormProps {
     isEditGroupsOnly?: boolean;
     gameSettingsData: GameSettingsFormData;
     setGameSettingsData: (data: GameSettingsFormData) => void;
+    // задать секретную карту: номер карты знает только сервер, каждое обращение задаёт новую карту
+    onSecretMap?: () => void;
     children: React.ReactElement;
 }
 
@@ -27,6 +30,7 @@ const GameSettingsForm = ({
     isEditGroupsOnly,
     gameSettingsData,
     setGameSettingsData,
+    onSecretMap,
     children,
 }: GameSettingsFormProps) => {
     const dispatch = useDispatch();
@@ -34,7 +38,7 @@ const GameSettingsForm = ({
     const { tilesPackNames } = useSelector(getGameSettings);
     const mapForecasts = useSelector(getMapForecasts);
 
-    if (!gameSettingsData.mapId) gameSettingsData.mapId = crypto.getRandomValues(new Int32Array(1))[0];
+    if (!gameSettingsData.mapId) gameSettingsData.mapId = getRandomMapId();
 
     useEffect(() => {
         dispatch({
@@ -72,7 +76,7 @@ const GameSettingsForm = ({
         });
     };
 
-    const setMapId = (data: number) => {
+    const setMapId = (data: number | string) => {
         setGameSettingsData({
             ...gameSettingsData,
             mapId: data,
@@ -88,8 +92,7 @@ const GameSettingsForm = ({
     };
 
     const changeMapId = () => {
-        const newId = crypto.getRandomValues(new Int32Array(1));
-        setMapId(newId[0]);
+        setMapId(getRandomMapId());
     };
 
     const storeMapId = (event: { target: { checked: boolean } }) => {
@@ -229,6 +232,11 @@ const GameSettingsForm = ({
                     <Button variant="outline-secondary" disabled={isEditGroupsOnly} onClick={changeMapId}>
                         Поменять
                     </Button>
+                    {onSecretMap && (
+                        <Button variant="outline-secondary" disabled={isEditGroupsOnly} onClick={onSecretMap}>
+                            Секрет
+                        </Button>
+                    )}
                 </InputGroup>
             </Form.Group>
             <Form.Group className="mb-3" controlId="formBasicCheckbox">

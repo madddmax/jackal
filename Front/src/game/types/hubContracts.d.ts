@@ -10,7 +10,8 @@ export interface makeGameMoveRequestProps {
 export interface GameSettingsFormData {
     players: PlayersInfo;
     allowedGamers: PlayerInfo[];
-    mapId?: number;
+    // номер карты или код секретной карты вида secret-N
+    mapId?: number | string;
     mapSize: number;
     tilesPackName?: string;
     isStoredMap: boolean;
@@ -19,6 +20,8 @@ export interface GameSettingsFormData {
 export interface GameSettings {
     players: GamePlayer[];
     mapId?: number;
+    // код секретной карты вместо номера: номер знает только сервер
+    secretMapId?: string;
     mapSize: number;
     tilesPackName?: string;
     gameMode?: string;

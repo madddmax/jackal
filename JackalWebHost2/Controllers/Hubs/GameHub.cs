@@ -5,9 +5,11 @@ using JackalWebHost2.Controllers.Models.Game;
 using JackalWebHost2.Controllers.Models.Services;
 using JackalWebHost2.Data.Entities;
 using JackalWebHost2.Data.Interfaces;
+using JackalWebHost2.Infrastructure;
 using JackalWebHost2.Infrastructure.Auth;
 using JackalWebHost2.Interfaces;
 using JackalWebHost2.Models;
+using JackalWebHost2.Models.Map;
 using JackalWebHost2.Services;
 using Microsoft.AspNetCore.SignalR;
 
@@ -30,6 +32,8 @@ public class GameHub : Hub
     private readonly IStateRepository<Game> _gameStateRepository;
     private readonly IStateRepository<NetGameSettings> _netgameStateRepository;
     private readonly IUsersOnlineService _usersOnlineService;
+    private readonly ISecretMapsService _secretMapsService;
+    private readonly ILogger<GameHub> _logger;
     private readonly Random _random;
 
 
@@ -37,12 +41,16 @@ public class GameHub : Hub
         IGameService gameService, 
         IStateRepository<Game> gameStateRepository,
         IStateRepository<NetGameSettings> netgameStateRepository,
-        IUsersOnlineService usersOnlineService)
+        IUsersOnlineService usersOnlineService,
+        ISecretMapsService secretMapsService,
+        ILogger<GameHub> logger)
     {
         _gameService = gameService;
         _gameStateRepository = gameStateRepository;
         _netgameStateRepository = netgameStateRepository;
         _usersOnlineService = usersOnlineService;
+        _secretMapsService = secretMapsService;
+        _logger = logger;
         _random = new Random(DateTime.Now.Millisecond);
     }
 
@@ -91,19 +99,14 @@ public class GameHub : Hub
             Pirates = result.Pirates,
             Map = result.Map,
             MapId = result.MapId,
+            SecretMapId = result.SecretMapId,
             Stats = result.Statistics,
             Teams = result.Teams,
             TeamScores = result.TeamScores,
             Moves = result.Moves
         });
 
-        if (!result.Statistics.IsGameOver && result.Moves.Count == 0)
-        {
-            await Move(new TurnGameRequest
-            {
-                GameId = result.GameId
-            });
-        }
+        await PlayAutoTurns(user.Id, result.GameId, result.Statistics, result.Moves);
     }
 
     /// <summary>
@@ -136,13 +139,7 @@ public class GameHub : Hub
         });
         _gameStateRepository.ResetChanges();
 
-        if (!result.Statistics.IsGameOver && result.Moves.Count == 0)
-        {
-            await Move(new TurnGameRequest
-            {
-                GameId = result.GameId
-            });
-        }
+        await PlayAutoTurns(user.Id, result.GameId, result.Statistics, result.Moves);
     }
 
     /// <summary>
@@ -154,8 +151,23 @@ public class GameHub : Hub
         var netGame = _netgameStateRepository.GetObject(request.Id);
         if (netGame?.CreatorId != user.Id) return;
 
+        // с секретной картой публичная игра начинается только на той карте, что была в лобби:
+        // создатель не может подменить её номером в момент старта
+        var secretMapNumber = netGame.SecretMapNumber;
+        if (secretMapNumber.HasValue)
+        {
+            request.Settings.MapId = secretMapNumber.Value;
+            request.Settings.SecretMapId = null;
+        }
+
         var startGameModel = new StartGameModel { Settings = request.Settings };
         var result = await _gameService.StartGame(user, startGameModel);
+
+        // номер секретной карты скрыт от клиентов до конца партии
+        if (secretMapNumber.HasValue)
+        {
+            _secretMapsService.Add(result.GameId, SecretMapUtils.Create(netGame.Id, netGame.SecretMapVersion));
+        }
 
         netGame.GameId = result.GameId;
         _netgameStateRepository.UpdateObject(netGame.Id, netGame);
@@ -200,15 +212,45 @@ public class GameHub : Hub
             Changes = result.Changes,
             Stats = result.Statistics,
             TeamScores = result.TeamScores,
+            MapId = result.MapId,
             Moves = result.Moves
         });
         
-        if (!result.Statistics.IsGameOver && result.Moves.Count == 0)
+        await PlayAutoTurns(user.Id, request.GameId, result.Statistics, result.Moves);
+    }
+
+    /// <summary>
+    /// Автоматические ходы после отправки состояния партии:
+    /// ходы роботов и ходы игроков, у которых нет доступных ходов
+    /// </summary>
+    private async Task PlayAutoTurns(long userId, long gameId, GameStatistics statistics, List<DrawMove> moves)
+    {
+        try
         {
-            await Move(new TurnGameRequest
+            while (!statistics.IsGameOver && moves.Count == 0)
             {
-                GameId = request.GameId
-            });
+                var result = await _gameService.MakeGameTurn(userId, new TurnGameModel { GameId = gameId });
+
+                await Clients.Group(GetGroupName(gameId)).SendAsync(CALLBACK_GET_MOVE_CHANGES, new TurnGameResponse
+                {
+                    GameId = gameId,
+                    PirateChanges = result.PirateChanges,
+                    Changes = result.Changes,
+                    Stats = result.Statistics,
+                    TeamScores = result.TeamScores,
+                    MapId = result.MapId,
+                    Moves = result.Moves
+                });
+
+                statistics = result.Statistics;
+                moves = result.Moves;
+            }
+        }
+        catch (Exception ex)
+        {
+            // ход или загрузка партии, из-за которых выполнены автоматические ходы, уже применены и отправлены:
+            // сбой в них не должен возвращать клиенту ошибку - игрок решит, что его ход не принят
+            _logger.LogError(ex, "Automatic turns failed in game {GameId}", gameId);
         }
     }
 
@@ -219,6 +261,9 @@ public class GameHub : Hub
     public async Task NetStart(NetGameRequest request)
     {
         var user = FastAuthJwtBearerHelper.ExtractUser(Context.User);
+        // код секретной карты относится к уже созданной публичной игре
+        if (request.Settings.SecretMapId != null) return;
+
         var netGame = new NetGameSettings(user)
         {
             Id = _random.NextInt64(1, 100_000_000),
@@ -246,11 +291,45 @@ public class GameHub : Hub
         var netGame = _netgameStateRepository.GetObject(request.Id);
         if (netGame?.CreatorId != user.Id) return;
 
+        // код секретной карты действует только в своей публичной игре и только текущий: чужой или устаревший не принимаем
+        var secretMapId = request.Settings.SecretMapId;
+        if (secretMapId != null && secretMapId != netGame.Settings.SecretMapId) return;
+
+        if (secretMapId != null)
+        {
+            // с кодом секретной карты номер карты не используется
+            request.Settings.MapId = null;
+        }
+        else
+        {
+            // вернулись к обычному коду карты - карта больше не секретная
+            netGame.SecretMapNumber = null;
+        }
+
         netGame.Settings = request.Settings;
         _netgameStateRepository.UpdateObject(netGame.Id, netGame);
 
         await Clients.Group(GetNetGroupName(netGame.Id)).SendAsync(CALLBACK_GET_NET_GAME_DATA, ToNetGameResponse(netGame));
      }
+
+    /// <summary>
+    /// Секретная карта публичной игры: номер карты генерирует сервер, участники видят только код карты;
+    /// каждое обращение задаёт новую карту
+    /// </summary>
+    public async Task NetSecret(NetUserRequest request)
+    {
+        var user = FastAuthJwtBearerHelper.ExtractUser(Context.User);
+        var netGame = _netgameStateRepository.GetObject(request.Id);
+        if (netGame == null || netGame.IsCompleted || netGame.CreatorId != user.Id) return;
+
+        netGame.SecretMapVersion++;
+        netGame.SecretMapNumber = SecureRandom.Next();
+        netGame.Settings.MapId = null;
+        netGame.Settings.SecretMapId = SecretMapUtils.Create(netGame.Id, netGame.SecretMapVersion);
+        _netgameStateRepository.UpdateObject(netGame.Id, netGame);
+
+        await Clients.Group(GetNetGroupName(netGame.Id)).SendAsync(CALLBACK_GET_NET_GAME_DATA, ToNetGameResponse(netGame));
+    }
 
     /// <summary>
     /// Присоединиться к сетевой игре

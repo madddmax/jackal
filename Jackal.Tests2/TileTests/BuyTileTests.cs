@@ -4,6 +4,7 @@ using System.Linq;
 using Jackal.Core;
 using Jackal.Core.Domain;
 using Jackal.Core.MapGenerator;
+using Jackal.Core.Players;
 using Xunit;
 
 namespace Jackal.Tests2.TileTests;
@@ -66,10 +67,107 @@ public class BuyTileTests
         // Act
         var moves = game.GetAvailableMoves();
 
-        // Assert - за игру покупка доступна только один раз,
+        // Assert - одной команде за игру покупка доступна только один раз,
         // при этом обычные ходы остались
         Assert.DoesNotContain(moves, m => m.WithBuyTile);
         Assert.Contains(moves, m => m.WithBuyTile == false);
+    }
+
+    [Fact]
+    public void TwoPlayersInTeamMode_FirstPairBought_SecondPairCanBuyTile()
+    {
+        // Arrange - игра 2х2, команды 0 и 2 союзники, команды 1 и 3 союзники
+        var game = CreateFourTeamsGame(
+            GameModeType.TwoPlayersInTeam, [TileParams.Coin(5), TileParams.Coin(5)]
+        );
+
+        // Act - первая пара союзников покупает клетку
+        BuyTile(game, 1, 1);
+
+        // Assert - монета списана у обеих команд пары, флаг покупки поставлен обеим,
+        // у второй пары монеты остались и покупать ей ещё можно
+        Assert.Equal(0, game.Board.Teams[0].Coins);
+        Assert.Equal(0, game.Board.Teams[2].Coins);
+        Assert.True(game.Board.Teams[0].BuyTileUsed);
+        Assert.True(game.Board.Teams[2].BuyTileUsed);
+        Assert.Equal(1, game.Board.Teams[1].Coins);
+        Assert.Equal(1, game.Board.Teams[3].Coins);
+        Assert.False(game.Board.Teams[1].BuyTileUsed);
+        Assert.False(game.Board.Teams[3].BuyTileUsed);
+        Assert.Equal(TileType.Unknown, game.Board.Map[new Position(1, 1)].Type);
+
+        // Act - ход второй пары: команда 1 покупает клетку
+        Assert.Equal(1, game.CurrentTeamId);
+        Assert.Contains(game.GetAvailableMoves(), m => m.WithBuyTile && m.To == new TilePosition(3, 3));
+        BuyTile(game, 3, 3);
+
+        // Assert - вторая пара тоже смогла купить клетку за монету
+        Assert.Equal(TileType.Unknown, game.Board.Map[new Position(3, 3)].Type);
+        Assert.Equal(0, game.Board.Teams[1].Coins);
+        Assert.Equal(0, game.Board.Teams[3].Coins);
+        Assert.True(game.Board.Teams[1].BuyTileUsed);
+        Assert.True(game.Board.Teams[3].BuyTileUsed);
+        Assert.Equal(2, game.BuyTileTurnCount);
+    }
+
+    [Fact]
+    public void TwoPlayersInTeamMode_AllyBought_GetAvailableMoves_ReturnNoBuyTileMoves()
+    {
+        // Arrange - игра 2х2, команды 0 и 2 союзники, команда 0 уже покупала клетку
+        var game = CreateFourTeamsGame(
+            GameModeType.TwoPlayersInTeam, [TileParams.Coin(5), TileParams.Coin(5)]
+        );
+        BuyTile(game, 1, 1);
+
+        // Act - вторая пара сходила, очередь дошла до союзника - команды 2,
+        // у пары снова есть монета, свободная клетка на карте и клетка в колоде
+        game.Turn();
+        Assert.Equal(2, game.CurrentTeamId);
+        game.Board.Teams[0].Coins = 1;
+        game.Board.Teams[2].Coins = 1;
+        Assert.True(game.Board.Generator.HasUnassignedTiles);
+        Assert.Empty(game.Board.Map[new Position(3, 3)].Pirates);
+        var moves = game.GetAvailableMoves();
+
+        // Assert - одной паре союзников покупка доступна только один раз,
+        // при этом обычные ходы остались
+        Assert.Contains(moves, m => m.WithBuyTile == false);
+        Assert.DoesNotContain(moves, m => m.WithBuyTile);
+    }
+
+    [Fact]
+    public void FourPlayersFreeForAllMode_TwoTeamsBought_ThirdTeamGetsNoBuyTileMoves()
+    {
+        // Arrange - четыре команды без союзников, две из них уже купили клетки
+        var game = CreateFourTeamsGame(
+            GameModeType.FreeForAll, [TileParams.Coin(5), TileParams.Coin(5), TileParams.Coin(5)]
+        );
+        BuyTile(game, 1, 1);
+        BuyTile(game, 3, 3);
+
+        // Act - ход третьей команды: сама она ещё не покупала,
+        // монета, свободная клетка на карте и клетка в колоде у неё есть
+        Assert.Equal(2, game.CurrentTeamId);
+        Assert.False(game.Board.Teams[2].BuyTileUsed);
+        Assert.Equal(1, game.Board.Teams[2].Coins);
+        Assert.True(game.Board.Generator.HasUnassignedTiles);
+        Assert.Empty(game.Board.Map[new Position(1, 3)].Pirates);
+        var moves = game.GetAvailableMoves();
+
+        // Act - то же самое на ходу четвёртой команды
+        game.Turn();
+        Assert.Equal(3, game.CurrentTeamId);
+        Assert.False(game.Board.Teams[3].BuyTileUsed);
+        Assert.Equal(1, game.Board.Teams[3].Coins);
+        Assert.Empty(game.Board.Map[new Position(3, 1)].Pirates);
+        var fourthTeamMoves = game.GetAvailableMoves();
+
+        // Assert - за игру можно купить не больше двух клеток,
+        // при этом обычные ходы остались
+        Assert.DoesNotContain(moves, m => m.WithBuyTile);
+        Assert.Contains(moves, m => m.WithBuyTile == false);
+        Assert.DoesNotContain(fourthTeamMoves, m => m.WithBuyTile);
+        Assert.Contains(fourthTeamMoves, m => m.WithBuyTile == false);
     }
 
     [Fact]
@@ -445,5 +543,53 @@ public class BuyTileTests
         game.Board.OpenTile(new Position(1, 2));
         game.Board.OpenTile(new Position(3, 2));
         return game;
+    }
+
+    // Игра 2х2 или на четверых (каждый сам за себя): все команды высадились на берег
+    // и очередь у первой команды, у каждой команды по монете,
+    // четыре угла острова открыты и свободны
+    private static Game CreateFourTeamsGame(GameModeType gameMode, List<TileParams> unassignedTiles)
+    {
+        IPlayer[] players =
+        [
+            new HumanPlayer(1, "HumanPlayer1"),
+            new HumanPlayer(2, "HumanPlayer2"),
+            new HumanPlayer(3, "HumanPlayer3"),
+            new HumanPlayer(4, "HumanPlayer4"),
+        ];
+
+        // запас золота нужен, чтобы игра не закончилась доминированием по монетам команд
+        var map = new ThreeTileMapGenerator(
+            TileParams.Empty(), TileParams.Empty(), TileParams.Empty(),
+            totalCoins: 10, unassignedTiles: unassignedTiles
+        );
+        var game = new Game(new GameRequest(5, map, players, gameMode, 1));
+
+        // каждая команда первым ходом высаживается на берег, очередь возвращается к первой команде
+        for (var i = 0; i < 4; i++)
+        {
+            game.Turn();
+        }
+
+        game.Board.OpenTile(new Position(1, 1));
+        game.Board.OpenTile(new Position(1, 3));
+        game.Board.OpenTile(new Position(3, 1));
+        game.Board.OpenTile(new Position(3, 3));
+        foreach (var team in game.Board.Teams)
+        {
+            team.Coins = 1;
+        }
+
+        return game;
+    }
+
+    // Сделать ход покупкой клетки за монету по координатам клетки
+    private static void BuyTile(Game game, int x, int y)
+    {
+        var position = new TilePosition(x, y);
+        var moves = game.GetAvailableMoves();
+        var moveNum = moves.FindIndex(m => m.To == position && m.WithBuyTile);
+        ((IHumanPlayer)game.CurrentPlayer).SetMove(moveNum, null);
+        game.Turn();
     }
 }

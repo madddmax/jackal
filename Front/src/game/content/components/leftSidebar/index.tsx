@@ -111,6 +111,15 @@ function LeftSidebar() {
         dispatch(refreshTeamColors());
     };
 
+    const switchShowInitialCoinCells = () => {
+        dispatch(
+            saveMySettings({
+                ...userSettings,
+                showInitialCoinCells: !userSettings.showInitialCoinCells,
+            }),
+        );
+    };
+
     return (
         <>
             {currentPlayerPirates &&
@@ -243,6 +252,15 @@ function LeftSidebar() {
                                 label="Классические цвета команд"
                                 checked={userSettings.classicTeamColors}
                                 onChange={switchClassicTeamColors}
+                            />
+                        </Form.Group>
+                        <Form.Group className="mb-3" controlId="initial-coin-cells-switch">
+                            <Form.Check
+                                id="initial-coin-cells-switch"
+                                type="switch"
+                                label="Показывать исходные клетки монет"
+                                checked={userSettings.showInitialCoinCells}
+                                onChange={switchShowInitialCoinCells}
                             />
                         </Form.Group>
                         <Form.Group className="mb-3" controlId="turn-delay-change-switch">
