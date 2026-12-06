@@ -3,8 +3,9 @@ import { PiratePhotoIdentity } from '/common/types/common';
 
 // выбор картинки пирата: для какого набора картинок команды выбрана и какая именно
 interface PirateIdentityItem extends PiratePhotoIdentity {
-    // при смене набора картинок команды выбор делается заново
-    imageGroupId: ImageGroupsIds;
+    // при смене набора картинок команды выбор делается заново;
+    // для героев не задан: их рисунки от набора не зависят
+    imageGroupId?: ImageGroupsIds;
 }
 
 interface GameIdentities {
@@ -64,14 +65,14 @@ export const pirateIdentities = {
     },
 
     // выбранная пирату раньше картинка, пока не менялся набор картинок его команды
-    get(pirateId: string, imageGroupId: ImageGroupsIds): PiratePhotoIdentity | undefined {
+    get(pirateId: string, imageGroupId?: ImageGroupsIds): PiratePhotoIdentity | undefined {
         const item = this.items[pirateId];
         if (!item || item.imageGroupId !== imageGroupId) return undefined;
 
         return { type: item.type, subtype: item.subtype, origin: item.origin };
     },
 
-    set(pirateId: string, imageGroupId: ImageGroupsIds, photo: PiratePhotoIdentity) {
+    set(pirateId: string, imageGroupId: ImageGroupsIds | undefined, photo: PiratePhotoIdentity) {
         if (this.gameId === undefined) return;
 
         this.items[pirateId] = { ...photo, imageGroupId };

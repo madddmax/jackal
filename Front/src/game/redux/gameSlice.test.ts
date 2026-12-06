@@ -188,6 +188,8 @@ const getState = (pirates: GamePirate[]): GameState => ({
 describe('redux init tests', () => {
     let defaultState: GameState;
 
+    afterEach(() => jest.restoreAllMocks());
+
     beforeAll(() => {
         defaultState = getState(testPirates);
     });
@@ -246,6 +248,8 @@ describe('redux init tests', () => {
     });
 
     test('Спившийся миссионер при загрузке игры сразу получает фото жёлудя с бутылкой рома', () => {
+        // выпадает первый рисунок героя
+        jest.spyOn(Math, 'random').mockReturnValue(0.1);
         // при перезагрузке игры миссионер приходит спившимся, фото пиратов ещё не определены
         const missioner: GamePirate = {
             id: '600',
@@ -658,6 +662,8 @@ describe('redux money actions tests', () => {
 describe('redux logic tests', () => {
     let previousState: GameState;
 
+    afterEach(() => jest.restoreAllMocks());
+
     beforeAll(() => {
         const pirates = getPirates([
             { id: '100', teamId: 5, position: { level: 0, x: 2, y: 0 } },
@@ -811,6 +817,8 @@ describe('redux logic tests', () => {
     });
 
     test('Находим Пятницу', () => {
+        // выпадает первый рисунок героя
+        jest.spyOn(Math, 'random').mockReturnValue(0.1);
         const result = reducer(
             previousState,
             applyPirateChanges({
@@ -851,6 +859,8 @@ describe('redux logic tests', () => {
     });
 
     test('Находим миссионера', () => {
+        // выпадает первый рисунок героя
+        jest.spyOn(Math, 'random').mockReturnValue(0.1);
         const result = reducer(
             previousState,
             applyPirateChanges({
@@ -891,6 +901,8 @@ describe('redux logic tests', () => {
     });
 
     test('Миссионер спивается - фото меняется на жёлудь с бутылкой рома', () => {
+        // выпадает первый рисунок героя
+        jest.spyOn(Math, 'random').mockReturnValue(0.1);
         // миссионер найден в обычном состоянии
         const withMissioner = reducer(
             previousState,
@@ -1813,6 +1825,95 @@ describe('загрузка партии', () => {
         // старому пирату остаётся его первая картинка, новый получает свободную
         expect(reloaded.pirates!.find((it) => it.id == '200')?.photoId).toEqual(1);
         expect(reloaded.pirates!.find((it) => it.id == '201')?.photoId).toEqual(6);
+    });
+
+    // герой в партии: картинку для него ещё не выбирали
+    const getHero = (id: string, type: string, teamId: number): GamePirate => ({
+        id,
+        teamId,
+        position: { level: 0, x: 2, y: 2 },
+        photo: '',
+        photoId: 0,
+        type,
+    });
+
+    // у пользователя Пятница и найденный миссионер
+    const getHeroesLoadData = (fridayTeamId = testTeamId): GameStartResponse => ({
+        ...getLoadData(),
+        pirates: [
+            ...getLoadData().pirates,
+            getHero('500', Constants.pirateTypes.Friday, fridayTeamId),
+            getHero('600', Constants.pirateTypes.Missioner, testTeamId),
+        ],
+    });
+
+    const photoOf = (state: GameState, id: string) => state.pirates?.find((it) => it.id == id)?.photo;
+
+    // у героев два рисунка: случайное число от 0.5 выбирает второй, ниже - первый
+    const secondPicture = () => jest.spyOn(Math, 'random').mockReturnValue(0.9);
+
+    test('Рисунки героев те же после перезагрузки партии', () => {
+        const random = secondPicture();
+        const first = loadGame(getState([]), getHeroesLoadData());
+        expect(photoOf(first, '500')).toEqual('commonfridays/friday_2.jpg');
+        expect(photoOf(first, '600')).toEqual('common_missioners/missioner_2.jpg');
+        random.mockReturnValue(0.1);
+
+        const second = loadGame(getState([]), getHeroesLoadData());
+
+        expect(identities(second)).toEqual(identities(first));
+    });
+
+    test('Смена набора картинок команды не меняет рисунок героя', () => {
+        const random = secondPicture();
+        const loaded = loadGame(getState([]), getHeroesLoadData());
+        expect(photoOf(loaded, '600')).toEqual('common_missioners/missioner_2.jpg');
+        random.mockReturnValue(0.1);
+
+        const result = reducer(
+            loaded,
+            changeTeamImageGroup({ teamId: testTeamId, imageGroupId: ImageGroupsIds.anime }),
+        );
+
+        expect(photoOf(result, '500')).toEqual('commonfridays/friday_2.jpg');
+        expect(photoOf(result, '600')).toEqual('common_missioners/missioner_2.jpg');
+    });
+
+    test('Пятница, перешедшая на сторону врага, после перезагрузки партии с прежним рисунком', () => {
+        const random = secondPicture();
+        loadGame(getState([]), getHeroesLoadData());
+        // у новой команды Пятницы другой набор картинок, теперь выпал бы первый рисунок
+        random.mockReturnValue(0.1);
+
+        const reloaded = loadGame(getState([]), getHeroesLoadData(5));
+
+        expect(photoOf(reloaded, '500')).toEqual('commonfridays/friday_2.jpg');
+    });
+
+    test('Спившийся миссионер получает тот же рисунок с бутылкой рома', () => {
+        const random = secondPicture();
+        const loaded = loadGame(getState([]), getHeroesLoadData());
+        expect(photoOf(loaded, '600')).toEqual('common_missioners/missioner_2.jpg');
+        // на миссионера потратили ром - приходит только изменение состояния; теперь выпал бы первый рисунок
+        random.mockReturnValue(0.1);
+
+        const fallen = reducer(
+            loaded,
+            applyPirateChanges({
+                changes: [
+                    {
+                        id: '600',
+                        type: Constants.pirateTypes.Missioner,
+                        teamId: testTeamId,
+                        position: { level: 0, x: 2, y: 2 },
+                        isFallen: true,
+                    },
+                ],
+                moves: [],
+            }),
+        );
+
+        expect(photoOf(fallen, '600')).toEqual('common_missioners/missioner_2_fallen.jpg');
     });
 });
 

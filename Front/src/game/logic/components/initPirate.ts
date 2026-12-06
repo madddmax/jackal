@@ -24,17 +24,25 @@ export interface InitPirateDto {
     description?: string;
 }
 
-// картинку пирату выбираем один раз за партию, пока не менялся набор картинок команды
+// герой на острове один, занятых картинок нет: его рисунок выбирается просто случайно
+const getHeroPhoto = (photos: PirateIdentity[]): PiratePhotoIdentity => {
+    const num = Math.floor(Math.random() * photos.length + 1);
+    return { type: num, subtype: num, origin: num };
+};
+
+// картинку пирату выбираем один раз за партию, пока не менялся набор картинок команды;
+// у героев рисунки от набора не зависят, поэтому для них набор не передаём
 const getPiratePhoto = (
     pirateId: string,
-    imageGroupId: ImageGroupsIds,
+    imageGroupId: ImageGroupsIds | undefined,
     photos: PirateIdentity[],
     except: number[],
+    pickRandom: (photos: PirateIdentity[], except: number[]) => PiratePhotoIdentity = getAnotherRandomValue,
 ): PiratePhotoIdentity => {
     const known = pirateIdentities.get(pirateId, imageGroupId);
     if (known) return known;
 
-    const photo = getAnotherRandomValue(photos, except);
+    const photo = pickRandom(photos, except);
     pirateIdentities.set(pirateId, imageGroupId, photo);
     return photo;
 };
@@ -66,7 +74,7 @@ export const InitPirate = ({
             description: girl.description,
         };
     } else if (girlType == Constants.pirateTypes.Friday) {
-        const pnumber = getPiratePhoto(pirateId, imageGroupId, Constants.fridayPhotos, []);
+        const pnumber = getPiratePhoto(pirateId, undefined, Constants.fridayPhotos, [], getHeroPhoto);
         const girl = Constants.fridayPhotos[pnumber.type - 1] as PirateIdentity;
         return {
             photo: `commonfridays/friday_${pnumber.origin}.jpg`,
@@ -75,9 +83,9 @@ export const InitPirate = ({
             description: girl.description,
         };
     } else if (girlType == Constants.pirateTypes.Missioner) {
-        const pnumber = getPiratePhoto(pirateId, imageGroupId, Constants.missionerPhotos, []);
+        const pnumber = getPiratePhoto(pirateId, undefined, Constants.missionerPhotos, [], getHeroPhoto);
         const girl = Constants.missionerPhotos[pnumber.type - 1] as PirateIdentity;
-        // спившийся миссионер - жёлудь с бутылкой рома
+        // спившийся миссионер - тот же рисунок с бутылкой рома: missioner_N_fallen.jpg
         return {
             photo: `common_missioners/missioner_${pnumber.origin}${isFallen ? '_fallen' : ''}.jpg`,
             photoId: pnumber.type,

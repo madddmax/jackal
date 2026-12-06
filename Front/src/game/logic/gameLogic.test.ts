@@ -25,7 +25,8 @@ import {
 import { AvailableMove, BrowserStorage, FieldState, GameState } from '../types';
 import { GameTeamResponse } from '../types/gameSaga';
 import { CalcTooltipType } from './components/calcTooltipType';
-import { InitPirate } from './components/initPirate';
+import { InitPirate, InitPirateDto } from './components/initPirate';
+import { pirateIdentities } from './components/pirateIdentities';
 import { Constants, ImageGroupsIds, ImagesPacksIds } from '/app/constants';
 import { PlayerTypes } from '/common/constants';
 
@@ -1085,55 +1086,85 @@ describe('InitPirates tests', () => {
             });
     });
 
-    test('Пятница получает фото Белки', () => {
-        const initPhoto = InitPirate({
-            girlType: Constants.pirateTypes.Friday,
-            pirateId: 'friday',
+    // у каждого героя два рисунка со своими именем и описанием:
+    // случайное число ниже 0.5 выбирает первый, от 0.5 - второй;
+    // выбор картинок не запоминается - каждый вызов выбирает рисунок заново
+    beforeEach(() => pirateIdentities.init(undefined));
+    afterEach(() => jest.restoreAllMocks());
+
+    const initHero = (girlType: string, isFallen?: boolean): InitPirateDto =>
+        InitPirate({
+            girlType,
+            pirateId: 'hero',
             teamId: 1,
             imageGroupId: ImageGroupsIds.anime,
             teamGroup: {
                 photos: [{ subTypeCount: 1 }],
                 extension: '.jpg',
             },
+            isFallen,
         });
 
-        expect(initPhoto.photo).toEqual('commonfridays/friday_1.jpg');
-        expect(initPhoto.photoId).toEqual(1);
-        expect(initPhoto.name).toEqual('Пятница Белка');
+    test('каждый рисунок Пятницы - со своим именем и описанием', () => {
+        jest.spyOn(Math, 'random').mockReturnValue(0.1);
+        const first = initHero(Constants.pirateTypes.Friday);
+        jest.spyOn(Math, 'random').mockReturnValue(0.9);
+        const second = initHero(Constants.pirateTypes.Friday);
+
+        // Пятница Белка и Пятница
+        expect(first).toEqual({
+            photo: 'commonfridays/friday_1.jpg',
+            photoId: 1,
+            name: 'Пятница Белка',
+            description: Constants.fridayPhotos[0].description,
+        });
+        expect(second).toEqual({
+            photo: 'commonfridays/friday_2.jpg',
+            photoId: 2,
+            name: 'Пятница',
+            description: Constants.fridayPhotos[1].description,
+        });
     });
 
-    test('Миссионер получает фото Жёлудя', () => {
-        const initPhoto = InitPirate({
-            girlType: Constants.pirateTypes.Missioner,
-            pirateId: 'missioner',
-            teamId: 1,
-            imageGroupId: ImageGroupsIds.anime,
-            teamGroup: {
-                photos: [{ subTypeCount: 1 }],
-                extension: '.jpg',
-            },
-        });
+    test('каждый рисунок Миссионера - со своим именем и описанием', () => {
+        jest.spyOn(Math, 'random').mockReturnValue(0.1);
+        const first = initHero(Constants.pirateTypes.Missioner);
+        jest.spyOn(Math, 'random').mockReturnValue(0.9);
+        const second = initHero(Constants.pirateTypes.Missioner);
 
-        expect(initPhoto.photo).toEqual('common_missioners/missioner_1.jpg');
-        expect(initPhoto.photoId).toEqual(1);
-        expect(initPhoto.name).toEqual('Миссионер Жёлудь');
+        // Миссионер Жёлудь и Проповедник
+        expect(first).toEqual({
+            photo: 'common_missioners/missioner_1.jpg',
+            photoId: 1,
+            name: 'Миссионер Жёлудь',
+            description: Constants.missionerPhotos[0].description,
+        });
+        expect(second).toEqual({
+            photo: 'common_missioners/missioner_2.jpg',
+            photoId: 2,
+            name: 'Проповедник',
+            description: Constants.missionerPhotos[1].description,
+        });
     });
 
-    test('спившийся Миссионер получает фото жёлудя с бутылкой рома', () => {
-        const initPhoto = InitPirate({
-            girlType: Constants.pirateTypes.Missioner,
-            pirateId: 'fallen-missioner',
-            teamId: 1,
-            imageGroupId: ImageGroupsIds.anime,
-            teamGroup: {
-                photos: [{ subTypeCount: 1 }],
-                extension: '.jpg',
-            },
-            isFallen: true,
-        });
+    test('спившийся Миссионер получает тот же рисунок с бутылкой рома', () => {
+        jest.spyOn(Math, 'random').mockReturnValue(0.1);
+        const first = initHero(Constants.pirateTypes.Missioner, true);
+        jest.spyOn(Math, 'random').mockReturnValue(0.9);
+        const second = initHero(Constants.pirateTypes.Missioner, true);
 
-        expect(initPhoto.photo).toEqual('common_missioners/missioner_1_fallen.jpg');
-        expect(initPhoto.photoId).toEqual(1);
-        expect(initPhoto.name).toEqual('Миссионер Жёлудь');
+        // жёлудь с бутылкой рома и спившийся проповедник - с прежними именем и описанием
+        expect(first).toEqual({
+            photo: 'common_missioners/missioner_1_fallen.jpg',
+            photoId: 1,
+            name: 'Миссионер Жёлудь',
+            description: Constants.missionerPhotos[0].description,
+        });
+        expect(second).toEqual({
+            photo: 'common_missioners/missioner_2_fallen.jpg',
+            photoId: 2,
+            name: 'Проповедник',
+            description: Constants.missionerPhotos[1].description,
+        });
     });
 });
