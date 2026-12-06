@@ -1132,7 +1132,7 @@ describe('InitPirates tests', () => {
         jest.spyOn(Math, 'random').mockReturnValue(0.9);
         const second = initHero(Constants.pirateTypes.Missioner);
 
-        // Миссионер Жёлудь и Проповедник
+        // Миссионер Жёлудь и Миссионер
         expect(first).toEqual({
             photo: 'common_missioners/missioner_1.jpg',
             photoId: 1,
@@ -1142,7 +1142,7 @@ describe('InitPirates tests', () => {
         expect(second).toEqual({
             photo: 'common_missioners/missioner_2.jpg',
             photoId: 2,
-            name: 'Проповедник',
+            name: 'Миссионер',
             description: Constants.missionerPhotos[1].description,
         });
     });
@@ -1153,7 +1153,7 @@ describe('InitPirates tests', () => {
         jest.spyOn(Math, 'random').mockReturnValue(0.9);
         const second = initHero(Constants.pirateTypes.Missioner, true);
 
-        // жёлудь с бутылкой рома и спившийся проповедник - с прежними именем и описанием
+        // Миссионер Жёлудь с бутылкой рома и спившийся Миссионер - с прежними именем и описанием
         expect(first).toEqual({
             photo: 'common_missioners/missioner_1_fallen.jpg',
             photoId: 1,
@@ -1163,7 +1163,7 @@ describe('InitPirates tests', () => {
         expect(second).toEqual({
             photo: 'common_missioners/missioner_2_fallen.jpg',
             photoId: 2,
-            name: 'Проповедник',
+            name: 'Миссионер',
             description: Constants.missionerPhotos[1].description,
         });
     });
