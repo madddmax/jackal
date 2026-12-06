@@ -242,7 +242,7 @@ describe('redux init tests', () => {
         result = reducer(result, initPhotos());
 
         expect(result.pirates?.find((it) => it.id == '600')?.photo).toEqual('common_missioners/missioner_1_fallen.jpg');
-        expect(result.pirates?.find((it) => it.id == '600')?.name).toEqual('Жёлудь защитник');
+        expect(result.pirates?.find((it) => it.id == '600')?.name).toEqual('Миссионер Жёлудь');
 
         // смена набора картинок команды фото спившегося миссионера не сбрасывает
         result = reducer(result, changeTeamImageGroup({ teamId: testTeamId, imageGroupId: ImageGroupsIds.anime }));
@@ -804,7 +804,7 @@ describe('redux logic tests', () => {
         const friday = result.pirates?.find((it) => it.id == '500');
         expect(friday?.type).toEqual(Constants.pirateTypes.Friday);
         expect(friday?.photo).toEqual('commonfridays/friday_1.jpg');
-        expect(friday?.name).toEqual('Крысобелка');
+        expect(friday?.name).toEqual('Пятница Белка');
         expect(friday?.backgroundColor).toEqual('DarkBlue');
         expect(friday?.position).toEqual({ level: 0, x: 2, y: 3 });
     });
@@ -844,7 +844,7 @@ describe('redux logic tests', () => {
         const missioner = result.pirates?.find((it) => it.id == '600');
         expect(missioner?.type).toEqual(Constants.pirateTypes.Missioner);
         expect(missioner?.photo).toEqual('common_missioners/missioner_1.jpg');
-        expect(missioner?.name).toEqual('Жёлудь защитник');
+        expect(missioner?.name).toEqual('Миссионер Жёлудь');
         expect(missioner?.backgroundColor).toEqual('DarkBlue');
         expect(missioner?.position).toEqual({ level: 0, x: 2, y: 3 });
     });

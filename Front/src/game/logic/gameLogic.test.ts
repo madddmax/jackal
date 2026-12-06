@@ -213,7 +213,7 @@ describe('варианты хода в подсказке выбора', () => {
         expect(getMoveVariantImage(water, getAvailableMove(4, { isShipMoving: true }), ship)).toEqual('ship_1.png');
     });
 
-    test('Ром на миссионере и на Пятнице - ром в подарок, выход за бутылку - клетка-цель, покупка клетки - договор, обычный ход - след', () => {
+    test('Ром на Миссионере и на Пятнице - ром в подарок, выход за бутылку - клетка-цель, покупка клетки - договор, обычный ход - след', () => {
         const field: FieldState = { tileType: 'empty', image: 'empty.png', levels: [], availableMoves: [] };
 
         expect(getRumActionImage(field, getAvailableMove(1, { isRumOnMissioner: true }))).toEqual(
@@ -233,7 +233,7 @@ describe('варианты хода в подсказке выбора', () => {
             teamId: testTeamId,
             photo: 'commonfridays/friday_2.jpg',
             photoId: 2,
-            name: 'Крысобелка',
+            name: 'Пятница Белка',
             type: Constants.pirateTypes.Friday,
             position: { level: 0, x: 2, y: 3 },
         };
@@ -751,7 +751,7 @@ describe('getCellActions tests', () => {
         );
     });
 
-    test('Пятница спускается с вертушки к миссионеру - череп с номером уровня рядом с возвратом', () => {
+    test('Пятница спускается с вертушки к Миссионеру - череп с номером уровня рядом с возвратом', () => {
         // Пятница на вершине горы, уровнем ниже чужой миссионер, рядом крокодил:
         // спуск к миссионеру гибелен, выход с возвратом на вершину - нет
         const base = getCellState(0, 2, [], 'mount', Constants.pirateTypes.Friday).state;
@@ -945,7 +945,7 @@ describe('InitPirates tests', () => {
             });
     });
 
-    test('пятница получает фото крысобелки', () => {
+    test('Пятница получает фото Белки', () => {
         const initPhoto = InitPirate({
             girlType: Constants.pirateTypes.Friday,
             teamId: 1,
@@ -958,10 +958,10 @@ describe('InitPirates tests', () => {
 
         expect(initPhoto.photo).toEqual('commonfridays/friday_1.jpg');
         expect(initPhoto.photoId).toEqual(1);
-        expect(initPhoto.name).toEqual('Крысобелка');
+        expect(initPhoto.name).toEqual('Пятница Белка');
     });
 
-    test('миссионер получает фото жёлудя защитника', () => {
+    test('Миссионер получает фото Жёлудя', () => {
         const initPhoto = InitPirate({
             girlType: Constants.pirateTypes.Missioner,
             teamId: 1,
@@ -974,10 +974,10 @@ describe('InitPirates tests', () => {
 
         expect(initPhoto.photo).toEqual('common_missioners/missioner_1.jpg');
         expect(initPhoto.photoId).toEqual(1);
-        expect(initPhoto.name).toEqual('Жёлудь защитник');
+        expect(initPhoto.name).toEqual('Миссионер Жёлудь');
     });
 
-    test('спившийся миссионер получает фото жёлудя с бутылкой рома', () => {
+    test('спившийся Миссионер получает фото жёлудя с бутылкой рома', () => {
         const initPhoto = InitPirate({
             girlType: Constants.pirateTypes.Missioner,
             teamId: 1,
@@ -991,6 +991,6 @@ describe('InitPirates tests', () => {
 
         expect(initPhoto.photo).toEqual('common_missioners/missioner_1_fallen.jpg');
         expect(initPhoto.photoId).toEqual(1);
-        expect(initPhoto.name).toEqual('Жёлудь защитник');
+        expect(initPhoto.name).toEqual('Миссионер Жёлудь');
     });
 });
