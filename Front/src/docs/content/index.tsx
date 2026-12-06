@@ -4,12 +4,13 @@ import { Col, Container, Row, Tab, Tabs } from 'react-bootstrap';
 
 import classes from './gamedocuments.module.less';
 import DocRules from '/docs/content/docRules/docRules';
+import TileGallery from '/docs/content/tileGallery/tileGallery';
 import MapRenderer from '/docs/content/mapRenderer/mapRenderer';
 import PirateGallery from '/docs/content/pirateGallery/pirateGallery';
 import PeopleGallery from '/docs/content/peopleGallery/peopleGallery';
 
 // Определяем тип для ключей вкладок
-type TabKey = 'rules' | 'pirateGallery' | 'peopleGallery' | 'mapRenderer';
+type TabKey = 'rules' | 'tileGallery' | 'pirateGallery' | 'peopleGallery' | 'mapRenderer';
 
 // Определяем тип для конфигурации вкладки
 interface TabConfig {
@@ -22,6 +23,10 @@ const TABS_CONFIG: Record<TabKey, TabConfig> = {
     rules: {
         title: 'Правила',
         component: DocRules
+    },
+    tileGallery: {
+        title: 'Описание клеток',
+        component: TileGallery
     },
     pirateGallery: {
         title: 'Команды пиратов',
