@@ -145,6 +145,7 @@ public class GameService : IGameService
             MapId = gameSettings.MapId.Value,
             Statistics = _drawService.GetStatistics(game),
             Teams = game.Board.Teams.Select(team => new DrawTeam(team)).ToList(),
+            TeamScores = game.Board.Teams.Select(team => new TeamScore(team)).ToList(),
             Moves = game.CurrentPlayer is HumanPlayer
                 ? _drawService.GetAvailableMoves(game)
                 : []
