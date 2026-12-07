@@ -1,5 +1,6 @@
-import { PayloadAction, createSlice, current } from '@reduxjs/toolkit';
+import { PayloadAction, createSelector, createSlice, current } from '@reduxjs/toolkit';
 import { memoize } from 'proxy-memoize';
+import { shallowEqual } from 'react-redux';
 
 import { InitPirate } from '../logic/components/initPirate';
 import { pirateIdentities } from '../logic/components/pirateIdentities';
@@ -715,10 +716,15 @@ export const gameSlice = createSlice({
         getTeamById: (state, teamId: number): TeamState | undefined => state.teams.find((it) => it.id == teamId),
         getCurrentPlayerTeam: (state): TeamState | undefined =>
             state.teams.find((it) => it.id == state.currentHumanTeamId),
-        getCurrentPlayerPirates: (state): GamePirate[] | undefined => {
-            // const currentPlayerTeam = gameSlice.getSelectors().getCurrentPlayerTeam(state);
-            return state.pirates?.filter((it) => it.teamId == state.currentHumanTeamId);
-        },
+        // возвращает объекты пиратов целиком, поэтому memoize из proxy-memoize не годится:
+        // он следит только за прочитанным teamId и не заметил бы изменений остальных полей
+        getCurrentPlayerPirates: createSelector(
+            (state: GameState) => state.pirates,
+            (state: GameState) => state.currentHumanTeamId,
+            (pirates, teamId) => pirates?.filter((it) => it.teamId == teamId),
+            // наши пираты не менялись (например, ходил соперник) - возвращаем прежний массив
+            { memoizeOptions: { resultEqualityCheck: shallowEqual } },
+        ),
         getPiratesIds: memoize((state): string[] | undefined => state.pirates?.map((it) => it.id)),
         getPirateById: (state, pirateId: string): GamePirate | undefined =>
             state.pirates?.find((it) => it.id === pirateId),
@@ -741,20 +747,23 @@ export const gameSlice = createSlice({
         getPirateAutoChange: (state): boolean => state.hasPirateAutoChange,
         getIncludeMovesWithRum: (state): boolean => state.includeMovesWithRum,
         getGameStatistics: (state): GameStat | undefined => state.stat,
-        getTeamScores: (state): TeamScores[] | undefined => {
-            return state.teamScores?.map((it) => {
-                const team = gameSlice.getSelectors().getTeamById(state, it.teamId);
-                return {
-                    teamId: team?.id,
-                    name: team?.name,
-                    backColor: team?.backColor,
-                    imageGroupId: team?.imageGroupId,
-                    coins: it.coins,
-                    bottles: it.rumBottles,
-                    wasteTime: it.wasteTime,
-                } as TeamScores;
-            });
-        },
+        getTeamScores: createSelector(
+            (state: GameState) => state.teamScores,
+            (state: GameState) => state.teams,
+            (teamScores, teams): TeamScores[] | undefined =>
+                teamScores?.map((it) => {
+                    const team = teams.find((t) => t.id == it.teamId);
+                    return {
+                        teamId: team?.id,
+                        name: team?.name,
+                        backColor: team?.backColor,
+                        imageGroupId: team?.imageGroupId,
+                        coins: it.coins,
+                        bottles: it.rumBottles,
+                        wasteTime: it.wasteTime,
+                    } as TeamScores;
+                }),
+        ),
         getRumBottles: (state): number => {
             const curTeam = gameSlice.getSelectors().getCurrentPlayerTeam(state);
             const curScores = state.teamScores?.find((it) => it.teamId === curTeam?.id);

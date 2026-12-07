@@ -20,7 +20,7 @@ const PeopleGallery = () => {
           <div style={styles.photosGrid}>
 
           {gannGroups.map((group, index) => (
-              <div style={styles.pirateCard}>
+              <div key={`gann_${index}`} style={styles.pirateCard}>
               <div style={styles.cardTop}>
                   <div style={styles.imageContainer}>
                   <Image
@@ -39,7 +39,7 @@ const PeopleGallery = () => {
           ))}
 
           {fridayGroups.map((group, index) => (
-              <div style={styles.pirateCard}>
+              <div key={`friday_${index}`} style={styles.pirateCard}>
               <div style={styles.cardTop}>
                   <div style={styles.imageContainer}>
                   <Image
@@ -58,7 +58,7 @@ const PeopleGallery = () => {
           ))}
 
           {missionerGroups.map((group, index) => (
-              <div style={styles.pirateCard}>
+              <div key={`missioner_${index}`} style={styles.pirateCard}>
               <div style={styles.cardTop}>
                   <div style={styles.imageContainer}>
                   <Image

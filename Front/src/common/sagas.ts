@@ -36,10 +36,13 @@ export const sagaActions = {
 
 export const axiosInstance = axios.create({
     baseURL: config.BaseApi,
-    headers: {
-        Authorization: `Bearer ${localStorage.auth}`,
-    },
 });
+
+// токен восстановленного входа; заголовок нового входа задаёт setAuth (authSlice).
+// без токена заголовок не нужен: сервер разбирает "Bearer undefined" как повреждённый токен
+if (localStorage.auth) {
+    axiosInstance.defaults.headers.common['Authorization'] = `Bearer ${localStorage.auth}`;
+}
 
 export const errorsWrapper = <T>(saga: (action: PayloadAction<T>) => void) =>
     function* (action: PayloadAction<T>) {

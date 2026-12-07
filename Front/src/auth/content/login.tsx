@@ -11,7 +11,7 @@ import { sagaActions } from '/common/sagas';
 function Login() {
     const dispatch = useDispatch();
 
-    const [name, setName] = useState<string>();
+    const [name, setName] = useState('');
 
     const enterLogin = (login: string) => {
         dispatch({

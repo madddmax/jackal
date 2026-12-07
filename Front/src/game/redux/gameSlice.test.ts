@@ -9,6 +9,8 @@ import reducer, {
     applyTurnChanges,
     changeTeamImageGroup,
     chooseHumanPirate,
+    getCurrentPlayerPirates,
+    getTeamScores,
     highlightHumanMoves,
     initGame,
     initMap,
@@ -1997,5 +1999,113 @@ describe('рисунки клеток', () => {
         expect(imagesOf(switched)).toEqual(
             imagesOf(state).map((row) => row.map((it) => it!.replace('/fields/', '/fields_space/'))),
         );
+    });
+});
+
+describe('селекторы', () => {
+    // селекторы слайса принимают корневой state и сами достают из него состояние слайса
+    // пираты 200 и 300 - нашей команды, 100 - соперника
+    const pirates = getPirates([
+        { id: '100', teamId: 5, position: { level: 0, x: 2, y: 0 } },
+        { id: '200', teamId: testTeamId, position: { level: 0, x: 2, y: 2 } },
+        { id: '300', teamId: testTeamId, position: { level: 0, x: 2, y: 4 } },
+    ]);
+
+    // команды girls и boys, у команды boys есть очки
+    const getRootState = (): { game: GameState } => ({
+        game: {
+            ...reducer(getState(pirates), initTeams(twoTeamsData)),
+            teamScores: [
+                { teamId: 5, coins: 1, rumBottles: 2, wasteTime: 3 },
+                { teamId: testTeamId, coins: 4, rumBottles: 5, wasteTime: 6 },
+            ],
+        },
+    });
+
+    // то же состояние, но массив пиратов новый, и пират pirateId в нём заменён на изменённую копию
+    const withChangedPirate = (
+        rootState: { game: GameState },
+        pirateId: string,
+        changes: Partial<GamePirate>,
+    ): { game: GameState } => ({
+        game: {
+            ...rootState.game,
+            pirates: rootState.game.pirates?.map((it) => (it.id === pirateId ? { ...it, ...changes } : it)),
+        },
+    });
+
+    describe('пираты текущей команды', () => {
+        test('Возвращает пиратов команды пользователя', () => {
+            expect(getCurrentPlayerPirates(getRootState())?.map((it) => it.id)).toEqual(['200', '300']);
+        });
+
+        test('Одному состоянию соответствует один и тот же массив', () => {
+            const rootState = getRootState();
+
+            expect(getCurrentPlayerPirates(rootState)).toBe(getCurrentPlayerPirates(rootState));
+        });
+
+        test('Изменение другой части состояния не меняет массив', () => {
+            const rootState = getRootState();
+            const selected = getCurrentPlayerPirates(rootState);
+
+            const withOtherSetting = { game: { ...rootState.game, hasPirateAutoChange: false } };
+
+            expect(getCurrentPlayerPirates(withOtherSetting)).toBe(selected);
+        });
+
+        test('После хода соперника массив тот же', () => {
+            const rootState = getRootState();
+            const selected = getCurrentPlayerPirates(rootState);
+
+            const enemyMoved = withChangedPirate(rootState, '100', { position: { level: 0, x: 3, y: 0 } });
+
+            expect(getCurrentPlayerPirates(enemyMoved)).toBe(selected);
+        });
+
+        test('Когда наш пират изменился, приходит новый массив с изменённым пиратом', () => {
+            const rootState = getRootState();
+            const before = getCurrentPlayerPirates(rootState);
+
+            // наш пират взял монету
+            const after = getCurrentPlayerPirates(withChangedPirate(rootState, '200', { withCoin: true }));
+
+            expect(after).not.toBe(before);
+            expect(after?.find((it) => it.id === '200')?.withCoin).toBe(true);
+        });
+    });
+
+    describe('очки команд', () => {
+        test('Очки дополняются данными команды', () => {
+            expect(getTeamScores(getRootState())).toEqual([
+                expect.objectContaining({ teamId: 5, name: 'girls', coins: 1, bottles: 2, wasteTime: 3 }),
+                expect.objectContaining({ teamId: testTeamId, name: 'boys', coins: 4, bottles: 5, wasteTime: 6 }),
+            ]);
+        });
+
+        test('Одному состоянию соответствует один и тот же массив', () => {
+            const rootState = getRootState();
+
+            expect(getTeamScores(rootState)).toBe(getTeamScores(rootState));
+        });
+
+        test('Новые очки дают новый массив', () => {
+            const rootState = getRootState();
+            const before = getTeamScores(rootState);
+
+            const withNewScores = {
+                game: {
+                    ...rootState.game,
+                    teamScores: [
+                        { teamId: 5, coins: 1, rumBottles: 2, wasteTime: 3 },
+                        { teamId: testTeamId, coins: 7, rumBottles: 5, wasteTime: 6 },
+                    ],
+                },
+            };
+            const after = getTeamScores(withNewScores);
+
+            expect(after).not.toBe(before);
+            expect(after?.[1]).toEqual(expect.objectContaining({ coins: 7 }));
+        });
     });
 });

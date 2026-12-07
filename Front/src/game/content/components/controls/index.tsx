@@ -1,5 +1,5 @@
 import cn from 'classnames';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Alert, Image } from 'react-bootstrap';
 import { PiBeerBottleThin, PiCoinsLight, PiTimer } from 'react-icons/pi';
 import { useDispatch, useSelector } from 'react-redux';
@@ -77,6 +77,7 @@ function Controls() {
                 <div className={classes.content}>
                     {Object.values(ImageGroupsIds).map((grpId) => (
                         <Image
+                            key={grpId}
                             className={classes.icon}
                             roundedCircle
                             src={`/pictures/${grpId}/logo.png`}
@@ -218,7 +219,7 @@ function Controls() {
                 {gameMode == Constants.gameModeTypes.TwoPlayersInTeam && teamScores && (
                     <div className={cn(classes.teams, 'container')}>
                         {[0, 1].map((num) => (
-                            <>
+                            <Fragment key={`teamblock_${num}`}>
                                 <div key={`teamstimer_${num}`} className="col-12 mb-1" style={{ fontWeight: 'bold' }}>
                                     <PiTimer
                                         size={24}
@@ -314,7 +315,7 @@ function Controls() {
                                         <div className={cn(classes.coinsCount, 'coins')}>{teamScores[num].coins}</div>
                                     </div>
                                 </div>
-                            </>
+                            </Fragment>
                         ))}
                     </div>
                 )}
