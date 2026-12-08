@@ -88,7 +88,7 @@ public class RandomMapGeneratorTests
 
                     // в колоде ровно остаток набора после раздачи на карту
                     var landing = new Position((mapSize - 1) / 2, 1);
-                    Assert.Equal(packSize - landTilesCount, CountUnassignedTiles(map, landing));
+                    Assert.Equal(packSize - landTilesCount, TakeAllUnassignedTiles(map, landing).Count);
                 }
             }
         }
@@ -101,20 +101,68 @@ public class RandomMapGeneratorTests
         Assert.Throws<Exception>(() => new RandomMapGenerator(1, 15, TilesPackFactory.Basic));
     }
 
+    [Fact]
+    public void TakeNextUnassignedTile_DeckIsShuffled_FirstTileIsNotAlwaysTheSame()
+    {
+        // регрессия: колода не тасовалась, и покупка клетки за монету на 7x7
+        // всегда давала первую оставшуюся клетку набора - сундук с 1 монетой
+        const int mapSize = 7;
+        var firstDeckTiles = Enumerable.Range(1, 50)
+            .Select(mapId => new RandomMapGenerator(mapId, mapSize, TilesPackFactory.Basic)
+                .TakeNextUnassignedTile(new Position(2, 1)))
+            .Select(t => (t.Type, t.Code))
+            .ToList();
+
+        // первая клетка колоды на разных картах разная
+        var distinctTiles = firstDeckTiles.Distinct().ToList();
+        Assert.True(distinctTiles.Count > 1, $"первая клетка колоды на всех картах: {string.Join(", ", distinctTiles)}");
+    }
+
+    [Fact]
+    public void TakeNextUnassignedTile_DeckIsShuffled_CompositionIsPackRemainder()
+    {
+        // тасовка меняет только порядок колоды, состав - по-прежнему остаток набора;
+        // наборы без дыр: одиночная дыра при раздаче заменяется пустой клеткой
+        string[] tilesPackNames = [TilesPackFactory.Basic, TilesPackFactory.AllGold];
+        int[] mapSizes = [7, 9, 11];
+
+        foreach (var tilesPackName in tilesPackNames)
+        {
+            var pack = TilesPackFactory.Create(tilesPackName).AllTiles;
+
+            foreach (var mapSize in mapSizes)
+            {
+                for (var mapId = 1; mapId <= 20; mapId++)
+                {
+                    var map = new RandomMapGenerator(mapId, mapSize, tilesPackName);
+                    var mapTiles = GetAllLandPositions(mapSize).Select(map.GetNext).ToList();
+                    var landing = new Position((mapSize - 1) / 2, 1);
+                    var deckTiles = TakeAllUnassignedTiles(map, landing);
+
+                    foreach (var type in pack.Select(t => t.Type).Distinct())
+                    {
+                        var packCount = pack.Count(t => t.Type == type);
+                        var count = mapTiles.Count(t => t.Type == type) + deckTiles.Count(t => t.Type == type);
+                        Assert.True(packCount == count, $"{tilesPackName}, {mapSize}x{mapSize}, mapId={mapId}: {type} в наборе {packCount}, на карте и в колоде {count}");
+                    }
+                }
+            }
+        }
+    }
+
     /// <summary>
-    /// Число нераспределенных клеток в колоде генератора,
+    /// Все нераспределенные клетки колоды генератора в порядке выдачи,
     /// колода разбирается покупкой клеток в указанную позицию
     /// </summary>
-    private static int CountUnassignedTiles(RandomMapGenerator map, Position position)
+    private static List<Tile> TakeAllUnassignedTiles(RandomMapGenerator map, Position position)
     {
-        var count = 0;
+        var tiles = new List<Tile>();
         while (map.HasUnassignedTiles)
         {
-            map.TakeNextUnassignedTile(position);
-            count++;
+            tiles.Add(map.TakeNextUnassignedTile(position));
         }
 
-        return count;
+        return tiles;
     }
 
     /// <summary>

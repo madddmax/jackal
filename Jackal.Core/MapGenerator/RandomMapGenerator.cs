@@ -26,7 +26,7 @@ public class RandomMapGenerator : IMapGenerator
         TilesPackName = TilesPackFactory.CheckName(tilesPackName);
         var pack = TilesPackFactory.Create(tilesPackName);
 
-        // колода нераспределенных клеток - остаток набора после раздачи на карту
+        // колода нераспределенных клеток - остаток набора после раздачи на карту, тасуется в конце конструктора
         var deck = pack.AllTiles.ToList();
         var selectedTiles = PullOut(_rand, mapSize, pack, deck);
         _unassignedTiles = deck;
@@ -52,6 +52,10 @@ public class RandomMapGenerator : IMapGenerator
         {
             ApplyTestingLayout(mapSize);
         }
+
+        // колода тасуется последними обращениями к генератору,
+        // чтобы не менять раздачу и повороты клеток карты
+        _unassignedTiles = Shuffle(_unassignedTiles);
     }
 
     private List<TileParams> PullOut(Random rand, int mapSize, ITilesPack pack, List<TileParams> deck)
