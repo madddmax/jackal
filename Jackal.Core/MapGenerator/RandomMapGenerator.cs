@@ -60,11 +60,12 @@ public class RandomMapGenerator : IMapGenerator
         var totalTiles = landSize * landSize - 4;
         var list = new List<TileParams>(totalTiles);
 
-        // выбираем обязательный сундук с 1 монетой
+        // выбираем обязательную первую клетку набора:
+        // сундук с 1 монетой, а в наборе all-gold - большая монета
         var chest = pack.AllTiles[0];
         list.Add(chest);
         deck.Remove(chest);
-        TotalCoins += 1;
+        TotalCoins += CoinsCount(chest);
 
         for (var i = 1; i < totalTiles; i++)
         {
