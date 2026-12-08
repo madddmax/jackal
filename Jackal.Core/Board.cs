@@ -446,8 +446,7 @@ public class Board
         {
             // перемещение клеток землетрясением
             rez = AllTiles(x =>
-                    x.Coins == 0 &&
-                    x.BigCoins == 0 &&
+                    x.HasCoinsOnAnyLevel == false &&
                     x.Type != TileType.Water &&
                     !x.Levels.SelectMany(l => l.Pirates).Any() &&
                     (x.Position != prev.Position || subTurn.QuakePhase == 2)

@@ -370,6 +370,25 @@ public class BuyTileTests
     }
 
     [Fact]
+    public void SpinningTileWithCoinOnUpperLevel_GetAvailableMoves_ReturnNoBuyTileMoves()
+    {
+        // Arrange - открыты две клетки леса, на верхнем уровне одной из них лежит монета
+        var game = new TestGame(new OneTileMapGenerator(TileParams.SpinningForest(), [TileParams.Coin(5)]));
+        game.Board.OpenTile(new Position(2, 1));
+        game.Board.OpenTile(new Position(2, 2));
+        game.Board.Teams[0].Coins = 1;
+        game.AddCoin(new TilePosition(2, 1, 1));
+
+        // Act
+        var moves = game.GetAvailableMoves();
+
+        // Assert - клетку-вертушку с монетой на верхнем уровне купить нельзя,
+        // такую же клетку без монет купить можно
+        Assert.DoesNotContain(moves, m => m.WithBuyTile && m.To == new TilePosition(2, 1));
+        Assert.Contains(moves, m => m.WithBuyTile && m.To == new TilePosition(2, 2));
+    }
+
+    [Fact]
     public void TileOpenedFromLighthouse_GetAvailableMoves_ReturnNoBuyTileMoves()
     {
         // Arrange - клетки с ромом, Бен Ганном, Пятницей, миссионером и самолетом,

@@ -395,8 +395,7 @@ public class Game : ICompletable
                     x.Type != TileType.Unknown &&
                     x.Type != TileType.Water &&
                     (x.Type != TileType.Hole || Board.CanBuyHole(x.Position)) &&
-                    x.Coins == 0 &&
-                    x.BigCoins == 0 &&
+                    x.HasCoinsOnAnyLevel == false &&
                     x.Levels.SelectMany(l => l.Pirates).Any() == false &&
                     x is not { Used: false, Type: TileType.RumBottle or TileType.BenGunn or TileType.Friday or TileType.Missioner or TileType.Airplane }
                 );

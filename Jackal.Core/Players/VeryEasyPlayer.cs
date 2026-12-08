@@ -47,7 +47,7 @@ public class VeryEasyPlayer : IPlayer
             .ToList();
             
         var goldPositions = board
-            .AllTiles(x => x.Type != TileType.Water && (x.Coins > 0 || x.BigCoins > 0))
+            .AllTiles(x => x.Type != TileType.Water && x.HasCoinsOnAnyLevel)
             .Select(x => x.Position)
             .ToList();
             
