@@ -22,12 +22,12 @@ const MAX_GAMES = 10;
 
 const STORAGE_KEY = 'pirateIdentities';
 
-// localStorage недоступен в тестах: jest работает в node
+// sessionStorage недоступен в тестах: jest работает в node
 const readGames = (): GamesIdentities => {
-    if (typeof localStorage === 'undefined') return {};
+    if (typeof sessionStorage === 'undefined') return {};
 
     try {
-        const games: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
+        const games: unknown = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? '{}');
         return games && typeof games === 'object' ? (games as GamesIdentities) : {};
     } catch {
         // хранилище не прочиталось - картинки выберем заново
@@ -35,14 +35,28 @@ const readGames = (): GamesIdentities => {
     }
 };
 
-const writeGames = (games: GamesIdentities) => {
+// выбор хранился в localStorage и оставался после закрытия вкладки;
+// теперь он нужен только в её пределах, поэтому старую запись оттуда убираем
+const removeOldStorage = () => {
     if (typeof localStorage === 'undefined') return;
 
     try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(games));
+        localStorage.removeItem(STORAGE_KEY);
+    } catch {
+        // localStorage недоступен - старой записи в нём нет
+    }
+};
+
+const writeGames = (games: GamesIdentities) => {
+    if (typeof sessionStorage === 'undefined') return;
+
+    try {
+        sessionStorage.setItem(STORAGE_KEY, JSON.stringify(games));
     } catch {
         // хранилище недоступно или переполнено - до конца сеанса выбор держим в памяти
     }
+
+    removeOldStorage();
 };
 
 // картинки и имена пиратов выбираются на клиенте случайно и на сервер не передаются;

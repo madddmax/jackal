@@ -1637,6 +1637,7 @@ describe('загрузка партии', () => {
     beforeEach(() => pirateIdentities.init(undefined));
     afterEach(() => {
         jest.restoreAllMocks();
+        delete (globalThis as unknown as { sessionStorage?: unknown }).sessionStorage;
         delete (globalThis as unknown as { localStorage?: unknown }).localStorage;
     });
 
@@ -1762,10 +1763,10 @@ describe('загрузка партии', () => {
         ]),
     });
 
-    // jest работает в node без localStorage - подставляем хранилище в памяти
-    const fakeLocalStorage = () => {
+    // jest работает в node без sessionStorage - подставляем хранилище в памяти
+    const fakeSessionStorage = () => {
         const items = new Map<string, string>();
-        Object.defineProperty(globalThis, 'localStorage', {
+        Object.defineProperty(globalThis, 'sessionStorage', {
             configurable: true,
             value: {
                 getItem: (key: string) => items.get(key) ?? null,
@@ -1787,16 +1788,43 @@ describe('загрузка партии', () => {
     });
 
     test('Выбор картинок переживает обновление страницы', () => {
-        fakeLocalStorage();
+        fakeSessionStorage();
         const random = jest.spyOn(Math, 'random').mockReturnValue(0.5);
         const first = loadGame(getState([]), getTwoPiratesLoadData());
-        // страница обновилась: память страницы пуста, выбор берётся из localStorage
+        // страница обновилась: память страницы пуста, выбор берётся из sessionStorage
         pirateIdentities.init(undefined);
         random.mockReturnValue(0.99);
 
         const second = loadGame(getState([]), getTwoPiratesLoadData());
 
         expect(identities(second)).toEqual(identities(first));
+    });
+
+    test('Старая запись из localStorage удаляется при записи в sessionStorage', () => {
+        fakeSessionStorage();
+        // от версии с localStorage осталась запись этой партии: второму пирату досталась шестая картинка
+        const old = new Map<string, string>();
+        old.set(
+            'pirateIdentities',
+            JSON.stringify({
+                [gameId]: {
+                    updatedAt: 1,
+                    items: { '201': { type: 6, subtype: 0, origin: 0, imageGroupId: ImageGroupsIds.orcs } },
+                },
+            }),
+        );
+        const removeItem = jest.fn((key: string) => old.delete(key));
+        Object.defineProperty(globalThis, 'localStorage', {
+            configurable: true,
+            value: { getItem: (key: string) => old.get(key) ?? null, removeItem },
+        });
+        jest.spyOn(Math, 'random').mockReturnValue(0.5);
+
+        const loaded = loadGame(getState([]), getTwoPiratesLoadData());
+
+        // старая запись не читается и не переносится: картинка выбирается заново
+        expect(loaded.pirates!.find((it) => it.id == '201')?.photoId).toEqual(4);
+        expect(removeItem).toHaveBeenCalledWith('pirateIdentities');
     });
 
     test('В другой партии картинки выбираются заново', () => {
