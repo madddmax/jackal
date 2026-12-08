@@ -30,8 +30,10 @@ public record AvailableMovesTask(
     public List<AvailableMove> ForcedWaterDives = [];
 
     /// <summary>
-    /// Отложенные ходы - ход миссионера на пушку с соперником в месте приземления,
+    /// Отложенные ходы - ходы миссионера в обычном состоянии, которые он не выбирает сам:
+    /// на пушку с соперником в месте приземления и на клетку с ромом,
+    /// куда его заносит только что открытая стрелка или лёд;
     /// добавляются в результат только если других ходов нет
     /// </summary>
-    public List<AvailableMove> ForcedCannonMoves = [];
+    public List<AvailableMove> ForcedMissionerMoves = [];
 }

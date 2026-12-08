@@ -913,6 +913,23 @@ public class FridayTests
     }
 
     [Fact]
+    public void FridayOpensArrowToOpenRumBarrel_Turn_FridayDies()
+    {
+        // Arrange - за закрытой стрелкой уже открытая бочка с ромом
+        var game = CreateGameWithFriday(TileParams.OneArrowUp(), out var friday, TileParams.RumBarrel());
+        game.Board.OpenTile(new Position(2, 3));
+
+        // Act - Пятница открывает стрелку
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2), friday);
+
+        // Assert - Пятница не ходит за ромом и не может остановиться на стрелке - погиб
+        Assert.NotNull(game.Board.DeadPirates);
+        Assert.Equal(PirateType.Friday, game.Board.DeadPirates.Single().Type);
+        Assert.DoesNotContain(friday, game.Board.Teams[0].Pirates);
+        Assert.Equal(3, game.TurnNumber);
+    }
+
+    [Fact]
     public void FridayOpensQuake_DoubleTurn_FridayPlaysQuake()
     {
         // Arrange - разлом, рядом открытая бочка с ромом
@@ -1800,11 +1817,13 @@ public class FridayTests
 
     /// <summary>
     /// Игра, где Пятница стоит в месте высадки, обычный пират вернулся на корабль,
-    /// а центральная линия карты состоит из клеток middleLineTile
+    /// центральная линия карты состоит из клеток middleLineTile,
+    /// за ней - клетки topLineTile (по умолчанию пустые)
     /// </summary>
-    private static TestGame CreateGameWithFriday(TileParams middleLineTile, out Pirate friday)
+    private static TestGame CreateGameWithFriday(
+        TileParams middleLineTile, out Pirate friday, TileParams? topLineTile = null)
     {
-        var map = new ThreeTileMapGenerator(TileParams.Empty(), middleLineTile, TileParams.Empty());
+        var map = new ThreeTileMapGenerator(TileParams.Empty(), middleLineTile, topLineTile ?? TileParams.Empty());
         var game = new TestGame(map);
 
         // высадка с корабля открывает клетку в месте высадки, возвращаем пирата на корабль

@@ -27,7 +27,7 @@ Host, tests and arena all reference `Jackal.Core`; `Jackal.Core` references none
 Backend, from the repo root:
 
 - `dotnet build Jackal.sln`
-- `dotnet test Jackal.Tests2/Jackal.Tests2.csproj` — baseline: 362 passed, 0 skipped
+- `dotnet test Jackal.Tests2/Jackal.Tests2.csproj` — baseline: 375 passed, 0 skipped
 - `dotnet test Jackal.Tests2/Jackal.Tests2.csproj --filter "FullyQualifiedName~CannonTests"` — one test class
 - `dotnet run --project JackalWebHost2` — API on http://localhost:5130 with Swagger at `/swagger`; add `--launch-profile WebApiTest` to use local PostgreSQL instead of in-memory storage
 - `dotnet run --project Jackal.BotArena` — bot benchmark. Optional arguments `[bot1] [bot2] [games] [threads]`, e.g. `dotnet run --project Jackal.BotArena -- medium easy 500 4`; without them `veryeasy` plays `easy`. Known bot names: `veryeasy`, `easy`, `medium`. Every map is played twice with the bots swapping places; the output includes each bot's average and maximum move time

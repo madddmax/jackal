@@ -474,6 +474,49 @@ public class HoleTests
         Assert.Equal(4, game.TurnNumber);
     }
 
+    [Theory]
+    [InlineData(PirateType.Missioner)]
+    [InlineData(PirateType.Friday)]
+    public void HeroInHoleWithEnemyAfterSecondHole_OpenCrocodile_GetAvailableMoves_ReturnNoMoveViaCrocodile(
+        PirateType heroType)
+    {
+        // Arrange - после открытия второй пещеры герой стоит в ней вместе с пиратом противника,
+        // рядом с пещерой открытый крокодил
+        var game = CreateGameWithHeroInHoleWithEnemy(heroType, out var hero, out _);
+        game.Board.OpenTile(new Position(2, 3));
+
+        // Act
+        var heroMoves = game.GetAvailableMoves()
+            .Where(m => m.From == hero.Position)
+            .ToList();
+
+        // Assert - крокодил вернул бы героя в пещеру к врагу, а герой не атакует:
+        // такого хода нет в списке, остальные ходы доступны
+        Assert.DoesNotContain(heroMoves, m => m.To.Position == new Position(2, 3));
+        Assert.DoesNotContain(heroMoves, m => m.To == hero.Position);
+        Assert.Contains(heroMoves, m => m.To == new TilePosition(2, 1));
+    }
+
+    [Theory]
+    [InlineData(PirateType.Missioner)]
+    [InlineData(PirateType.Friday)]
+    public void HeroInHoleWithEnemyAfterSecondHole_StepsOnClosedCrocodile_Turn_HeroDies(PirateType heroType)
+    {
+        // Arrange - после открытия второй пещеры герой стоит в ней вместе с пиратом противника,
+        // рядом с пещерой закрытый крокодил
+        var game = CreateGameWithHeroInHoleWithEnemy(heroType, out var hero, out var enemy);
+
+        // Act - герой наступает на крокодила
+        game.SetMoveAndTurn(hero.Position, new TilePosition(2, 3), hero);
+
+        // Assert - крокодил вернул бы героя в пещеру к врагу, а герой не атакует:
+        // допустимых ходов нет - герой погиб, враг остался в пещере
+        Assert.NotNull(game.Board.DeadPirates);
+        Assert.Contains(hero, game.Board.DeadPirates);
+        Assert.DoesNotContain(hero, game.Board.Teams[0].Pirates);
+        Assert.Equal(new TilePosition(1, 2), enemy.Position);
+    }
+
     [Fact]
     public void OneHoleThenCaramba_Turn_StayingPiratesReturnToShips()
     {
@@ -742,6 +785,41 @@ public class HoleTests
 
         // Assert - направление задаёт генератор случайно: встречаются все четыре поворота
         Assert.Equal(4, directions.Distinct().Count());
+    }
+
+    /// <summary>
+    /// Игра, где после открытия второй пещеры свой герой и пират противника
+    /// оказались вместе в пещере (1, 2), рядом с ней крокодил (2, 3)
+    /// </summary>
+    private static TestGame CreateGameWithHeroInHoleWithEnemy(PirateType heroType, out Pirate hero, out Pirate enemy)
+    {
+        var holeLineMap = new FixedMapGenerator(new Dictionary<Position, TileParams>
+        {
+            [new Position(2, 2)] = TileParams.Hole(),
+            [new Position(1, 2)] = TileParams.Hole(),
+            [new Position(2, 3)] = TileParams.Crocodile(),
+        }, []);
+        var game = new TestGame(holeLineMap);
+
+        // Act - высадка с корабля на пустое поле
+        game.Turn();
+        var usual = game.Board.Teams[0].Pirates.Single();
+
+        // герой открывает первую пещеру и застревает в ней,
+        // туда же встаёт пират противника
+        game.AddOwnTeamPirate(new TilePosition(2, 1), heroType);
+        hero = game.Board.Teams[0].Pirates.Single(p => p.Type == heroType);
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2), hero);
+        Assert.True(hero.IsInHole);
+        game.AddEnemyTeamAndPirate(new TilePosition(2, 2));
+        enemy = game.Board.Teams[1].Pirates.Single();
+
+        // обычный пират открывает вторую пещеру - застрявшие переходят на неё
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(1, 2), usual);
+
+        Assert.Equal(new TilePosition(1, 2), hero.Position);
+        Assert.Equal(new TilePosition(1, 2), enemy.Position);
+        return game;
     }
 
     /// <summary>
