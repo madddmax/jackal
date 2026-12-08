@@ -19,11 +19,13 @@ public record TileLevel(TilePosition Position)
     [JsonProperty]
     public readonly HashSet<Pirate> Pirates = [];
 
-    [JsonIgnore]
-    public int? OccupationTeamId => Pirates.Count > 0 ? Pirates.First().TeamId : null;
-
+    /// <summary>
+    /// Нет ли на уровне пиратов вражеских команд:
+    /// герои разных команд могут стоять на одной клетке,
+    /// поэтому смотрим на всех пиратов, а не только на первого
+    /// </summary>
     public bool HasNoEnemy(int[] enemyTeamIds) => 
-        OccupationTeamId.HasValue == false || !enemyTeamIds.Contains(OccupationTeamId.Value);
+        Pirates.All(pirate => !enemyTeamIds.Contains(pirate.TeamId));
     
     public virtual bool Equals(TileLevel? other)
     {

@@ -71,9 +71,6 @@ public record Tile
 	[JsonIgnore]
 	public bool HasCoinsOnAnyLevel => Levels.Any(x => x.Coins > 0 || x.BigCoins > 0);
 
-	[JsonIgnore]
-	public int? OccupationTeamId => Levels[0].OccupationTeamId;
-
 	/// <summary>
 	/// Предлагаю выкинуть пиратов из тайлов,
 	/// для отрисовки на задерживающих клетках ввести в
@@ -119,7 +116,7 @@ public record Tile
 	}
 
 	public bool HasNoEnemy(int[] enemyTeamIds) => 
-		OccupationTeamId.HasValue == false || !enemyTeamIds.Contains(OccupationTeamId.Value);
+		Levels[0].HasNoEnemy(enemyTeamIds);
 	
 	public virtual bool Equals(Tile? other)
 	{

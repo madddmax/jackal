@@ -515,10 +515,11 @@ public class Board
     /// <summary>
     /// Может ли Пятница зайти на клетку:
     /// не атакует чужих пиратов (кроме миссионера) и не ходит за ромом,
-    /// в единственную открытую пещеру может зайти даже к врагам
+    /// в единственную открытую пещеру и в джунгли может зайти даже к врагам
     /// </summary>
     private bool CanFridayEnter(Tile tile, TileLevel level, int[] enemyTeamIds) =>
         IsSingleOpenHole(tile.Position) ||
+        tile.Type == TileType.Jungle ||
         (tile.Type != TileType.RumBarrel &&
          tile is not { Type: TileType.RumBottle, Used: false } &&
          (level.HasNoEnemy(enemyTeamIds) ||
@@ -527,10 +528,11 @@ public class Board
     /// <summary>
     /// Может ли миссионер в обычном состоянии зайти на клетку:
     /// не атакует чужих пиратов (кроме Пятницы) и не ходит за ромом,
-    /// в единственную открытую пещеру может зайти даже к врагам
+    /// в единственную открытую пещеру и в джунгли может зайти даже к врагам
     /// </summary>
     private bool CanMissionerEnter(Tile tile, TileLevel level, int[] enemyTeamIds) =>
         IsSingleOpenHole(tile.Position) ||
+        tile.Type == TileType.Jungle ||
         (tile.Type != TileType.RumBarrel &&
          tile is not { Type: TileType.RumBottle, Used: false } &&
          (level.HasNoEnemy(enemyTeamIds) ||
