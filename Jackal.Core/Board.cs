@@ -89,6 +89,18 @@ public class Board
         // такой ход не считается атакой сразу с клетки отправления
         bool viaPassThrough = source != task.Source;
 
+        // вынужденное продолжение хода сразу после открытия стрелки или льда:
+        // они уносят пирата на соседнюю клетку без выбора
+        bool forcedContinuation = subTurn.TileJustOpened &&
+                                  !subTurn.AirplaneFlying &&
+                                  sourceTile.Type is TileType.Arrow or TileType.Ice;
+
+        // конь открыт только что: прыжки с него в воду и на чужой корабль -
+        // вынужденные ходы, они доступны, только если нет безопасного прыжка (см. конец метода)
+        bool horseJustOpened = source == task.Source &&
+                               sourceTile.Type == TileType.Horse &&
+                               subTurn.TileJustOpened;
+
         if (sourceTile.Type is TileType.Arrow or TileType.Horse or TileType.Ice or TileType.Crocodile)
         {
             var prevMoveDelta = sourceTile.Type == TileType.Ice
@@ -157,26 +169,39 @@ public class Board
             // проверяем, что на этой клетке
             var newPositionTile = Map[newPosition.Position];
 
-            // Пятница не атакует, не ходит за ромом и не управляет кораблём
+            // пушка выстреливает героя в клетку воды - запреты героя и запреты атаки для неё проверяем на клетке приводнения
+            var landingPosition = GetLandingPosition(newPosition);
+
+            // Пятница не атакует, не ходит за ромом и не управляет кораблём,
+            // а на чужой корабль может шагнуть и погибнуть
             if (isFriday &&
-                (!CanFridayEnter(newPositionTile, Map[newPosition], ourTeam.EnemyTeamIds) ||
+                (!CanFridayEnter(ourTeam, Map[landingPosition.Position], Map[landingPosition]) ||
                  isShipMoving))
                 continue;
+
+            // стрелка или лёд, только что открытые, могут занести миссионера на клетку с ромом -
+            // тогда ром достаётся ему случайно; с только что открытого коня на ром он тоже может только упасть
+            bool missionerForcedOntoRum = isMissioner && (forcedContinuation || horseJustOpened) &&
+                                          IsRumTile(newPositionTile);
 
             // миссионер в обычном состоянии не атакует, не ходит за ромом
             // и не выбирает ход на чужой корабль
             if (isMissioner &&
                 (IsEnemyShipPosition(ourTeam, newPosition.Position) ||
-                 !CanMissionerEnter(newPositionTile, Map[newPosition], ourTeam.EnemyTeamIds)))
+                 (!missionerForcedOntoRum &&
+                  !CanMissionerEnter(newPositionTile, Map[newPosition], ourTeam.EnemyTeamIds))))
                 continue;
 
-            // миссионер в обычном состоянии не выбирает ход на пушку, которая перенесёт его на соперника:
-            // ход откладываем, он доступен только если другого хода нет
+            // миссионер в обычном состоянии не выбирает ход на пушку, которая перенесёт его на соперника,
+            // и на клетку с ромом, даже если его туда заносит только что открытая стрелка или лёд
+            // или он сам стоит на только что открытом коне:
+            // ходы откладываем, они доступны только если другого хода нет
             if (isMissioner &&
-                newPositionTile.Type == TileType.Cannon &&
-                !CanMissionerEnterByCannon(ourTeam, newPositionTile))
+                (missionerForcedOntoRum ||
+                 (newPositionTile.Type == TileType.Cannon &&
+                  !CanMissionerEnterByCannon(ourTeam, newPositionTile))))
             {
-                task.ForcedCannonMoves.Add(usualMove);
+                task.ForcedMissionerMoves.Add(usualMove);
                 continue;
             }
 
@@ -186,7 +211,7 @@ public class Board
             // герои разных команд могут находиться в ней, не атакуя друг друга
             bool singleHoleTarget = IsSingleOpenHole(newPosition.Position);
 
-            bool attackBlocked = IsAttackBlocked(ourTeam, newPosition, source, viaPassThrough, isFriday, isMissioner);
+            bool attackBlocked = IsAttackBlocked(ourTeam, landingPosition, source, viaPassThrough, isFriday, isMissioner);
 
             switch (newPositionTile.Type)
             {
@@ -218,9 +243,10 @@ public class Board
                         if (!attackBlocked)
                             goodTargets.Add(usualMove);
                     }
-                    else if (sourceTile.Type is TileType.Arrow or TileType.Cannon)
+                    else if ((sourceTile.Type is TileType.Arrow or TileType.Cannon) || horseJustOpened)
                     {
-                        // ныряем с земли в воду по стрелке или пушке;
+                        // ныряем с земли в воду по стрелке или пушке,
+                        // с только что открытого коня нырок - вынужденный ход, он откладывается до конца генерации;
                         // обычного миссионера в воде атаковать нельзя - с монетой тоже
                         if (!attackBlocked)
                         {
@@ -290,6 +316,21 @@ public class Board
                         goodTargets.Add(bigCoinMove);
                     break;
                 
+                case TileType.Cannon:
+                    // пушка выстреливает героя в воду - атаку он наносит в клетке приводнения,
+                    // запреты атаки проверены на ней: обычного миссионера в воде атаковать нельзя - с монетой тоже
+                    if (!attackBlocked)
+                    {
+                        goodTargets.Add(usualMove);
+
+                        if (!isMissioner && Map[task.Source].Coins > 0)
+                            goodTargets.Add(coinMove);
+
+                        if (!isMissioner && Map[task.Source].BigCoins > 0)
+                            goodTargets.Add(bigCoinMove);
+                    }
+                    break;
+
                 default:
                     if (!attackBlocked)
                         goodTargets.Add(usualMove);
@@ -311,12 +352,32 @@ public class Board
             }
         }
 
-        // другого доступного хода нет - разрешаем отложенные ходы:
-        // принудительный нырок со льда в воду и вынужденный ход миссионера на пушку
-        if (source == task.Source && goodTargets.Count == 0)
+        if (source == task.Source)
         {
-            goodTargets.AddRange(task.ForcedWaterDives);
-            goodTargets.AddRange(task.ForcedCannonMoves);
+            // с только что открытого коня любой ход в воду - прыжком или по открытой стрелке со следующей клетки -
+            // вынужденный нырок: он доступен, только если нет безопасного прыжка на землю или на свой корабль
+            if (horseJustOpened)
+            {
+                List<AvailableMove> waterLandings = goodTargets
+                    .Where(x => Map[x.To.Position].Type == TileType.Water && !allyShips.Contains(x.To.Position))
+                    .ToList();
+                goodTargets.RemoveAll(waterLandings.Contains);
+                task.ForcedWaterDives.InsertRange(0, waterLandings);
+            }
+
+            // другого доступного хода нет - разрешаем отложенные ходы:
+            // принудительный нырок со льда или с коня в воду
+            // и вынужденный ход миссионера на пушку или на клетку с ромом
+            if (goodTargets.Count == 0)
+            {
+                goodTargets.AddRange(task.ForcedWaterDives);
+
+                // с только что открытого коня миссионер попадает на ром, только если нырнуть некуда
+                if (goodTargets.Count == 0 || horseJustOpened == false)
+                {
+                    goodTargets.AddRange(task.ForcedMissionerMoves);
+                }
+            }
         }
 
         return goodTargets;
@@ -364,11 +425,10 @@ public class Board
                 }
                 break;
             case TileType.Horse:
+                // какие прыжки в воду доступны, решает GetAllAvailableMoves:
+                // на корабль - всегда, нырок - только с только что открытого коня
                 rez = GetHorseDeltas(source.Position)
                     .Where(IsValidMapPosition)
-                    .Where(x =>
-                        Map[x].Type != TileType.Water || Teams.Select(t => t.ShipPosition).Contains(x)
-                    )
                     .Select(IncomeTilePosition);
                 break;
             case TileType.Arrow:
@@ -446,8 +506,7 @@ public class Board
         {
             // перемещение клеток землетрясением
             rez = AllTiles(x =>
-                    x.Coins == 0 &&
-                    x.BigCoins == 0 &&
+                    x.HasCoinsOnAnyLevel == false &&
                     x.Type != TileType.Water &&
                     !x.Levels.SelectMany(l => l.Pirates).Any() &&
                     (x.Position != prev.Position || subTurn.QuakePhase == 2)
@@ -473,7 +532,8 @@ public class Board
     /// а с клетки, где стоит миссионер в обычном состоянии, нельзя атаковать сразу никому, кроме самого миссионера
     /// (для клетки-вертушки это относится только к тому же уровню, где стоит миссионер).
     /// Ход через проходную клетку (стрелку, коня, льда, крокодила) - не атака сразу,
-    /// в единственной открытой пещере герои разных команд не атакуют друг друга
+    /// в единственной открытой пещере герои разных команд не атакуют друг друга.
+    /// Для шага на пушку клетка цели - клетка приводнения, куда пушка выстреливает героя
     /// </summary>
     private bool IsAttackBlocked(
         Team ourTeam, TilePosition target, TilePosition source, bool viaPassThrough, bool isFriday, bool isMissioner)
@@ -514,26 +574,40 @@ public class Board
     }
 
     /// <summary>
-    /// Может ли Пятница зайти на клетку:
-    /// не атакует чужих пиратов (кроме миссионера) и не ходит за ромом,
-    /// в единственную открытую пещеру может зайти даже к врагам
+    /// Клетка с ромом: бочка или ещё не разобранные бутылки -
+    /// за ромом герои не ходят, а случайно попав, миссионер спивается, Пятница гибнет
     /// </summary>
-    private bool CanFridayEnter(Tile tile, TileLevel level, int[] enemyTeamIds) =>
+    private static bool IsRumTile(Tile tile) =>
+        tile.Type == TileType.RumBarrel ||
+        tile is { Type: TileType.RumBottle, Used: false };
+
+    /// <summary>
+    /// Может ли Пятница зайти на клетку:
+    /// не атакует чужих пиратов (кроме миссионера) и не ходит за ромом
+    /// (для пушки проверяется клетка приводнения, куда она выстреливает героя),
+    /// в единственную открытую пещеру и в джунгли может зайти даже к врагам;
+    /// на чужой корабль может шагнуть и погибнуть, даже если на нём стоят чужие пираты
+    /// </summary>
+    private bool CanFridayEnter(Team ourTeam, Tile tile, TileLevel level) =>
+        IsEnemyShipPosition(ourTeam, tile.Position) ||
         IsSingleOpenHole(tile.Position) ||
-        (tile.Type != TileType.RumBarrel &&
-         tile is not { Type: TileType.RumBottle, Used: false } &&
-         (level.HasNoEnemy(enemyTeamIds) ||
+        tile.Type == TileType.Jungle ||
+        (!IsRumTile(tile) &&
+         (level.HasNoEnemy(ourTeam.EnemyTeamIds) ||
           level.Pirates.Any(p => p is { Type: PirateType.Missioner, IsFallen: false })));
 
     /// <summary>
     /// Может ли миссионер в обычном состоянии зайти на клетку:
-    /// не атакует чужих пиратов (кроме Пятницы) и не ходит за ромом,
-    /// в единственную открытую пещеру может зайти даже к врагам
+    /// не атакует чужих пиратов (кроме Пятницы) и не ходит за ромом
+    /// (клетка с ромом, на которую его заносит только что открытая стрелка или лёд
+    /// и на которую он попадает с только что открытого коня, -
+    /// не его выбор, такой ход откладывается, см. GetAllAvailableMoves),
+    /// в единственную открытую пещеру и в джунгли может зайти даже к врагам
     /// </summary>
     private bool CanMissionerEnter(Tile tile, TileLevel level, int[] enemyTeamIds) =>
         IsSingleOpenHole(tile.Position) ||
-        (tile.Type != TileType.RumBarrel &&
-         tile is not { Type: TileType.RumBottle, Used: false } &&
+        tile.Type == TileType.Jungle ||
+        (!IsRumTile(tile) &&
          (level.HasNoEnemy(enemyTeamIds) ||
           level.Pirates.Any(p => p.Type == PirateType.Friday)));
 
@@ -588,8 +662,7 @@ public class Board
     public bool IsDeathMove(Team ourTeam, Pirate pirate, TilePosition to)
     {
         // пушка выстреливает героя в воду - гибель ждёт на клетке приводнения
-        if (Map[to.Position].Type == TileType.Cannon)
-            to = GetCannonFly(Map[to.Position].Direction, to.Position, MapSize);
+        to = GetLandingPosition(to);
 
         // на чужом корабле герой гибнет
         if (IsEnemyShipPosition(ourTeam, to.Position))
@@ -709,14 +782,20 @@ public class Board
         // может ли герой зайти на клетку цели: Пятница не управляет кораблём, не атакует и не ходит за ромом,
         // миссионер в обычном состоянии не атакует, не ходит за ромом, не выбирает ход на чужой корабль
         // и на пушку, которая перенесёт его на соперника
-        // (вынужденный ход на такую пушку, когда других ходов нет, делает любой пират в клетке)
+        // (вынужденный ход на такую пушку или на клетку с ромом, когда других ходов нет,
+        // делает любой пират в клетке)
         var targetTile = Map[move.To.Position];
+
+        // пушка выстреливает героя в клетку воды - запреты Пятницы и запреты атаки проверяем на клетке приводнения
+        var landingPosition = GetLandingPosition(move.To);
+
         bool canEnter = isMissioner
             ? IsEnemyShipPosition(ourTeam, move.To.Position) == false &&
               CanMissionerEnter(targetTile, Map[move.To], ourTeam.EnemyTeamIds) &&
               (targetTile.Type != TileType.Cannon || CanMissionerEnterByCannon(ourTeam, targetTile))
             : isFriday
-                ? move.IsShipMoving == false && CanFridayEnter(targetTile, Map[move.To], ourTeam.EnemyTeamIds)
+                ? move.IsShipMoving == false &&
+                  CanFridayEnter(ourTeam, Map[landingPosition.Position], Map[landingPosition])
                 : true;
 
         switch (targetTile.Type)
@@ -735,7 +814,7 @@ public class Board
             // а с клетки, где стоит обычный миссионер, нельзя атаковать сразу, кроме самого миссионера
             default:
                 return canEnter &&
-                       IsAttackBlocked(ourTeam, move.To, move.From, move.ViaPassThrough, isFriday, isMissioner) == false;
+                       IsAttackBlocked(ourTeam, landingPosition, move.From, move.ViaPassThrough, isFriday, isMissioner) == false;
         }
     }
 
@@ -837,6 +916,19 @@ public class Board
             //DirectionType.Left
             _ => new TilePosition((pos.Y == 1 || pos.Y == mapSize - 2) ? 1 : 0, pos.Y)
         };
+
+    /// <summary>
+    /// Клетка, в которой герой оказывается после шага на клетку target:
+    /// пушка выстреливает его в воду, с остальных клеток он никуда не переносится.
+    /// Запреты героя, запреты атаки и гибель для шага на пушку проверяем на клетке приводнения
+    /// </summary>
+    private TilePosition GetLandingPosition(TilePosition target)
+    {
+        var tile = Map[target.Position];
+        return tile.Type == TileType.Cannon
+            ? GetCannonFly(tile.Direction, target.Position, MapSize)
+            : target;
+    }
 
     public Position GetShipLanding(Position pos)
     {

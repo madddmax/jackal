@@ -11,6 +11,7 @@ export interface GameStartResponse {
     pirates: GamePirate[];
     moves: GameMove[];
     stats: GameStat;
+    // ответ старого сервера очков не несёт - блок команд появляется с первым ходом
     teamScores?: GameScore[];
 }
 

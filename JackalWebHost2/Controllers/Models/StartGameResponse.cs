@@ -21,5 +21,10 @@ public class StartGameResponse
     
     public List<DrawTeam> Teams { get; set; }
     
+    /// <summary>
+    /// Очки команд
+    /// </summary>
+    public List<TeamScore> TeamScores { get; set; }
+    
     public List<DrawMove> Moves { get; set; }
 }

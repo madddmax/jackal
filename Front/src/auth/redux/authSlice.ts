@@ -11,7 +11,8 @@ export const authSlice = createSlice({
         setAuth: (state, action: PayloadAction<AuthInfo>) => {
             if (action.payload.token) {
                 localStorage.auth = action.payload.token;
-                axiosInstance.defaults.headers.common['Authorization'] = localStorage.auth;
+                // заголовок задаём с "Bearer ": без префикса сервер токен не разбирает
+                axiosInstance.defaults.headers.common['Authorization'] = `Bearer ${localStorage.auth}`;
             } else {
                 localStorage.removeItem('auth');
                 delete axiosInstance.defaults.headers.common['Authorization'];

@@ -26,7 +26,7 @@ const ArcText = ({ text }: ArcTextProps) => {
                 textAnchor="middle"
                 style={{ fontSize: Math.max(MIN_FONT_SIZE, fontSize) }}
             >
-                <textPath href={`#${pathId}`} startOffset="50%" letter-spacing="1.5">
+                <textPath href={`#${pathId}`} startOffset="50%" letterSpacing="1.5">
                     {text}
                 </textPath>
             </text>

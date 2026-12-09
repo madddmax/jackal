@@ -56,6 +56,7 @@ const Player = ({
                 <div className={classes.content}>
                     {Object.values(ImageGroupsIds).map((grpId) => (
                         <Image
+                            key={grpId}
                             className={classes.icon}
                             roundedCircle
                             src={`/pictures/${grpId}/logo.png`}
@@ -81,7 +82,7 @@ const Player = ({
                 >
                     {allowedGamers.map((it, index) =>
                         isPublic ? (
-                            <div>
+                            <div key={it.id}>
                                 <Image
                                     className={classes.icon}
                                     roundedCircle
@@ -95,6 +96,7 @@ const Player = ({
                             </div>
                         ) : (
                             <Image
+                                key={it.id}
                                 className={classes.icon}
                                 roundedCircle
                                 src={GetPlayerTypePicture(it.type)}

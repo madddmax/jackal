@@ -429,7 +429,11 @@ internal class MovingAction(TilePosition from, TilePosition to, TilePosition pre
                 }
 
                 if (targetTile.Type == TileType.Water)
+                {
+                    // побеждённый в воде гибнет, на свой корабль он не возвращается
                     game.KillPirate(enemyPirate);
+                    continue;
+                }
 
                 game.MovePirateToTheShip(enemyPirate);
             }

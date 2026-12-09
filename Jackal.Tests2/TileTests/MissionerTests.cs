@@ -904,6 +904,124 @@ public class MissionerTests
         Assert.Equal(new TilePosition(2, 2), missioner.Position);
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void MissionerOpensPassThroughToOpenRum_Turn_MissionerFallsInsteadOfDying(bool passThroughIsIce, bool rumIsBarrel)
+    {
+        // Arrange - миссионер рядом с закрытой стрелкой или льдом,
+        // единственное продолжение хода с них - уже открытая клетка с ромом
+        TileParams passThroughTile = passThroughIsIce ? TileParams.Ice() : TileParams.OneArrowUp();
+        TileParams rumTile = rumIsBarrel ? TileParams.RumBarrel() : TileParams.RumBottle();
+        var game = CreateGameWithMissioner(passThroughTile, out var missioner, rumTile);
+        game.Board.OpenTile(new Position(2, 3));
+
+        // Act - миссионер открывает стрелку или лёд
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2), missioner);
+
+        // Assert - миссионер жив, стрелка или лёд заносит его на ром - это его единственный ход
+        Assert.Contains(missioner, game.Board.Teams[0].Pirates);
+        var forcedMove = Assert.Single(game.GetAvailableMoves());
+        Assert.Equal(new TilePosition(2, 2), forcedMove.From);
+        Assert.Equal(new TilePosition(2, 3), forcedMove.To);
+
+        // Act - единственный вынужденный ход: на клетку с ромом
+        game.Turn();
+
+        // Assert - миссионер спился, а не погиб
+        Assert.Null(game.Board.DeadPirates);
+        Assert.Equal(new TilePosition(2, 3), missioner.Position);
+        Assert.True(missioner.IsFallen);
+        Assert.Equal(rumIsBarrel, missioner.IsDrunk);
+
+        // Act - обычный пират делает ход
+        game.SetMoveAndTurn(new TilePosition(2, 0), new TilePosition(2, 1));
+
+        // Assert - игра продолжается, миссионер больше не пьян
+        Assert.False(missioner.IsDrunk);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OpenPassThroughToOpenRum_GetAvailableMoves_ReturnNoMoveForMissioner(bool passThroughIsIce)
+    {
+        // Arrange - открытая стрелка или лёд с места высадки ведут на открытую бочку с ромом
+        TileParams passThroughTile = passThroughIsIce ? TileParams.Ice() : TileParams.OneArrowUp();
+        var game = CreateGameWithMissioner(passThroughTile, out var missioner, TileParams.RumBarrel());
+        game.Board.OpenTile(new Position(2, 2));
+        game.Board.OpenTile(new Position(2, 3));
+
+        // Act
+        var missionerMoves = game.GetAvailableMoves()
+            .Where(m => m.From == missioner.Position)
+            .ToList();
+
+        // Assert - по уже открытой стрелке или льду на ром миссионер не выбирается,
+        // на закрытые клетки рядом заходит
+        Assert.Contains(missionerMoves, m => m.To.Position == new Position(1, 2));
+        Assert.DoesNotContain(missionerMoves, m => m.To.Position == new Position(2, 2));
+        Assert.DoesNotContain(missionerMoves, m => m.To.Position == new Position(2, 3));
+    }
+
+    [Fact]
+    public void MissionerOpensArrowWithRumAmongExits_Turn_RumExitNotOffered()
+    {
+        // Arrange - миссионер открывает стрелку: три её выхода ведут на закрытые клетки,
+        // четвёртый - на открытую бочку с ромом
+        var game = CreateGameWithMissioner(
+            TileParams.FourArrowsPerpendicular(), out var missioner, TileParams.RumBarrel());
+        game.Board.OpenTile(new Position(2, 3));
+
+        // Act - миссионер открывает стрелку
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2), missioner);
+
+        // Assert - выход на ром не предлагается, остальные выходы доступны
+        Assert.Equal(new TilePosition(2, 2), missioner.Position);
+        var moves = game.GetAvailableMoves();
+        Assert.DoesNotContain(moves, m => m.From == missioner.Position && m.To.Position == new Position(2, 3));
+        Assert.Contains(moves, m => m.From == missioner.Position && m.To.Position == new Position(1, 2));
+        Assert.Contains(moves, m => m.From == missioner.Position && m.To.Position == new Position(2, 1));
+        Assert.Contains(moves, m => m.From == missioner.Position && m.To.Position == new Position(3, 2));
+
+        // Act - миссионер уходит другим выходом
+        game.SetMoveAndTurn(missioner.Position, new TilePosition(2, 1));
+
+        // Assert - миссионер жив и остался в обычном состоянии
+        Assert.Null(game.Board.DeadPirates);
+        Assert.Equal(new TilePosition(2, 1), missioner.Position);
+        Assert.False(missioner.IsFallen);
+    }
+
+    [Fact]
+    public void MissionerOpensHorse_GetAvailableMoves_ReturnNoLandingOnRum()
+    {
+        // Arrange - карта 7x7: миссионер открывает коня,
+        // один из его прыжков ведёт на открытую бочку с ромом
+        var map = new FixedMapGenerator(new Dictionary<Position, TileParams>
+        {
+            [new Position(4, 1)] = TileParams.Horse(),
+            [new Position(2, 2)] = TileParams.RumBarrel(),
+        });
+        var game = new TestGame(map, 7);
+        game.SetMoveAndTurn(3, 1);
+        game.AddOwnTeamPirate(new TilePosition(3, 1), PirateType.Missioner);
+        var missioner = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Missioner);
+        game.Board.OpenTile(new Position(2, 2));
+
+        // Act - миссионер открывает коня
+        game.SetMoveAndTurn(new TilePosition(3, 1), new TilePosition(4, 1), missioner);
+
+        // Assert - посадка на ром не предлагается, остальные прыжки доступны
+        Assert.Equal(new TilePosition(4, 1), missioner.Position);
+        var moves = game.GetAvailableMoves();
+        Assert.DoesNotContain(moves, m => m.From == missioner.Position && m.To.Position == new Position(2, 2));
+        Assert.Contains(moves, m => m.From == missioner.Position && m.To.Position == new Position(3, 3));
+        Assert.Contains(moves, m => m.From == missioner.Position && m.To.Position == new Position(5, 3));
+    }
+
     [Fact]
     public void MissionerComesToTrap_Turn_MissionerTrapped()
     {
@@ -1171,6 +1289,35 @@ public class MissionerTests
 
         // Assert - обычного миссионера нельзя атаковать даже с монетой: хода в воду нет
         Assert.DoesNotContain(moves, m => m.To.Position == new Position(2, 4));
+    }
+
+    [Fact]
+    public void EnemyMissionerInWater_PirateWithCoinNearCannon_GetAvailableMoves_ReturnNoCannonMove()
+    {
+        // Arrange - обычный пират с монетой в месте высадки, рядом открытая пушка,
+        // она выстреливает в воду над островом
+        var map = new FixedMapGenerator(new Dictionary<Position, TileParams>
+        {
+            [new Position(1, 2)] = TileParams.Cannon(DirectionType.Up),
+        });
+        var game = new TestGame(map);
+
+        game.Turn();
+        game.Board.OpenTile(new Position(1, 2));
+        game.AddCoin(new TilePosition(2, 1));
+
+        // Assert - пока вода в месте приводнения свободна, выстрел пушкой доступен с монетой и без монеты
+        var cannonMoves = game.GetAvailableMoves()
+            .Where(m => m.To.Position == new Position(1, 2))
+            .ToList();
+        Assert.Contains(cannonMoves, m => m.WithCoin);
+        Assert.Contains(cannonMoves, m => !m.WithCoin && !m.WithBigCoin);
+
+        // Act - в воде в месте приводнения миссионер противника в обычном состоянии
+        game.AddEnemyTeamAndPirate(new TilePosition(1, 3), type: PirateType.Missioner);
+
+        // Assert - обычного миссионера нельзя атаковать даже с монетой: хода на пушку нет
+        Assert.DoesNotContain(game.GetAvailableMoves(), m => m.To.Position == new Position(1, 2));
     }
 
     [Fact]
@@ -1597,9 +1744,11 @@ public class MissionerTests
         // Act - ход на пушку, которая перенесёт героя на соперника
         var cannonMove = new Move(new TilePosition(2, 1), new TilePosition(1, 2), null);
 
-        // Assert - миссионеру в обычном состоянии такой ход не предлагается
+        // Assert - миссионеру в обычном состоянии такой ход не предлагается;
+        // обычному пирату с клетки миссионера атаковать тоже нельзя - миссионер гасит атаки со своей клетки
         Assert.False(game.Board.CanMakeMove(missioner, cannonMove));
-        Assert.True(game.Board.CanMakeMove(usual, cannonMove));
+        Assert.False(game.Board.CanMakeMove(usual, cannonMove));
+        Assert.DoesNotContain(game.GetAvailableMoves(), m => m.To.Position == new Position(1, 2));
     }
 
     [Fact]
@@ -1818,11 +1967,13 @@ public class MissionerTests
 
     /// <summary>
     /// Игра, где миссионер стоит в месте высадки, обычный пират вернулся на корабль,
-    /// а центральная линия карты состоит из клеток middleLineTile
+    /// центральная линия карты состоит из клеток middleLineTile,
+    /// за ней - клетки topLineTile (по умолчанию пустые)
     /// </summary>
-    private static TestGame CreateGameWithMissioner(TileParams middleLineTile, out Pirate missioner)
+    private static TestGame CreateGameWithMissioner(
+        TileParams middleLineTile, out Pirate missioner, TileParams? topLineTile = null)
     {
-        var map = new ThreeTileMapGenerator(TileParams.Empty(), middleLineTile, TileParams.Empty());
+        var map = new ThreeTileMapGenerator(TileParams.Empty(), middleLineTile, topLineTile ?? TileParams.Empty());
         var game = new TestGame(map);
 
         // высадка с корабля открывает клетку в месте высадки, возвращаем пирата на корабль

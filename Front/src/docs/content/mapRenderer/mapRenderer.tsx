@@ -149,7 +149,9 @@ const MapRenderer = () => {
                             onChange={switchImagesPackName}
                         >
                             {Object.keys(Constants.imagesPacks).map((it) => (
-                                <option value={it}>{it}</option>
+                                <option key={it} value={it}>
+                                    {it}
+                                </option>
                             ))}
                         </Form.Select>
                     </Form.Group>

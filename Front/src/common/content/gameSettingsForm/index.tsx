@@ -150,7 +150,7 @@ const GameSettingsForm = ({
                             Участники:{' '}
                             {viewers &&
                                 viewers.map((it) => (
-                                    <div className="badge border border-primary text-primary me-1">
+                                    <div key={it.id} className="badge border border-primary text-primary me-1">
                                         {it.login}
                                         <div className="ms-1 badge bg-primary">{it.id}</div>
                                     </div>
@@ -211,7 +211,9 @@ const GameSettingsForm = ({
                         }}
                     >
                         {tilesPackNames.map((it) => (
-                            <option value={it}>{it}</option>
+                                <option key={it} value={it}>
+                                    {it}
+                                </option>
                         ))}
                     </Form.Select>
                 </Form.Group>

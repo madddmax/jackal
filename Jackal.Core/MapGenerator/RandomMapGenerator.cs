@@ -26,7 +26,7 @@ public class RandomMapGenerator : IMapGenerator
         TilesPackName = TilesPackFactory.CheckName(tilesPackName);
         var pack = TilesPackFactory.Create(tilesPackName);
 
-        // колода нераспределенных клеток - остаток набора после раздачи на карту
+        // колода нераспределенных клеток - остаток набора после раздачи на карту, тасуется в конце конструктора
         var deck = pack.AllTiles.ToList();
         var selectedTiles = PullOut(_rand, mapSize, pack, deck);
         _unassignedTiles = deck;
@@ -52,6 +52,10 @@ public class RandomMapGenerator : IMapGenerator
         {
             ApplyTestingLayout(mapSize);
         }
+
+        // колода тасуется последними обращениями к генератору,
+        // чтобы не менять раздачу и повороты клеток карты
+        _unassignedTiles = Shuffle(_unassignedTiles);
     }
 
     private List<TileParams> PullOut(Random rand, int mapSize, ITilesPack pack, List<TileParams> deck)
@@ -60,22 +64,29 @@ public class RandomMapGenerator : IMapGenerator
         var totalTiles = landSize * landSize - 4;
         var list = new List<TileParams>(totalTiles);
 
-        // выбираем обязательный сундук с 1 монетой
+        // клетки набора должны покрывать всю сушу карты
+        if (pack.AllTiles.Length < totalTiles)
+            throw new Exception("Wrong tiles pack count");
+
+        // выбираем обязательную первую клетку набора:
+        // сундук с 1 монетой, а в наборе all-gold - большая монета
         var chest = pack.AllTiles[0];
         list.Add(chest);
         deck.Remove(chest);
-        TotalCoins += 1;
+        TotalCoins += CoinsCount(chest);
 
         for (var i = 1; i < totalTiles; i++)
         {
-            var index = rand.Next(1, pack.AllTiles.Length - i);
+            // неразобранные клетки набора занимают слоты набора с 1-го по last включительно
+            var last = pack.AllTiles.Length - i;
+            var index = rand.Next(1, last + 1);
             var tileParam = pack.AllTiles[index];
             list.Add(tileParam);
             deck.Remove(tileParam);
             TotalCoins += CoinsCount(tileParam);
 
             // сдвигаем оставшиеся клетки в наборе, последнюю ставим на место выбранной
-            pack.AllTiles[index] = pack.AllTiles[pack.AllTiles.Length - 1 - i];
+            pack.AllTiles[index] = pack.AllTiles[last];
         }
 
         // если сгенерилась одна дыра на карту - то заменяем её на пустую клетку

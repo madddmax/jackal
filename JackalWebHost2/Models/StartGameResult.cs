@@ -18,5 +18,7 @@ public class StartGameResult
     
     public List<DrawTeam> Teams { get; set; }
     
+    public List<TeamScore> TeamScores { get; set; }
+    
     public List<DrawMove> Moves { get; init; }
 }

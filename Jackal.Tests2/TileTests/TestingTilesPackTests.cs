@@ -120,9 +120,12 @@ public class TestingTilesPackTests
     public void RandomMap_TestingTilesPack_LayoutTilesLeftInDeck()
     {
         // регрессия: миссионер для раскладки остался в колоде нераспределенных клеток
-        const int mapId = 1737648399;
         const int mapSize = 11;
         var mid = (mapSize - 1) / 2;
+
+        // карта, где миссионер не среди выбранных на карту клеток набора
+        var mapId = Enumerable.Range(1, 50)
+            .First(id => GetAllLandTiles(id, mapSize).Any(t => t.Type == TileType.Missioner) == false);
 
         var extendedMap = new RandomMapGenerator(mapId, mapSize, TilesPackFactory.Extended);
         var testingMap = new RandomMapGenerator(mapId, mapSize, TilesPackFactory.Testing);
@@ -189,6 +192,12 @@ public class TestingTilesPackTests
         Assert.Equal(TileType.Ice, testingMap.GetNext(new Position(mapSize - 2, mid - 1)).Type);
         Assert.Equal(TileType.Arrow, testingMap.GetNext(new Position(mapSize - 2, mid + 1)).Type);
     }
+
+    /// <summary>
+    /// Все клетки суши случайной карты набора extended
+    /// </summary>
+    private static IEnumerable<Tile> GetAllLandTiles(int mapId, int mapSize) =>
+        GetAllLandPositions(mapSize).Select(new RandomMapGenerator(mapId, mapSize, TilesPackFactory.Extended).GetNext);
 
     /// <summary>
     /// Все клетки суши карты

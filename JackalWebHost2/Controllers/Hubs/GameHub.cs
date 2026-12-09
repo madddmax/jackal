@@ -34,7 +34,6 @@ public class GameHub : Hub
     private readonly IUsersOnlineService _usersOnlineService;
     private readonly ISecretMapsService _secretMapsService;
     private readonly ILogger<GameHub> _logger;
-    private readonly Random _random;
 
 
     public GameHub(
@@ -51,7 +50,6 @@ public class GameHub : Hub
         _usersOnlineService = usersOnlineService;
         _secretMapsService = secretMapsService;
         _logger = logger;
-        _random = new Random(DateTime.Now.Millisecond);
     }
 
     public override async Task OnConnectedAsync()
@@ -130,6 +128,7 @@ public class GameHub : Hub
             MapId = result.MapId,
             Stats = result.Statistics,
             Teams = result.Teams,
+            TeamScores = result.TeamScores,
             Moves = result.Moves
         });
 
@@ -266,7 +265,7 @@ public class GameHub : Hub
 
         var netGame = new NetGameSettings(user)
         {
-            Id = _random.NextInt64(1, 100_000_000),
+            Id = SecureRandom.Next(1, 100_000_000),
             Settings = request.Settings
         };
         _netgameStateRepository.CreateObject(user, netGame.Id, netGame, netGame.Users);

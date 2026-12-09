@@ -135,6 +135,53 @@ public class BotTests
         Assert.Equal(1, game.Board.Teams[0].RumBottles);
     }
 
+    [Fact]
+    public void VeryEasyPlayer_CoinOnSpinnerUpperLevel_BotTurns_BotTakesCoin()
+    {
+        // Arrange
+        var map = new FixedMapGenerator([], []);
+        map.SetTile(new Position(2, 2), TileParams.SpinningForest());
+
+        // Act - высадка с корабля, бот идёт за монетой на верхний уровень леса и уносит её вниз
+        var game = PlayThreeBotTurnsToSpinnerCoin(map, new VeryEasyPlayer());
+
+        // Assert - монета снята с верхнего уровня леса
+        Assert.Equal(0, game.Board.Map[2, 2].Levels[1].Coins);
+        Assert.Equal(1, game.Board.Map[2, 2].Levels[0].Coins);
+    }
+
+    [Fact]
+    public void EasyPlayer_CoinOnSpinnerUpperLevel_BotTurns_BotTakesCoin()
+    {
+        // Arrange
+        var map = new FixedMapGenerator([], []);
+        map.SetTile(new Position(2, 2), TileParams.SpinningForest());
+
+        // Act - высадка с корабля, бот идёт за монетой на верхний уровень леса и уносит её вниз
+        var game = PlayThreeBotTurnsToSpinnerCoin(map, new EasyPlayer());
+
+        // Assert - монета снята с верхнего уровня леса
+        Assert.Equal(0, game.Board.Map[2, 2].Levels[1].Coins);
+        Assert.Equal(1, game.Board.Map[2, 2].Levels[0].Coins);
+    }
+
+    /// <summary>
+    /// Три хода бота: высадка с корабля на клетку (2,1),
+    /// затем бот идёт за монетой на открытый лес (2,2) и уносит её
+    /// </summary>
+    private static TestGame PlayThreeBotTurnsToSpinnerCoin(IMapGenerator map, IPlayer bot)
+    {
+        var game = new TestGame(map, players: [bot]);
+        game.Board.OpenTile(new Position(2, 2));
+        game.AddCoin(new TilePosition(2, 2, 1));
+
+        game.Turn();
+        game.Turn();
+        game.Turn();
+
+        return game;
+    }
+
     /// <summary>
     /// Два хода бота: высадка с корабля на клетку (2,1),
     /// затем ход рядом с Пятницей противника на открытой клетке (2,2)

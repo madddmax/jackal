@@ -2,12 +2,41 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Jackal.Core;
+using Jackal.Core.Domain;
 using Xunit;
 
 namespace Jackal.Tests2;
 
 public class UnitTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void OwnAndEnemyPiratesOnOneLevel_HasNoEnemy_ReturnFalseWhoeverCameFirst(bool ownFirst)
+    {
+        // Arrange - на одном уровне клетки свой пират и чужой
+        var position = new TilePosition(2, 2);
+        var level = new TileLevel(position);
+        var ownPirate = new Pirate(0, position, PirateType.Usual);
+        var enemyPirate = new Pirate(1, position, PirateType.Usual);
+
+        if (ownFirst)
+        {
+            level.Pirates.Add(ownPirate);
+        }
+
+        level.Pirates.Add(enemyPirate);
+
+        if (!ownFirst)
+        {
+            level.Pirates.Add(ownPirate);
+        }
+
+        // Assert - враг на уровне есть, кто бы ни оказался первым в списке пиратов
+        Assert.False(level.HasNoEnemy([1]));
+        Assert.True(level.HasNoEnemy([2]));
+    }
+
     [Fact]
     public void TestPermutations()
     {

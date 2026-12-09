@@ -64,8 +64,12 @@ public record Tile
 	[JsonIgnore]
 	public int BigCoins => Levels[0].BigCoins;
 
+	/// <summary>
+	/// Есть ли монеты хотя бы на одном уровне клетки:
+	/// на задерживающей клетке монеты могут лежать не только на нижнем уровне
+	/// </summary>
 	[JsonIgnore]
-	public int? OccupationTeamId => Levels[0].OccupationTeamId;
+	public bool HasCoinsOnAnyLevel => Levels.Any(x => x.Coins > 0 || x.BigCoins > 0);
 
 	/// <summary>
 	/// Предлагаю выкинуть пиратов из тайлов,
@@ -112,7 +116,7 @@ public record Tile
 	}
 
 	public bool HasNoEnemy(int[] enemyTeamIds) => 
-		OccupationTeamId.HasValue == false || !enemyTeamIds.Contains(OccupationTeamId.Value);
+		Levels[0].HasNoEnemy(enemyTeamIds);
 	
 	public virtual bool Equals(Tile? other)
 	{
