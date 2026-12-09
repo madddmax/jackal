@@ -107,6 +107,79 @@ public class AirplaneTests
         Assert.Equal(0, game.TurnNumber);
     }
     
+    [Theory]
+    [InlineData(2, 2)]
+    [InlineData(1, 2)]
+    [InlineData(3, 2)]
+    [InlineData(2, 3)]
+    public void AirplaneThenOpenIce_GetAvailableMoves_ReturnSameTileMove(int iceX, int iceY)
+    {
+        // Arrange - на острове уже открытый лёд
+        var map = new FixedMapGenerator(
+            new Dictionary<Position, TileParams>
+            {
+                [new Position(2, 1)] = TileParams.Airplane(),
+                [new Position(iceX, iceY)] = TileParams.Ice()
+            },
+            []
+        );
+        var game = new TestGame(map);
+        game.Board.OpenTile(new Position(iceX, iceY));
+        
+        // Act - высадка с корабля на самолет
+        game.Turn();
+
+        var moves = game.GetAvailableMoves();
+        
+        // Assert - перелет на открытый лёд не увозит пирата скольжением: по правилам самолёт,
+        // попавший на лёд, может слетать ещё раз, в том числе обратно на клетку самолёта, -
+        // это отдельный ход с возвратом на ту же клетку;
+        // на клетку льда хода нет, на остальные клетки острова - по одному ходу,
+        // отдельно доступен отказ от полета
+        Assert.Equal(5, moves.Count);
+        var iceMove = Assert.Single(moves, m => m.To == new TilePosition(2, 1) && m.WithAirplaneStay == false);
+        Assert.Equal(new TilePosition(2, 1), iceMove.From);
+        Assert.True(Assert.Single(moves, m => m.To == new TilePosition(2, 1) && m.WithAirplaneStay).WithAirplaneStay);
+        Assert.DoesNotContain(moves, m => m.To.Position == new Position(iceX, iceY));
+        Assert.Equal(3, moves.Count(m => m.To.Position != new Position(2, 1)));
+
+        // Act - перелетаем на лёд и обратно
+        game.Turn(moves.IndexOf(iceMove));
+        
+        // Assert - пират на месте, самолет израсходован
+        var pirate = game.Board.Teams[0].Pirates.Single();
+        Assert.Equal(new TilePosition(2, 1), pirate.Position);
+        Assert.True(game.Board.Map[2, 1].Used);
+        Assert.Equal(1, game.TurnNumber);
+    }
+    
+    [Fact]
+    public void AirplaneThenNewIceThenBack_Turn_ReturnBackToAirplane()
+    {
+        // Arrange
+        var airplaneIceLineMap = new TwoTileMapGenerator(
+            TileParams.Airplane(),
+            TileParams.Ice()
+        );
+        
+        var game = new TestGame(airplaneIceLineMap);
+        
+        // Act - высадка с корабля на самолет
+        game.Turn();
+        
+        // выбираем ход - вперед на закрытый лёд: самолетом открыли лёд, полет продолжается
+        game.SetMoveAndTurn(2, 2);
+
+        // вторым полетом возвращаемся на клетку самолета
+        game.SetMoveAndTurn(2, 1);
+        
+        // Assert - пират на клетке самолета, самолет израсходован
+        var pirate = game.Board.Teams[0].Pirates.Single();
+        Assert.Equal(new TilePosition(2, 1), pirate.Position);
+        Assert.True(game.Board.Map[2, 1].Used);
+        Assert.Equal(1, game.TurnNumber);
+    }
+    
     [Fact]
     public void AirplaneThenCrocodile_Turn_ReturnBackToAirplane()
     {

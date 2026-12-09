@@ -298,6 +298,16 @@ public class Board
                     }
                     break;
                     
+                // перелет с неиспользованного самолета на открытый лёд: по правилам полет продолжается,
+                // с клетки льда можно улететь куда угодно; все клетки острова доступны и прямым перелетом,
+                // поэтому добавляем только возврат на клетку самолета - самолет израсходован, а пират остался на месте
+                case TileType.Ice when source == task.Source &&
+                                     sourceTile is { Type: TileType.Airplane, Used: false }:
+                    goodTargets.Add(
+                        AvailableMoveFactory.UsualMove(task.Source, task.Source, source, viaPassThrough: true)
+                    );
+                    break;
+
                 case TileType.Ice:
                 case TileType.Horse:
                 case TileType.Arrow:
