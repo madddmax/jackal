@@ -1292,6 +1292,35 @@ public class MissionerTests
     }
 
     [Fact]
+    public void EnemyMissionerInWater_PirateWithCoinNearCannon_GetAvailableMoves_ReturnNoCannonMove()
+    {
+        // Arrange - обычный пират с монетой в месте высадки, рядом открытая пушка,
+        // она выстреливает в воду над островом
+        var map = new FixedMapGenerator(new Dictionary<Position, TileParams>
+        {
+            [new Position(1, 2)] = TileParams.Cannon(DirectionType.Up),
+        });
+        var game = new TestGame(map);
+
+        game.Turn();
+        game.Board.OpenTile(new Position(1, 2));
+        game.AddCoin(new TilePosition(2, 1));
+
+        // Assert - пока вода в месте приводнения свободна, выстрел пушкой доступен с монетой и без монеты
+        var cannonMoves = game.GetAvailableMoves()
+            .Where(m => m.To.Position == new Position(1, 2))
+            .ToList();
+        Assert.Contains(cannonMoves, m => m.WithCoin);
+        Assert.Contains(cannonMoves, m => !m.WithCoin && !m.WithBigCoin);
+
+        // Act - в воде в месте приводнения миссионер противника в обычном состоянии
+        game.AddEnemyTeamAndPirate(new TilePosition(1, 3), type: PirateType.Missioner);
+
+        // Assert - обычного миссионера нельзя атаковать даже с монетой: хода на пушку нет
+        Assert.DoesNotContain(game.GetAvailableMoves(), m => m.To.Position == new Position(1, 2));
+    }
+
+    [Fact]
     public void FallenMissioner_GetAvailableMoves_ReturnNoRumOnMissionerMove()
     {
         // Arrange - миссионер уже спился
@@ -1715,9 +1744,11 @@ public class MissionerTests
         // Act - ход на пушку, которая перенесёт героя на соперника
         var cannonMove = new Move(new TilePosition(2, 1), new TilePosition(1, 2), null);
 
-        // Assert - миссионеру в обычном состоянии такой ход не предлагается
+        // Assert - миссионеру в обычном состоянии такой ход не предлагается;
+        // обычному пирату с клетки миссионера атаковать тоже нельзя - миссионер гасит атаки со своей клетки
         Assert.False(game.Board.CanMakeMove(missioner, cannonMove));
-        Assert.True(game.Board.CanMakeMove(usual, cannonMove));
+        Assert.False(game.Board.CanMakeMove(usual, cannonMove));
+        Assert.DoesNotContain(game.GetAvailableMoves(), m => m.To.Position == new Position(1, 2));
     }
 
     [Fact]

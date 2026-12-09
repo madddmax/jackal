@@ -619,6 +619,65 @@ public class DeathMoveTests
     }
 
     [Fact]
+    public void PirateFiredByCannonToEnemy_IsNotDeathMoveAndEnemyDies()
+    {
+        // Arrange - пират рядом с открытой пушкой, она выстреливает в воду к пловцу противника
+        var game = Start(new Dictionary<Position, TileParams>
+        {
+            [new Position(2, 2)] = TileParams.Cannon(DirectionType.Right),
+        });
+        game.Board.OpenTile(new Position(2, 2));
+        game.AddEnemyTeamAndPirate(new TilePosition(4, 2));
+        var pirate = PirateOf(game, OwnTeamId, PirateType.Usual);
+        var enemy = PirateOf(game, EnemyTeamId, PirateType.Usual);
+
+        var moves = game.GetAvailableMoves();
+        var move = MoveTo(moves, pirate.Position, 2, 2);
+
+        // Assert - выстрел к обычному пирату - обычная атака, не гибель
+        Assert.False(IsDeath(game.Board, OwnTeamId, move, pirate));
+
+        // Act
+        game.Turn(moves.IndexOf(move), pirate.Id);
+
+        // Assert - пловец противника погиб, наш пират жив в клетке приводнения
+        Assert.Equal([enemy], game.Board.DeadPirates);
+        Assert.True(IsAlive(game, pirate));
+        Assert.Equal(new TilePosition(4, 2), pirate.Position);
+    }
+
+    [Fact]
+    public void MissionerForcedByCannonToEnemy_IsDeathMoveAndDies()
+    {
+        // Arrange - за закрытой стрелкой миссионера открытая пушка,
+        // в воде в месте приводнения пушки плывёт соперник
+        var game = Start(new Dictionary<Position, TileParams>
+        {
+            [new Position(2, 2)] = TileParams.OneArrowUp(),
+            [new Position(2, 3)] = TileParams.Cannon(DirectionType.Left),
+        });
+        game.AddOwnTeamPirate(new TilePosition(2, 1), PirateType.Missioner);
+        var missioner = PirateOf(game, OwnTeamId, PirateType.Missioner);
+        game.Board.OpenTile(new Position(2, 3));
+        game.AddEnemyTeamAndPirate(new TilePosition(1, 3));
+
+        // Act - миссионер открывает стрелку, которая ведёт только на пушку
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2), missioner);
+
+        // Assert - ход на пушку единственный доступный и гибельный:
+        // миссионер не умеет атаковать, другого хода у него нет
+        var forcedMove = Assert.Single(game.GetAvailableMoves());
+        Assert.Equal(new TilePosition(2, 3), forcedMove.To);
+        Assert.True(IsDeath(game.Board, OwnTeamId, forcedMove, missioner));
+
+        // Act - вынужденный выстрел
+        game.Turn(0, missioner.Id);
+
+        // Assert - миссионер погиб
+        Assert.False(IsAlive(game, missioner));
+    }
+
+    [Fact]
     public void PirateOnSpinningNearTwoFridaysOnCannibal_ReturnsRumExitAndRumOnEachFriday()
     {
         // Arrange - пират с бутылкой на вершине горы, рядом людоед,

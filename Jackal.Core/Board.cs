@@ -169,10 +169,13 @@ public class Board
             // проверяем, что на этой клетке
             var newPositionTile = Map[newPosition.Position];
 
+            // пушка выстреливает героя в клетку воды - запреты героя и запреты атаки для неё проверяем на клетке приводнения
+            var landingPosition = GetLandingPosition(newPosition);
+
             // Пятница не атакует, не ходит за ромом и не управляет кораблём,
             // а на чужой корабль может шагнуть и погибнуть
             if (isFriday &&
-                (!CanFridayEnter(ourTeam, newPositionTile, Map[newPosition]) ||
+                (!CanFridayEnter(ourTeam, Map[landingPosition.Position], Map[landingPosition]) ||
                  isShipMoving))
                 continue;
 
@@ -208,7 +211,7 @@ public class Board
             // герои разных команд могут находиться в ней, не атакуя друг друга
             bool singleHoleTarget = IsSingleOpenHole(newPosition.Position);
 
-            bool attackBlocked = IsAttackBlocked(ourTeam, newPosition, source, viaPassThrough, isFriday, isMissioner);
+            bool attackBlocked = IsAttackBlocked(ourTeam, landingPosition, source, viaPassThrough, isFriday, isMissioner);
 
             switch (newPositionTile.Type)
             {
@@ -313,6 +316,21 @@ public class Board
                         goodTargets.Add(bigCoinMove);
                     break;
                 
+                case TileType.Cannon:
+                    // пушка выстреливает героя в воду - атаку он наносит в клетке приводнения,
+                    // запреты атаки проверены на ней: обычного миссионера в воде атаковать нельзя - с монетой тоже
+                    if (!attackBlocked)
+                    {
+                        goodTargets.Add(usualMove);
+
+                        if (!isMissioner && Map[task.Source].Coins > 0)
+                            goodTargets.Add(coinMove);
+
+                        if (!isMissioner && Map[task.Source].BigCoins > 0)
+                            goodTargets.Add(bigCoinMove);
+                    }
+                    break;
+
                 default:
                     if (!attackBlocked)
                         goodTargets.Add(usualMove);
@@ -514,7 +532,8 @@ public class Board
     /// а с клетки, где стоит миссионер в обычном состоянии, нельзя атаковать сразу никому, кроме самого миссионера
     /// (для клетки-вертушки это относится только к тому же уровню, где стоит миссионер).
     /// Ход через проходную клетку (стрелку, коня, льда, крокодила) - не атака сразу,
-    /// в единственной открытой пещере герои разных команд не атакуют друг друга
+    /// в единственной открытой пещере герои разных команд не атакуют друг друга.
+    /// Для шага на пушку клетка цели - клетка приводнения, куда пушка выстреливает героя
     /// </summary>
     private bool IsAttackBlocked(
         Team ourTeam, TilePosition target, TilePosition source, bool viaPassThrough, bool isFriday, bool isMissioner)
@@ -564,7 +583,8 @@ public class Board
 
     /// <summary>
     /// Может ли Пятница зайти на клетку:
-    /// не атакует чужих пиратов (кроме миссионера) и не ходит за ромом,
+    /// не атакует чужих пиратов (кроме миссионера) и не ходит за ромом
+    /// (для пушки проверяется клетка приводнения, куда она выстреливает героя),
     /// в единственную открытую пещеру и в джунгли может зайти даже к врагам;
     /// на чужой корабль может шагнуть и погибнуть, даже если на нём стоят чужие пираты
     /// </summary>
@@ -642,8 +662,7 @@ public class Board
     public bool IsDeathMove(Team ourTeam, Pirate pirate, TilePosition to)
     {
         // пушка выстреливает героя в воду - гибель ждёт на клетке приводнения
-        if (Map[to.Position].Type == TileType.Cannon)
-            to = GetCannonFly(Map[to.Position].Direction, to.Position, MapSize);
+        to = GetLandingPosition(to);
 
         // на чужом корабле герой гибнет
         if (IsEnemyShipPosition(ourTeam, to.Position))
@@ -766,12 +785,17 @@ public class Board
         // (вынужденный ход на такую пушку или на клетку с ромом, когда других ходов нет,
         // делает любой пират в клетке)
         var targetTile = Map[move.To.Position];
+
+        // пушка выстреливает героя в клетку воды - запреты Пятницы и запреты атаки проверяем на клетке приводнения
+        var landingPosition = GetLandingPosition(move.To);
+
         bool canEnter = isMissioner
             ? IsEnemyShipPosition(ourTeam, move.To.Position) == false &&
               CanMissionerEnter(targetTile, Map[move.To], ourTeam.EnemyTeamIds) &&
               (targetTile.Type != TileType.Cannon || CanMissionerEnterByCannon(ourTeam, targetTile))
             : isFriday
-                ? move.IsShipMoving == false && CanFridayEnter(ourTeam, targetTile, Map[move.To])
+                ? move.IsShipMoving == false &&
+                  CanFridayEnter(ourTeam, Map[landingPosition.Position], Map[landingPosition])
                 : true;
 
         switch (targetTile.Type)
@@ -790,7 +814,7 @@ public class Board
             // а с клетки, где стоит обычный миссионер, нельзя атаковать сразу, кроме самого миссионера
             default:
                 return canEnter &&
-                       IsAttackBlocked(ourTeam, move.To, move.From, move.ViaPassThrough, isFriday, isMissioner) == false;
+                       IsAttackBlocked(ourTeam, landingPosition, move.From, move.ViaPassThrough, isFriday, isMissioner) == false;
         }
     }
 
@@ -892,6 +916,19 @@ public class Board
             //DirectionType.Left
             _ => new TilePosition((pos.Y == 1 || pos.Y == mapSize - 2) ? 1 : 0, pos.Y)
         };
+
+    /// <summary>
+    /// Клетка, в которой герой оказывается после шага на клетку target:
+    /// пушка выстреливает его в воду, с остальных клеток он никуда не переносится.
+    /// Запреты героя, запреты атаки и гибель для шага на пушку проверяем на клетке приводнения
+    /// </summary>
+    private TilePosition GetLandingPosition(TilePosition target)
+    {
+        var tile = Map[target.Position];
+        return tile.Type == TileType.Cannon
+            ? GetCannonFly(tile.Direction, target.Position, MapSize)
+            : target;
+    }
 
     public Position GetShipLanding(Position pos)
     {
