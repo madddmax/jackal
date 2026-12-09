@@ -279,4 +279,41 @@ public class RumBottleTests
         Assert.Equal(0, game.Board.Teams.Single().RumBottles);
         Assert.Equal(1, game.TurnNumber);
     }
+    
+    [Fact]
+    public void LighthouseOpenedRumBottles_PirateStepsOnTile_GetsBottles()
+    {
+        // Arrange - маяк в месте высадки, рядом две бутылки с ромом;
+        // наверху монета, чтобы игра не закончилась открытием всей карты
+        var map = new FixedMapGenerator(
+            new Dictionary<Position, TileParams>
+            {
+                [new Position(2, 1)] = TileParams.Lighthouse(),
+                [new Position(2, 2)] = TileParams.RumBottle(2),
+                [new Position(2, 3)] = TileParams.Coin(),
+            },
+            []);
+        var game = new TestGame(map);
+        
+        // Act - высадка с корабля на маяк, смотрим маяком бутылки и остальные клетки
+        game.SetMoveAndTurn(2, 1);
+        game.SetMoveAndTurn(2, 2);
+        game.SetMoveAndTurn(1, 2);
+        game.SetMoveAndTurn(3, 2);
+        game.SetMoveAndTurn(2, 3);
+        
+        // Assert - бутылки открыты, но остались на клетке: она ещё не использована
+        var rumTile = game.Board.Map[2, 2];
+        Assert.Equal(TileType.RumBottle, rumTile.Type);
+        Assert.Equal(2, rumTile.Code);
+        Assert.False(rumTile.Used);
+        Assert.Equal(0, game.Board.Teams.Single().RumBottles);
+        
+        // Act - обычный пират заходит на клетку с бутылками
+        game.SetMoveAndTurn(2, 2);
+        
+        // Assert - бутылки переходят к команде, клетка использована
+        Assert.Equal(2, game.Board.Teams.Single().RumBottles);
+        Assert.True(rumTile.Used);
+    }
 }

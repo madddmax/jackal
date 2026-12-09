@@ -988,6 +988,194 @@ public class FridayTests
     }
 
     [Fact]
+    public void FridaySearchesRumBottlesByLighthouse_Turn_FridayStaysAliveAndBottlesStayOnTile()
+    {
+        // Arrange - Пятница на маяке, рядом две бутылки с ромом
+        var game = CreateGameWithFridayOnLighthouse(TileParams.RumBottle(2), TileParams.Empty(), out var friday);
+
+        // Act - Пятница смотрит маяком бутылки и остальные клетки
+        ViewAllTilesByLighthouse(game, friday);
+
+        // Assert - бутылки открыты, но остались на клетке, Пятница жив
+        var rumTile = game.Board.Map[2, 2];
+        Assert.Equal(TileType.RumBottle, rumTile.Type);
+        Assert.Equal(2, rumTile.Code);
+        Assert.False(rumTile.Used);
+        Assert.Equal(0, game.Board.Teams[0].RumBottles);
+        Assert.Null(game.Board.DeadPirates);
+        Assert.Equal(new TilePosition(2, 1), friday.Position);
+        Assert.Equal(1, game.TurnNumber);
+    }
+
+    [Fact]
+    public void FridayNearBottlesOpenedByLighthouse_GetAvailableMoves_ReturnNoMoveToBottles()
+    {
+        // Arrange - бутылки с ромом открыты маяком, Пятница стоит на маяке рядом
+        var game = CreateGameWithFridayOnLighthouse(TileParams.RumBottle(2), TileParams.Empty(), out var friday);
+        ViewAllTilesByLighthouse(game, friday);
+
+        // Act
+        var fridayMoves = game.GetAvailableMoves()
+            .Where(m => m.From == friday.Position)
+            .ToList();
+
+        // Assert - на бутылки хода нет, на соседние пустые клетки есть
+        Assert.DoesNotContain(fridayMoves, m => m.To.Position == new Position(2, 2));
+        Assert.Contains(fridayMoves, m => m.To.Position == new Position(1, 2));
+        Assert.Contains(fridayMoves, m => m.To.Position == new Position(3, 2));
+    }
+
+    [Fact]
+    public void FridayOnAirplaneOpenedByLighthouse_GetAvailableMoves_ReturnNoFlightToBottles()
+    {
+        // Arrange - маяком открыты бутылки с ромом слева от места высадки и самолёт в центре карты
+        var game = CreateGameWithFridayOnLighthouse(TileParams.Airplane(), TileParams.RumBottle(2), out var friday);
+        ViewAllTilesByLighthouse(game, friday);
+
+        // Act - Пятница заходит на неиспользованный самолёт
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2), friday);
+
+        // Assert - перелёт на бутылки не предлагается,
+        // остаться на самолёте и улететь на другие клетки можно
+        var moves = game.GetAvailableMoves();
+        Assert.Contains(moves, m => m.WithAirplaneStay);
+        Assert.DoesNotContain(moves, m => m.To.Position == new Position(1, 2));
+        Assert.Contains(moves, m => m.To.Position == new Position(3, 2));
+    }
+
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(false, 2)]
+    [InlineData(true, 1)]
+    [InlineData(true, 2)]
+    public void FridayOpensPassThroughToBottlesOpenedByLighthouse_Turn_FridayDiesAndRemainingBottlesGoToTeam(
+        bool passThroughIsIce, int bottles)
+    {
+        // Arrange - Пятница на маяке, за маяком закрытая стрелка или лёд,
+        // их единственное продолжение - бутылки с ромом, открытые маяком, их ещё никто не брал
+        TileParams passThroughTile = passThroughIsIce ? TileParams.Ice() : TileParams.OneArrowUp();
+        var game = CreateGameWithFridayOnLighthouseBeforeClosedPassThrough(passThroughTile, bottles, out var friday);
+
+        // Act - Пятница открывает стрелку или лёд
+        game.SetMoveAndTurn(new TilePosition(3, 1), new TilePosition(3, 2), friday);
+
+        // Assert - Пятница не ходит за ромом и не может остановиться на стрелке или льду:
+        // его заносит на бутылки, одну бутылку он выпивает и погибает,
+        // остальные уходят в запас команды, бутылок на клетке не остаётся;
+        // гибель заканчивает ход команды сразу, без дополнительных ходов
+        Assert.NotNull(game.Board.DeadPirates);
+        Assert.Equal(PirateType.Friday, game.Board.DeadPirates.Single().Type);
+        Assert.DoesNotContain(friday, game.Board.Teams[0].Pirates);
+        Assert.Equal(bottles - 1, game.Board.Teams[0].RumBottles);
+        Assert.True(game.Board.Map[3, 3].Used);
+        Assert.Equal(2, game.TurnNumber);
+    }
+
+    [Fact]
+    public void FridayOpensRumBottlesInTwoPlayersInTeamMode_Turn_BottlesGoToBothAlliedTeams()
+    {
+        // Arrange - игра 2х2, команды 0 и 2 союзники, рядом с местом высадки две бутылки с ромом
+        var game = CreateTwoPlayersInTeamGame(5, new Dictionary<Position, TileParams>
+        {
+            [new Position(2, 2)] = TileParams.RumBottle(2),
+        });
+
+        // команда 0 высаживается на берег, Пятница присоединяется к её пирату
+        SetMoveAndTurn(game, new TilePosition(2, 0), new TilePosition(2, 1));
+        game.AddPirate(0, new TilePosition(2, 1), PirateType.Friday);
+        var friday = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Friday);
+
+        // Act - доходим до хода команды 0, Пятница открывает бутылки с ромом
+        for (var i = 0; i < 3; i++)
+        {
+            if (game.CurrentPlayer is IHumanPlayer humanPlayer)
+                humanPlayer.SetMove(0, null);
+            game.Turn();
+        }
+        Assert.Equal(0, game.CurrentTeamId);
+        SetMoveAndTurn(game, new TilePosition(2, 1), new TilePosition(2, 2), friday);
+
+        // Assert - Пятница выпил одну бутылку и погиб, вторая ушла в запас обеих команд альянса
+        Assert.NotNull(game.Board.DeadPirates);
+        Assert.Equal(PirateType.Friday, game.Board.DeadPirates.Single().Type);
+        Assert.Equal(1, game.Board.Teams[0].RumBottles);
+        Assert.Equal(1, game.Board.Teams[2].RumBottles);
+        Assert.Equal(0, game.Board.Teams[1].RumBottles);
+        Assert.Equal(0, game.Board.Teams[3].RumBottles);
+        Assert.True(game.Board.Map[2, 2].Used);
+    }
+
+    [Fact]
+    public void FridayOpensArrowToBottlesOpenedByLighthouseInTwoPlayersInTeamMode_Turn_BottlesGoToBothAlliedTeams()
+    {
+        // Arrange - игра 2х2, команды 0 и 2 союзники: маяк в месте высадки,
+        // за ним закрытая стрелка, за стрелкой две бутылки с ромом
+        var game = CreateTwoPlayersInTeamGame(7, new Dictionary<Position, TileParams>
+        {
+            [new Position(3, 1)] = TileParams.Lighthouse(),
+            [new Position(3, 2)] = TileParams.OneArrowUp(),
+            [new Position(3, 3)] = TileParams.RumBottle(2),
+        });
+
+        // команда 0 высаживается на маяк и смотрит маяком бутылки и три клетки в стороне от стрелки,
+        // Пятница присоединяется к её пирату
+        SetMoveAndTurn(game, new TilePosition(3, 0), new TilePosition(3, 1));
+        SetMoveAndTurn(game, new TilePosition(3, 1), new TilePosition(3, 3));
+        SetMoveAndTurn(game, new TilePosition(3, 1), new TilePosition(1, 2));
+        SetMoveAndTurn(game, new TilePosition(3, 1), new TilePosition(2, 1));
+        SetMoveAndTurn(game, new TilePosition(3, 1), new TilePosition(2, 2));
+        game.AddPirate(0, new TilePosition(3, 1), PirateType.Friday);
+        var friday = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Friday);
+
+        // Act - доходим до хода команды 0, Пятница открывает стрелку
+        for (var i = 0; i < 3; i++)
+        {
+            if (game.CurrentPlayer is IHumanPlayer humanPlayer)
+                humanPlayer.SetMove(0, null);
+            game.Turn();
+        }
+        Assert.Equal(0, game.CurrentTeamId);
+        SetMoveAndTurn(game, new TilePosition(3, 1), new TilePosition(3, 2), friday);
+
+        // Assert - Пятница погиб на бутылках: одну бутылку он выпил,
+        // вторая ушла в запас обеих команд альянса
+        Assert.NotNull(game.Board.DeadPirates);
+        Assert.Equal(PirateType.Friday, game.Board.DeadPirates.Single().Type);
+        Assert.Equal(1, game.Board.Teams[0].RumBottles);
+        Assert.Equal(1, game.Board.Teams[2].RumBottles);
+        Assert.True(game.Board.Map[3, 3].Used);
+    }
+
+    [Fact]
+    public void FridayOpensArrowWithRumAmongExits_Turn_RumExitNotOffered()
+    {
+        // Arrange - Пятница открывает стрелку: три её выхода ведут на закрытые клетки и назад,
+        // четвёртый - на уже открытую клетку с двумя бутылками с ромом
+        var game = CreateGameWithFriday(TileParams.FourArrowsPerpendicular(), out var friday, TileParams.RumBottle(2));
+        game.Board.OpenTile(new Position(2, 3));
+
+        // Act - Пятница открывает стрелку
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2), friday);
+
+        // Assert - выход на ром не предлагается, остальные выходы доступны
+        Assert.Equal(new TilePosition(2, 2), friday.Position);
+        var moves = game.GetAvailableMoves();
+        Assert.DoesNotContain(moves, m => m.From == friday.Position && m.To.Position == new Position(2, 3));
+        Assert.Contains(moves, m => m.From == friday.Position && m.To.Position == new Position(1, 2));
+        Assert.Contains(moves, m => m.From == friday.Position && m.To.Position == new Position(2, 1));
+        Assert.Contains(moves, m => m.From == friday.Position && m.To.Position == new Position(3, 2));
+
+        // Act - Пятница уходит другим выходом
+        game.SetMoveAndTurn(friday.Position, new TilePosition(2, 1));
+
+        // Assert - Пятница жив, бутылки остались на клетке
+        Assert.Null(game.Board.DeadPirates);
+        Assert.Equal(new TilePosition(2, 1), friday.Position);
+        Assert.Equal(0, game.Board.Teams[0].RumBottles);
+        Assert.False(game.Board.Map[2, 3].Used);
+    }
+
+    [Fact]
     public void FridayOpensQuake_DoubleTurn_FridayPlaysQuake()
     {
         // Arrange - разлом, рядом открытая бочка с ромом
@@ -1891,6 +2079,100 @@ public class FridayTests
 
         friday = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Friday);
         return game;
+    }
+
+    /// <summary>
+    /// Игра на карте 5x5 (суша - крест из пяти клеток): маяк в месте высадки,
+    /// в центре карты - клетка centerTile, слева - leftTile, наверху - монета,
+    /// чтобы игра не закончилась открытием всей карты;
+    /// Пятница высаживается с корабля на маяк, просмотры с маяка ещё не сделаны
+    /// </summary>
+    private static TestGame CreateGameWithFridayOnLighthouse(
+        TileParams centerTile, TileParams leftTile, out Pirate friday)
+    {
+        var map = new FixedMapGenerator(new Dictionary<Position, TileParams>
+        {
+            [new Position(2, 1)] = TileParams.Lighthouse(),
+            [new Position(2, 2)] = centerTile,
+            [new Position(1, 2)] = leftTile,
+            [new Position(2, 3)] = TileParams.Coin(),
+        });
+        var game = new TestGame(map);
+        game.AddOwnTeamPirate(new TilePosition(2, 0), PirateType.Friday);
+        friday = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Friday);
+
+        // высадка с корабля на маяк
+        game.SetMoveAndTurn(new TilePosition(2, 0), new TilePosition(2, 1), friday);
+        return game;
+    }
+
+    /// <summary>
+    /// Посмотреть маяком все четыре оставшиеся клетки суши, начиная с центральной
+    /// </summary>
+    private static void ViewAllTilesByLighthouse(TestGame game, Pirate pirate)
+    {
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 2), pirate);
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(1, 2), pirate);
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(3, 2), pirate);
+        game.SetMoveAndTurn(new TilePosition(2, 1), new TilePosition(2, 3), pirate);
+    }
+
+    /// <summary>
+    /// Игра на карте 7x7: Пятница на маяке в месте высадки,
+    /// за маяком закрытая стрелка или лёд passThroughTile, за ними бутылки с ромом -
+    /// их открывает маяк, стрелку или лёд он не смотрит
+    /// </summary>
+    private static TestGame CreateGameWithFridayOnLighthouseBeforeClosedPassThrough(
+        TileParams passThroughTile, int bottles, out Pirate friday)
+    {
+        var map = new FixedMapGenerator(new Dictionary<Position, TileParams>
+        {
+            [new Position(3, 1)] = TileParams.Lighthouse(),
+            [new Position(3, 2)] = passThroughTile,
+            [new Position(3, 3)] = TileParams.RumBottle(bottles),
+        });
+        var game = new TestGame(map, 7);
+        game.AddOwnTeamPirate(new TilePosition(3, 0), PirateType.Friday);
+        friday = game.Board.Teams[0].Pirates.Single(p => p.Type == PirateType.Friday);
+
+        // высадка на маяк и просмотры с него: бутылки и три клетки в стороне от стрелки или льда
+        game.SetMoveAndTurn(new TilePosition(3, 0), new TilePosition(3, 1), friday);
+        game.SetMoveAndTurn(new TilePosition(3, 1), new TilePosition(3, 3), friday);
+        game.SetMoveAndTurn(new TilePosition(3, 1), new TilePosition(1, 2), friday);
+        game.SetMoveAndTurn(new TilePosition(3, 1), new TilePosition(2, 1), friday);
+        game.SetMoveAndTurn(new TilePosition(3, 1), new TilePosition(2, 2), friday);
+        return game;
+    }
+
+    /// <summary>
+    /// Игра 2х2 (режим TwoPlayersInTeam) на карте mapSize с заданными клетками,
+    /// остальные клетки земли пустые; команды 0 и 2 - союзники, ходит команда 0
+    /// </summary>
+    private static Game CreateTwoPlayersInTeamGame(int mapSize, Dictionary<Position, TileParams> tiles)
+    {
+        IPlayer[] players =
+        [
+            new HumanPlayer(1, "HumanPlayer1"),
+            new HumanPlayer(2, "HumanPlayer2"),
+            new HumanPlayer(3, "HumanPlayer3"),
+            new HumanPlayer(4, "HumanPlayer4"),
+        ];
+        var map = new FixedMapGenerator(tiles);
+        return new Game(new GameRequest(mapSize, map, players, GameModeType.TwoPlayersInTeam, 1));
+    }
+
+    /// <summary>
+    /// Сделать ход текущей команды с клетки from на клетку to -
+    /// пиратом pirate, если он задан, иначе первым доступным пиратом
+    /// </summary>
+    private static void SetMoveAndTurn(Game game, TilePosition from, TilePosition to, Pirate? pirate = null)
+    {
+        var moves = game.GetAvailableMoves();
+        var moveNum = moves.IndexOf(moves.Single(m => m.From == from && m.To == to));
+        if (game.CurrentPlayer is IHumanPlayer humanPlayer)
+            humanPlayer.SetMove(moveNum, pirate?.Id);
+
+        game.Turn();
     }
 
     /// <summary>
