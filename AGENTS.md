@@ -27,10 +27,10 @@ Host, tests and arena all reference `Jackal.Core`; `Jackal.Core` references none
 Backend, from the repo root:
 
 - `dotnet build Jackal.sln`
-- `dotnet test Jackal.Tests2/Jackal.Tests2.csproj` — baseline: 332 passed, 0 skipped
+- `dotnet test Jackal.Tests2/Jackal.Tests2.csproj` — baseline: 351 passed, 0 skipped
 - `dotnet test Jackal.Tests2/Jackal.Tests2.csproj --filter "FullyQualifiedName~CannonTests"` — one test class
 - `dotnet run --project JackalWebHost2` — API on http://localhost:5130 with Swagger at `/swagger`; add `--launch-profile WebApiTest` to use local PostgreSQL instead of in-memory storage
-- `dotnet run --project Jackal.BotArena` — bot benchmark
+- `dotnet run --project Jackal.BotArena` — bot benchmark. Optional arguments `[bot1] [bot2] [games] [threads]`, e.g. `dotnet run --project Jackal.BotArena -- medium easy 500 4`; without them `veryeasy` plays `easy`. Known bot names: `veryeasy`, `easy`, `medium`. Every map is played twice with the bots swapping places; the output includes each bot's average and maximum move time
 - `docker build -f JackalWebHost2/Dockerfile .` — the build context must be the repo root
 
 Frontend, from `Front/`:
@@ -76,7 +76,8 @@ Flow: `Controllers/V1/*` (REST under `/api/v1/…`, mostly POST with `[FromBody]
 - **Coordinates are Cartesian, not screen coordinates.** `Position(X, Y)` (`Domain/Position.cs`; `Map[x, y]`) has its origin `(0, 0)` in the **bottom-left** corner of the map as the browser draws it: `X` grows to the right, `Y` grows upwards, so `DirectionType.Up` is `+Y` (`ArrowsCodesHelper.GetExitDeltas`, `Board.GetCannonFly`). The board is not rotated per player: the 1st team's ship `((mapSize - 1) / 2, 0)` is at the bottom; with two players the 2nd team's is at the top, with four the 2nd, 3rd and 4th are on the left, top and right (`Domain/TeamsFactory.cs`).
 - Tile rules are spread over `Board.cs` (which moves are available), `Actions/*.cs` (what a move does) and `Domain/`. A new tile type usually touches the `TileType` enum, `TileParams`, the packs that should contain it, those rule files, the `TileType` → name `switch` in `DrawService.DrawTileBackground` (`JackalWebHost2/Services/DrawService.cs`), a `TileTests/<Type>Tests.cs` file and one image per image pack in `Front/public/fields*/`. The name from that `switch` is the image file name.
 - On every turn `GameService` serializes the whole `Board` to typed JSON (`JsonHelper.SerializeWithType`, `$type` names) and deserializes it to diff against. New domain state has to survive that round-trip; `JsonHelperTests` covers the existing types.
-- Bots live here: `VeryEasyPlayer` is `robot`, `EasyPlayer` is `robot2`. Use `Jackal.BotArena` to rate a new bot against them.
+- Bots live here: `VeryEasyPlayer` is `robot`, `EasyPlayer` is `robot2`, `MediumPlayer` is not wired into the host yet. Use `Jackal.BotArena` to rate a new bot against them.
+- `MediumPlayer` scores every offered move by how it changes a per-pirate "potential" (best coin or unexplored cell, discounted by real path length) plus one-off gains and risks, and picks the best. Its helpers are in `Players/Medium/`: `TurnAnalysis` (one per move: threat cells, route graphs, coin and exploration fields), `RouteGraph` (reverse-edge Dijkstra over open tiles, built once for walking and once for carrying a coin), `MoveScorer` and the `ScoreWeights` constants. It never reads hidden tiles, only `TileType.Unknown`, and nothing in it mutates the game. When the tile rules change, the graph in `RouteGraph.AddStepEdges`/`AddLandingEdges` has to be kept in step with `Board.GetAllAvailableMoves`; `MediumPlayerTests` in `Jackal.Tests2` covers the behaviours that were fixed by hand (big coins, holes, cannon landing, respawn, rum).
 - Rule tests are built on the `TestGame` wrapper: one human team takes every turn, enemies are static pieces added with `AddEnemyTeamAndPirate`, and moves are made with `SetMoveAndTurn`.
 
 ## Frontend (`Front/`)
