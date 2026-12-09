@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -11,90 +13,124 @@ using Jackal.Core.Players;
 namespace Jackal.BotArena;
 
 /// <summary>
-/// Консольное приложение для оценки силы игроков ботов
+/// Консольное приложение для оценки силы игроков ботов.
+/// Аргументы командной строки: [бот1] [бот2] [число игр] [число потоков], например: medium easy 500 4.
+/// Боты: veryeasy, easy и medium. Без аргументов играют veryeasy и easy.
+/// Каждая карта играется дважды - боты меняются местами.
 /// </summary>
 internal static class Program
 {
     /// <summary>
-    /// Количество запускаемых игр
+    /// Количество запускаемых игр по умолчанию
     /// </summary>
-    private const int ArenaGamesCount = 500;
+    private const int DefaultGamesCount = 500;
 
     /// <summary>
     /// Размер карты
     /// </summary>
     private const int MapSize = 11;
-    
+
     /// <summary>
-    /// Комбинации игроков ботов и их позиций (зависит от порядка)
+    /// Число потоков по умолчанию: при большем числе время хода искажается спором за процессор
     /// </summary>
-    private static readonly IPlayer[][] CombinationOfPlayers =
-    [
-        [
-            new VeryEasyPlayer(),
-            new EasyPlayer()
-        ],
-        [
-            new EasyPlayer(),
-            new VeryEasyPlayer()
-        ]
-    ];
-    
+    private const int DefaultThreads = 2;
+
+    /// <summary>
+    /// Игроки боты, доступные для арены: имя в командной строке - маленькими буквами.
+    /// У ботов с замером времени свои имена: имя игрока команда берёт у типа,
+    /// и по несовпадению имён бот узнаёт, что ходит за соперника (хи-хи трава)
+    /// </summary>
+    private static readonly Dictionary<string, Func<IPlayer>> Bots = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["veryeasy"] = () => new TimedVeryEasyPlayer(new VeryEasyPlayer()),
+        ["easy"] = () => new TimedEasyPlayer(new EasyPlayer()),
+        ["medium"] = () => new TimedMediumPlayer(new MediumPlayer()),
+    };
+
     /// <summary>
     /// Статистика по каждому игроку боту
     /// </summary>
     private static readonly ConcurrentDictionary<string, GamePlayerStat> BotStat = new();
 
     /// <summary>
+    /// Время выбора хода по каждому игроку боту
+    /// </summary>
+    private static readonly ConcurrentDictionary<string, MoveTiming> BotTiming = new();
+
+    /// <summary>
+    /// Общее количество игр
+    /// </summary>
+    private static int _games;
+
+    /// <summary>
     /// Общее количество ходов
     /// </summary>
     private static long _totalTurns;
-    
-    private static void Main()
-    {
-        int gameNumber = 0;
 
+    private static void Main(string[] args)
+    {
+        string firstBot = args.Length > 0 ? args[0] : "veryeasy";
+        string secondBot = args.Length > 1 ? args[1] : "easy";
+        int gamesCount = args.Length > 2 && int.TryParse(args[2], out int games) && games > 0
+            ? games
+            : DefaultGamesCount;
+        int threads = args.Length > 3 && int.TryParse(args[3], out int count) && count > 0
+            ? count
+            : DefaultThreads;
+
+        if (Bots.ContainsKey(firstBot) == false || Bots.ContainsKey(secondBot) == false)
+        {
+            Console.WriteLine($"Unknown bot name. Known bots: {string.Join(", ", Bots.Keys)}");
+            Console.WriteLine("Usage: Jackal.BotArena [bot1] [bot2] [games] [threads]");
+            return;
+        }
+
+        Console.WriteLine(
+            $"Players: {firstBot} vs {secondBot} | Games = {gamesCount} | Threads = {threads}"
+        );
+
+        var parallelOptions = new ParallelOptions { MaxDegreeOfParallelism = threads };
         var timeElapsed = StopwatchMeter.GetElapsed(() =>
         {
-            for (int index = 1; gameNumber < ArenaGamesCount; index++)
+            Parallel.For(0, gamesCount / 2, parallelOptions, mapIndex =>
             {
-                var mapId = index;
-                
-                Parallel.ForEach(CombinationOfPlayers, (players, state) =>
-                {
-                    var randomMap = new RandomMapGenerator(mapId, MapSize, TilesPackFactory.Extended);
-                    var gameRequest = new GameRequest(MapSize, randomMap, players);
-                    var game = new Game(gameRequest);
-
-                    while (game.IsGameOver == false)
-                    {
-                        game.Turn();
-                        Interlocked.Increment(ref _totalTurns);
-                    }
-
-                    CalcStat(game);
-
-                    gameNumber++;
-                    if (gameNumber == ArenaGamesCount)
-                    {
-                        state.Break();
-                    }
-                });
-            }
+                // каждая карта играется дважды: боты меняются местами
+                PlayGame(mapIndex + 1, firstBot, secondBot);
+                PlayGame(mapIndex + 1, secondBot, firstBot);
+                Interlocked.Add(ref _games, 2);
+            });
         });
 
-        ShowStat(gameNumber, timeElapsed);
+        ShowStat(_games, timeElapsed);
     }
 
-    private static void CalcStat(Game game)
+    private static void PlayGame(int mapId, string firstBot, string secondBot)
+    {
+        // на каждую игру свои боты: один и тот же бот не приспособлен ходить в нескольких играх сразу
+        IPlayer[] players = [Bots[firstBot](), Bots[secondBot]()];
+        var randomMap = new RandomMapGenerator(mapId, MapSize, TilesPackFactory.Extended);
+        var gameRequest = new GameRequest(MapSize, randomMap, players);
+        var game = new Game(gameRequest);
+
+        while (game.IsGameOver == false)
+        {
+            game.Turn();
+            Interlocked.Increment(ref _totalTurns);
+        }
+
+        CalcStat(game, players);
+    }
+
+    private static void CalcStat(Game game, IPlayer[] players)
     {
         var maxCoins = game.Board.Teams.Max(x => x.Coins);
         foreach (var team in game.Board.Teams)
         {
-            if (!BotStat.TryGetValue(team.PlayerName, out var stat))
+            string botName = players[team.Id].GetType().Name;
+            if (!BotStat.TryGetValue(botName, out var stat))
             {
-                stat = new GamePlayerStat { PlayerName = team.PlayerName };
-                BotStat.TryAdd(team.PlayerName, stat);
+                stat = new GamePlayerStat { PlayerName = botName };
+                BotStat.TryAdd(botName, stat);
             }
             stat.TotalWin += team.Coins == maxCoins ? 1 : 0;
             stat.TotalLose += team.Coins != maxCoins ? 1 : 0;
@@ -106,16 +142,72 @@ internal static class Program
     {
         Console.WriteLine($"Arena games count = {gamesCount} | Total turns {_totalTurns} | Time elapsed {timeElapsed}");
         var orderedBotStat = BotStat.OrderByDescending(p => p.Value.WinPercent);
-        foreach (var (_, gamePlayerStat) in orderedBotStat)
+        foreach (var (botName, gamePlayerStat) in orderedBotStat)
         {
+            var timing = BotTiming.TryGetValue(botName, out var moveTiming) ? moveTiming : new MoveTiming();
             Console.WriteLine(
                 $"Player name = {gamePlayerStat.PlayerName} | " +
                 $"Win percent = {gamePlayerStat.WinPercent:F}% | " +
                 $"Total win = {gamePlayerStat.TotalWin} | " +
                 $"Total lose = {gamePlayerStat.TotalLose} | " +
                 $"Average coins = {gamePlayerStat.AverageCoins:F} | " +
-                $"Total coins = {gamePlayerStat.TotalCoins}"
+                $"Total coins = {gamePlayerStat.TotalCoins} | " +
+                $"Average move time = {timing.AverageMs:F} ms | " +
+                $"Max move time = {timing.MaxMs:F} ms"
             );
+        }
+    }
+
+    /// <summary>
+    /// Игрок бот с замером времени выбора хода
+    /// </summary>
+    private class TimedPlayer(IPlayer player) : IPlayer
+    {
+        public void OnNewGame()
+        {
+            player.OnNewGame();
+        }
+
+        public (int moveNum, Guid? pirateId) OnMove(GameState gameState)
+        {
+            long started = Stopwatch.GetTimestamp();
+            var move = player.OnMove(gameState);
+            var timing = BotTiming.GetOrAdd(GetType().Name, _ => new MoveTiming());
+            timing.Add(Stopwatch.GetTimestamp() - started);
+            return move;
+        }
+    }
+
+    private sealed class TimedVeryEasyPlayer(IPlayer player) : TimedPlayer(player);
+
+    private sealed class TimedEasyPlayer(IPlayer player) : TimedPlayer(player);
+
+    private sealed class TimedMediumPlayer(IPlayer player) : TimedPlayer(player);
+
+    /// <summary>
+    /// Суммарное и максимальное время выбора хода
+    /// </summary>
+    private sealed class MoveTiming
+    {
+        private long _totalTicks;
+        private long _maxTicks;
+        private int _moves;
+
+        public double AverageMs => _moves == 0 ? 0 : (double)_totalTicks / _moves / Stopwatch.Frequency * 1000;
+
+        public double MaxMs => (double)_maxTicks / Stopwatch.Frequency * 1000;
+
+        public void Add(long ticks)
+        {
+            Interlocked.Add(ref _totalTicks, ticks);
+            Interlocked.Increment(ref _moves);
+
+            // максимум обновляем без блокировки: сравнения и обмена достаточно
+            long maxTicks;
+            do
+            {
+                maxTicks = Interlocked.Read(ref _maxTicks);
+            } while (ticks > maxTicks && Interlocked.CompareExchange(ref _maxTicks, ticks, maxTicks) != maxTicks);
         }
     }
 }
