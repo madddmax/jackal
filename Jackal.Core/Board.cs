@@ -95,6 +95,12 @@ public class Board
                                   !subTurn.AirplaneFlying &&
                                   sourceTile.Type is TileType.Arrow or TileType.Ice;
 
+        // конь открыт только что: прыжки с него в воду и на чужой корабль -
+        // вынужденные ходы, они доступны, только если нет безопасного прыжка (см. конец метода)
+        bool horseJustOpened = source == task.Source &&
+                               sourceTile.Type == TileType.Horse &&
+                               subTurn.TileJustOpened;
+
         if (sourceTile.Type is TileType.Arrow or TileType.Horse or TileType.Ice or TileType.Crocodile)
         {
             var prevMoveDelta = sourceTile.Type == TileType.Ice
@@ -170,8 +176,9 @@ public class Board
                 continue;
 
             // стрелка или лёд, только что открытые, могут занести миссионера на клетку с ромом -
-            // тогда ром достаётся ему случайно
-            bool missionerForcedOntoRum = isMissioner && forcedContinuation && IsRumTile(newPositionTile);
+            // тогда ром достаётся ему случайно; с только что открытого коня на ром он тоже может только упасть
+            bool missionerForcedOntoRum = isMissioner && (forcedContinuation || horseJustOpened) &&
+                                          IsRumTile(newPositionTile);
 
             // миссионер в обычном состоянии не атакует, не ходит за ромом
             // и не выбирает ход на чужой корабль
@@ -182,7 +189,8 @@ public class Board
                 continue;
 
             // миссионер в обычном состоянии не выбирает ход на пушку, которая перенесёт его на соперника,
-            // и на клетку с ромом, даже если его туда заносит только что открытая стрелка или лёд:
+            // и на клетку с ромом, даже если его туда заносит только что открытая стрелка или лёд
+            // или он сам стоит на только что открытом коне:
             // ходы откладываем, они доступны только если другого хода нет
             if (isMissioner &&
                 (missionerForcedOntoRum ||
@@ -231,9 +239,10 @@ public class Board
                         if (!attackBlocked)
                             goodTargets.Add(usualMove);
                     }
-                    else if (sourceTile.Type is TileType.Arrow or TileType.Cannon)
+                    else if ((sourceTile.Type is TileType.Arrow or TileType.Cannon) || horseJustOpened)
                     {
-                        // ныряем с земли в воду по стрелке или пушке;
+                        // ныряем с земли в воду по стрелке или пушке,
+                        // с только что открытого коня нырок - вынужденный ход, он откладывается до конца генерации;
                         // обычного миссионера в воде атаковать нельзя - с монетой тоже
                         if (!attackBlocked)
                         {
@@ -324,12 +333,32 @@ public class Board
             }
         }
 
-        // другого доступного хода нет - разрешаем отложенные ходы:
-        // принудительный нырок со льда в воду и вынужденный ход миссионера на пушку или на клетку с ромом
-        if (source == task.Source && goodTargets.Count == 0)
+        if (source == task.Source)
         {
-            goodTargets.AddRange(task.ForcedWaterDives);
-            goodTargets.AddRange(task.ForcedMissionerMoves);
+            // с только что открытого коня любой ход в воду - прыжком или по открытой стрелке со следующей клетки -
+            // вынужденный нырок: он доступен, только если нет безопасного прыжка на землю или на свой корабль
+            if (horseJustOpened)
+            {
+                List<AvailableMove> waterLandings = goodTargets
+                    .Where(x => Map[x.To.Position].Type == TileType.Water && !allyShips.Contains(x.To.Position))
+                    .ToList();
+                goodTargets.RemoveAll(waterLandings.Contains);
+                task.ForcedWaterDives.InsertRange(0, waterLandings);
+            }
+
+            // другого доступного хода нет - разрешаем отложенные ходы:
+            // принудительный нырок со льда или с коня в воду
+            // и вынужденный ход миссионера на пушку или на клетку с ромом
+            if (goodTargets.Count == 0)
+            {
+                goodTargets.AddRange(task.ForcedWaterDives);
+
+                // с только что открытого коня миссионер попадает на ром, только если нырнуть некуда
+                if (goodTargets.Count == 0 || horseJustOpened == false)
+                {
+                    goodTargets.AddRange(task.ForcedMissionerMoves);
+                }
+            }
         }
 
         return goodTargets;
@@ -377,11 +406,10 @@ public class Board
                 }
                 break;
             case TileType.Horse:
+                // какие прыжки в воду доступны, решает GetAllAvailableMoves:
+                // на корабль - всегда, нырок - только с только что открытого коня
                 rez = GetHorseDeltas(source.Position)
                     .Where(IsValidMapPosition)
-                    .Where(x =>
-                        Map[x].Type != TileType.Water || Teams.Select(t => t.ShipPosition).Contains(x)
-                    )
                     .Select(IncomeTilePosition);
                 break;
             case TileType.Arrow:
@@ -548,7 +576,8 @@ public class Board
     /// <summary>
     /// Может ли миссионер в обычном состоянии зайти на клетку:
     /// не атакует чужих пиратов (кроме Пятницы) и не ходит за ромом
-    /// (клетка с ромом, на которую его заносит только что открытая стрелка или лёд, -
+    /// (клетка с ромом, на которую его заносит только что открытая стрелка или лёд
+    /// и на которую он попадает с только что открытого коня, -
     /// не его выбор, такой ход откладывается, см. GetAllAvailableMoves),
     /// в единственную открытую пещеру и в джунгли может зайти даже к врагам
     /// </summary>
