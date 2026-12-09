@@ -195,6 +195,7 @@ export const gameSlice = createSlice({
                         it.photo = newGirl.photo;
                         it.photoId = newGirl.photoId;
                         it.name = newGirl.name;
+                        it.sized = newGirl.sized;
                         it.description = newGirl.description;
                         it.backgroundColor = team.backColor;
                     });
@@ -504,6 +505,7 @@ export const gameSlice = createSlice({
                         photo: newGirl.photo,
                         photoId: newGirl.photoId,
                         name: newGirl.name,
+                        sized: newGirl.sized,
                         description: newGirl.description,
                         type: it.type,
                         isFallen: it.isFallen,
@@ -759,8 +761,7 @@ export const gameSlice = createSlice({
             return curScores?.rumBottles ?? 0;
         },
         getBuyTileForCoin: (state): boolean => state.buyTileForCoin,
-        getBuyTileMovesAvailable: (state): boolean =>
-            !!state.stat?.isCurrentUsersMove && state.lastMoves.some((move) => move.withBuyTile),
+        getBuyTileMovesAvailable: (): boolean => true,
         getTeamCoins: (state): number => {
             const curTeam = gameSlice.getSelectors().getCurrentPlayerTeam(state);
             const curScores = state.teamScores?.find((it) => it.teamId === curTeam?.id);

@@ -16,6 +16,7 @@ interface GamePirateInitiation {
     type: string;
     photoId: number;
     name?: string;
+    sized?: boolean;
     description?: string;
 }
 

@@ -14,6 +14,7 @@ import {
     getIncludeMovesWithRum,
     getPirateAutoChange,
     getRumBottles,
+    getTeamCoins,
     getUserSettings,
     refreshMap,
     refreshTeamColors,
@@ -39,6 +40,7 @@ function LeftSidebar() {
     const buyTileForCoin = useSelector(getBuyTileForCoin);
     const buyTileMovesAvailable = useSelector(getBuyTileMovesAvailable);
     const userSettings = useSelector(getUserSettings);
+    const teamCoins = useSelector(getTeamCoins);
 
     const [isOpenSettings, setIsOpenSettings] = useState<boolean>(false);
     const [gameSpeed, setGameSpeed] = useState<number>(userSettings.gameSpeed || 0);
@@ -125,7 +127,12 @@ function LeftSidebar() {
             {currentPlayerPirates &&
                 currentPlayerPirates.map((girl, index) => (
                     <Fragment key={`pirate_${index}`}>
-                        <PirateIcon pirate={girl} onClick={onClick(girl)} onCoinClick={onCoinClick(girl)}>
+                        <PirateIcon
+                            pirate={girl}
+                            teamCoins={teamCoins}
+                            onClick={onClick(girl)}
+                            onCoinClick={onCoinClick(girl)}
+                        >
                             <>
                                 {girl.name && (
                                     <div className="photo-name">
