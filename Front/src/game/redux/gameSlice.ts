@@ -759,8 +759,7 @@ export const gameSlice = createSlice({
             return curScores?.rumBottles ?? 0;
         },
         getBuyTileForCoin: (state): boolean => state.buyTileForCoin,
-        getBuyTileMovesAvailable: (state): boolean =>
-            !!state.stat?.isCurrentUsersMove && state.lastMoves.some((move) => move.withBuyTile),
+        getBuyTileMovesAvailable: (): boolean => true,
         getTeamCoins: (state): number => {
             const curTeam = gameSlice.getSelectors().getCurrentPlayerTeam(state);
             const curScores = state.teamScores?.find((it) => it.teamId === curTeam?.id);
