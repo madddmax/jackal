@@ -169,9 +169,10 @@ public class Board
             // проверяем, что на этой клетке
             var newPositionTile = Map[newPosition.Position];
 
-            // Пятница не атакует, не ходит за ромом и не управляет кораблём
+            // Пятница не атакует, не ходит за ромом и не управляет кораблём,
+            // а на чужой корабль может шагнуть и погибнуть
             if (isFriday &&
-                (!CanFridayEnter(newPositionTile, Map[newPosition], ourTeam.EnemyTeamIds) ||
+                (!CanFridayEnter(ourTeam, newPositionTile, Map[newPosition]) ||
                  isShipMoving))
                 continue;
 
@@ -564,13 +565,15 @@ public class Board
     /// <summary>
     /// Может ли Пятница зайти на клетку:
     /// не атакует чужих пиратов (кроме миссионера) и не ходит за ромом,
-    /// в единственную открытую пещеру и в джунгли может зайти даже к врагам
+    /// в единственную открытую пещеру и в джунгли может зайти даже к врагам;
+    /// на чужой корабль может шагнуть и погибнуть, даже если на нём стоят чужие пираты
     /// </summary>
-    private bool CanFridayEnter(Tile tile, TileLevel level, int[] enemyTeamIds) =>
+    private bool CanFridayEnter(Team ourTeam, Tile tile, TileLevel level) =>
+        IsEnemyShipPosition(ourTeam, tile.Position) ||
         IsSingleOpenHole(tile.Position) ||
         tile.Type == TileType.Jungle ||
         (!IsRumTile(tile) &&
-         (level.HasNoEnemy(enemyTeamIds) ||
+         (level.HasNoEnemy(ourTeam.EnemyTeamIds) ||
           level.Pirates.Any(p => p is { Type: PirateType.Missioner, IsFallen: false })));
 
     /// <summary>
@@ -768,7 +771,7 @@ public class Board
               CanMissionerEnter(targetTile, Map[move.To], ourTeam.EnemyTeamIds) &&
               (targetTile.Type != TileType.Cannon || CanMissionerEnterByCannon(ourTeam, targetTile))
             : isFriday
-                ? move.IsShipMoving == false && CanFridayEnter(targetTile, Map[move.To], ourTeam.EnemyTeamIds)
+                ? move.IsShipMoving == false && CanFridayEnter(ourTeam, targetTile, Map[move.To])
                 : true;
 
         switch (targetTile.Type)

@@ -124,6 +124,139 @@ public class DeathMoveTests
     }
 
     [Fact]
+    public void FridayStepsOnOccupiedEnemyShipByArrow_IsDeathMoveAndDies()
+    {
+        // Arrange - Пятница рядом со стрелками, одна из них ведёт на чужой корабль,
+        // на корабле стоит враг
+        var game = Start(new Dictionary<Position, TileParams>
+        {
+            [new Position(2, 3)] = TileParams.FourArrowsPerpendicular(),
+        });
+        game.Board.OpenTile(new Position(2, 2));
+        game.Board.OpenTile(new Position(2, 3));
+        game.AddEnemyTeamAndPirate(new TilePosition(2, 4));
+        game.AddOwnTeamPirate(new TilePosition(2, 2), PirateType.Friday);
+        var friday = PirateOf(game, OwnTeamId, PirateType.Friday);
+        var enemy = PirateOf(game, EnemyTeamId, PirateType.Usual);
+
+        var moves = game.GetAvailableMoves();
+        var shipMove = MoveTo(moves, friday.Position, 2, 4);
+
+        // Assert - шаг по стрелке на занятый чужой корабль доступен Пятнице и гибелен для него,
+        // остальные ходы Пятницы - в пустую воду и на закрытые клетки - нет
+        Assert.Equal([friday], game.Board.GetMoveActors(OwnTeamId, shipMove));
+        Assert.True(IsDeath(game.Board, OwnTeamId, shipMove, friday));
+        Assert.All(
+            moves.Where(m => m.From == friday.Position && m != shipMove),
+            m => Assert.False(IsDeath(game.Board, OwnTeamId, m, friday)));
+
+        // Act
+        game.Turn(moves.IndexOf(shipMove), friday.Id);
+
+        // Assert - Пятница погиб на чужом корабле, враг на корабле не тронут
+        Assert.Equal([friday], game.Board.DeadPirates);
+        Assert.Equal(new TilePosition(2, 4), enemy.Position);
+        Assert.Contains(enemy, game.Board.Teams[EnemyTeamId].Pirates);
+    }
+
+    [Fact]
+    public void FridaySwimsToOccupiedEnemyShip_IsDeathMoveAndDies()
+    {
+        // Arrange - Пятница нашей команды плывёт рядом с чужим кораблём,
+        // на корабле стоит Пятница противника
+        var game = Start([]);
+        game.AddEnemyTeamAndPirate(new TilePosition(2, 4), type: PirateType.Friday);
+        game.AddOwnTeamPirate(new TilePosition(3, 4), PirateType.Friday);
+        var friday = PirateOf(game, OwnTeamId, PirateType.Friday);
+        var enemyFriday = PirateOf(game, EnemyTeamId, PirateType.Friday);
+
+        var moves = game.GetAvailableMoves();
+        var shipMove = MoveTo(moves, friday.Position, 2, 4);
+
+        // Assert - заплыв на занятый чужой корабль доступен Пятнице и гибелен для него,
+        // заплывы в пустую воду - нет
+        Assert.Equal([friday], game.Board.GetMoveActors(OwnTeamId, shipMove));
+        Assert.True(IsDeath(game.Board, OwnTeamId, shipMove, friday));
+        Assert.All(
+            moves.Where(m => m.From == friday.Position && m != shipMove),
+            m => Assert.False(IsDeath(game.Board, OwnTeamId, m, friday)));
+
+        // Act
+        game.Turn(moves.IndexOf(shipMove), friday.Id);
+
+        // Assert - наш Пятница погиб на чужом корабле,
+        // Пятница противника остался в своей команде - его не переманили
+        Assert.Equal([friday], game.Board.DeadPirates);
+        Assert.Equal(EnemyTeamId, enemyFriday.TeamId);
+        Assert.Equal(new TilePosition(2, 4), enemyFriday.Position);
+        Assert.Contains(enemyFriday, game.Board.Teams[EnemyTeamId].Pirates);
+    }
+
+    [Fact]
+    public void CannonFiresFridayOnOccupiedEnemyShip_Turn_FridayDies()
+    {
+        // Arrange - открытая пушка в месте высадки стреляет в чужой корабль, на корабле стоит враг
+        var game = new TestGame(new FixedMapGenerator(new Dictionary<Position, TileParams>
+        {
+            [new Position(2, 1)] = TileParams.Cannon(DirectionType.Up),
+        }, []));
+        game.Board.OpenTile(new Position(2, 1));
+        game.AddEnemyTeamAndPirate(new TilePosition(2, 4));
+        game.AddOwnTeamPirate(new TilePosition(2, 0), PirateType.Friday);
+        var friday = PirateOf(game, OwnTeamId, PirateType.Friday);
+        var enemy = PirateOf(game, EnemyTeamId, PirateType.Usual);
+
+        var moves = game.GetAvailableMoves();
+        var move = MoveTo(moves, friday.Position, 2, 1);
+
+        // Assert - шаг на пушку гибельный: пушка выстреливает на чужой корабль
+        Assert.True(IsDeath(game.Board, OwnTeamId, move, friday));
+
+        // Act
+        game.Turn(moves.IndexOf(move), friday.Id);
+
+        // Assert - Пятница погиб на чужом корабле, обычный пират команды и враг живы
+        Assert.Equal([friday], game.Board.DeadPirates);
+        Assert.True(IsAlive(game, PirateOf(game, OwnTeamId, PirateType.Usual)));
+        Assert.Equal(new TilePosition(2, 4), enemy.Position);
+    }
+
+    [Fact]
+    public void FridayOpensArrowToOccupiedEnemyShip_OnlyStepIsDeathMoveAndDies()
+    {
+        // Arrange - за закрытой стрелкой вверх чужой корабль, на корабле стоит враг
+        var game = Start(new Dictionary<Position, TileParams>
+        {
+            [new Position(2, 3)] = TileParams.OneArrowUp(),
+        });
+        game.Board.OpenTile(new Position(2, 2));
+        game.AddEnemyTeamAndPirate(new TilePosition(2, 4));
+        game.AddOwnTeamPirate(new TilePosition(2, 2), PirateType.Friday);
+        var friday = PirateOf(game, OwnTeamId, PirateType.Friday);
+        var enemy = PirateOf(game, EnemyTeamId, PirateType.Usual);
+
+        // Act - Пятница открывает стрелку
+        game.SetMoveAndTurn(new TilePosition(2, 2), new TilePosition(2, 3));
+
+        // Assert - продолжить стрелку можно только шагом на корабль, он гибельный,
+        // Пятница ещё жив на клетке стрелки
+        var shipMove = Assert.Single(game.GetAvailableMoves());
+        Assert.Equal(new TilePosition(2, 3), shipMove.From);
+        Assert.Equal(new TilePosition(2, 4), shipMove.To);
+        Assert.True(IsDeath(game.Board, OwnTeamId, shipMove, friday));
+        Assert.True(IsAlive(game, friday));
+        Assert.Null(game.Board.DeadPirates);
+
+        // Act - шаг на чужой корабль
+        game.Turn(0, friday.Id);
+
+        // Assert - Пятница погиб на чужом корабле, враг на корабле не тронут
+        Assert.Equal([friday], game.Board.DeadPirates);
+        Assert.Equal(new TilePosition(2, 4), enemy.Position);
+        Assert.Contains(enemy, game.Board.Teams[EnemyTeamId].Pirates);
+    }
+
+    [Fact]
     public void PirateNearAllyShip_InTwoPlayersInTeamMode_ShipIsNotDeathMove()
     {
         // Arrange - игра 2х2, команды 0 и 2 союзники
