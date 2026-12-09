@@ -89,8 +89,8 @@ public class GameService : IGameService
                 PlayerType.Human => userPlayer != null 
                     ? new HumanPlayer(userPlayer.Id, userPlayer.Login) 
                     : throw new PlayerNotFoundException(),
-                PlayerType.Robot => new VeryEasyPlayer(),
-                PlayerType.Robot2 => new EasyPlayer(),
+                PlayerType.Robot => new EasyPlayer(),
+                PlayerType.Robot2 => new MediumPlayer(),
                 _ => throw new PlayerNotFoundException()
             };
         }
