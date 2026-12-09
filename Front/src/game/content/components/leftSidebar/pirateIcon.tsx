@@ -5,12 +5,15 @@ import './pirateIcon.less';
 
 interface PirateProps {
     pirate: GamePirate;
+    teamCoins: number;
     onClick: () => void;
     onCoinClick: () => void;
     children: React.ReactElement;
 }
 
-const PirateIcon = ({ pirate, onClick, onCoinClick, children }: PirateProps) => {
+const calcDivHeight = (coins: number): number => (coins * 3 >= 50 ? 50 : coins * 3);
+
+const PirateIcon = ({ pirate, teamCoins, onClick, onCoinClick, children }: PirateProps) => {
     const isDisabled = pirate.isDrunk || pirate.isInTrap || pirate.isInHole;
     let coinImg = '/pictures/ruble.png';
     if (pirate.isDrunk) coinImg = '/pictures/rum.png';
@@ -20,13 +23,14 @@ const PirateIcon = ({ pirate, onClick, onCoinClick, children }: PirateProps) => 
         <div className="photo-position">
             <Image
                 src={`/pictures/${pirate.photo}`}
-                roundedCircle
                 className={cn('photo', {
                     'photo-active': pirate.isActive || false,
                 })}
                 style={{
                     filter: isDisabled ? 'grayscale(100%)' : undefined,
                     cursor: isDisabled ? 'default' : 'pointer',
+                    height: pirate.sized ? `${100 + calcDivHeight(teamCoins)}px` : undefined,
+                    transition: 'height 0.3s ease',
                 }}
                 onClick={onClick}
             />
