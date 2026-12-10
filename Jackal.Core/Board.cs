@@ -172,12 +172,25 @@ public class Board
             // пушка выстреливает героя в клетку воды - запреты героя и запреты атаки для неё проверяем на клетке приводнения
             var landingPosition = GetLandingPosition(newPosition);
 
+            // стрелка или лёд, только что открытые, могут занести Пятницу на клетку с ромом:
+            // такого хода он не выбирает, но если другого продолжения нет, его заносит туда
+            bool fridayForcedOntoRum = isFriday && forcedContinuation &&
+                                       IsRumTile(newPositionTile);
+
             // Пятница не атакует, не ходит за ромом и не управляет кораблём,
             // а на чужой корабль может шагнуть и погибнуть
-            if (isFriday &&
+            if (isFriday && !fridayForcedOntoRum &&
                 (!CanFridayEnter(ourTeam, Map[landingPosition.Position], Map[landingPosition]) ||
                  isShipMoving))
                 continue;
+
+            // этот ход игроку не показываем: если другого продолжения хода нет,
+            // Пятницу заносит на ром - там он выпивает бутылку и гибнет (см. MovingAction)
+            if (fridayForcedOntoRum)
+            {
+                task.ForcedFridayRumMoves.Add(usualMove);
+                continue;
+            }
 
             // стрелка или лёд, только что открытые, могут занести миссионера на клетку с ромом -
             // тогда ром достаётся ему случайно; с только что открытого коня на ром он тоже может только упасть
@@ -285,6 +298,16 @@ public class Board
                     }
                     break;
                     
+                // перелет с неиспользованного самолета на открытый лёд: по правилам полет продолжается,
+                // с клетки льда можно улететь куда угодно; все клетки острова доступны и прямым перелетом,
+                // поэтому добавляем только возврат на клетку самолета - самолет израсходован, а пират остался на месте
+                case TileType.Ice when source == task.Source &&
+                                     sourceTile is { Type: TileType.Airplane, Used: false }:
+                    goodTargets.Add(
+                        AvailableMoveFactory.UsualMove(task.Source, task.Source, source, viaPassThrough: true)
+                    );
+                    break;
+
                 case TileType.Ice:
                 case TileType.Horse:
                 case TileType.Arrow:
@@ -586,7 +609,9 @@ public class Board
     /// не атакует чужих пиратов (кроме миссионера) и не ходит за ромом
     /// (для пушки проверяется клетка приводнения, куда она выстреливает героя),
     /// в единственную открытую пещеру и в джунгли может зайти даже к врагам;
-    /// на чужой корабль может шагнуть и погибнуть, даже если на нём стоят чужие пираты
+    /// на чужой корабль может шагнуть и погибнуть, даже если на нём стоят чужие пираты;
+    /// на клетку с ромом, куда его заносит только что открытая стрелка или лёд,
+    /// Пятница попадает без выбора, когда другого продолжения хода нет (см. GetAllAvailableMoves)
     /// </summary>
     private bool CanFridayEnter(Team ourTeam, Tile tile, TileLevel level) =>
         IsEnemyShipPosition(ourTeam, tile.Position) ||
