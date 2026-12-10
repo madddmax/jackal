@@ -8,7 +8,7 @@ internal static class ScoreWeights
     /// <summary>
     /// Во столько раз дешевле цель, до которой на один ход дальше
     /// </summary>
-    internal const double Discount = 0.92;
+    internal const double Discount = 0.95;
 
     /// <summary>
     /// Ход с гибелью пирата
@@ -48,6 +48,17 @@ internal static class ScoreWeights
     internal const double AttackBonus = 0.2;
 
     /// <summary>
+    /// Какая доля спорных монет противника достаётся нам за удар:
+    /// он теряет пройденный путь к монетам и начинает с корабля заново
+    /// </summary>
+    internal const double EnemyDenyShare = 0.5;
+
+    /// <summary>
+    /// Какая доля спорных монет переходит к нам вместе с Пятницей противника
+    /// </summary>
+    internal const double FridayDenyShare = 0.25;
+
+    /// <summary>
     /// Награда за то, что противника отправили на корабль: чем дальше он от него стоял, тем лучше,
     /// не больше единицы
     /// </summary>
@@ -78,7 +89,7 @@ internal static class ScoreWeights
     /// <summary>
     /// Штраф за ход, которым пират остаётся на месте: при прочих равных лучше изменить позицию
     /// </summary>
-    internal const double NoOpPenalty = 0.001;
+    internal const double NoOpPenalty = 0.005;
 
     /// <summary>
     /// Сколько ходов пират в ловушке ждёт, пока свой не выручит: ловушка проходима, но дорога

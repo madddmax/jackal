@@ -49,6 +49,12 @@ internal sealed class TurnAnalysis
     private const int EnemyCheckRadius = 5;
 
     /// <summary>
+    /// Во столько шагов по прямой противник ходит дольше реального пути: прямая короче дороги,
+    /// и противник не всегда идёт именно за этой монетой
+    /// </summary>
+    private const double EnemyStepsHandicap = 1.5;
+
+    /// <summary>
     /// Длина пути в ходах и ценность цели сводятся в одно число: ценность × скидка в степени длины
     /// </summary>
     private static readonly double LogDiscount = -Math.Log(ScoreWeights.Discount);
@@ -96,6 +102,27 @@ internal sealed class TurnAnalysis
     private readonly CoinField _allCoins;
     private readonly Pirate[] _carrierOrder;
     private readonly double[] _carryDistance;
+
+    /// <summary>
+    /// Число шагов противника по прямой до каждой клетки: монеты, до которых он дойдёт раньше, дешевле
+    /// </summary>
+    private readonly double[] _enemySteps;
+
+    /// <summary>
+    /// Лучшие наши шаги по открытым дорогам до каждой клетки: самый близкий носильщик.
+    /// null - активных носильщиков нет, спорить за монеты нечем
+    /// </summary>
+    private readonly double[]? _ourBestSteps;
+
+    /// <summary>
+    /// Доля противника в каждой монете: 1 - монета его, 0 - монета наша, 0.5 - спор пополам
+    /// </summary>
+    private readonly double[] _enemyCoinShares;
+
+    /// <summary>
+    /// Спорные монеты: то, что достанется противнику. Нужны, чтобы оценить, что он теряет от удара
+    /// </summary>
+    private readonly CoinField _enemyCoins;
 
     /// <summary>
     /// Ценность разведки в каждой клетке: закрытая клетка с учётом ходов до неё
@@ -154,10 +181,13 @@ internal sealed class TurnAnalysis
                     break;
             }
 
-            openCoins += tile.Coins + tile.BigCoins * Constants.BigCoinValue;
+            // монеты считаем по всем уровням: на задерживающей клетке они лежат и выше
+            int coins = tile.Levels.Sum(level => level.Coins);
+            int bigCoins = tile.Levels.Sum(level => level.BigCoins);
+            openCoins += coins + bigCoins * Constants.BigCoinValue;
             if (IsCoinCell(tile, hasFriday))
             {
-                _coins.Add(new CoinCell(tile.Position, tile.BigCoins, tile.Coins));
+                _coins.Add(new CoinCell(tile.Position, bigCoins, coins));
             }
         }
 
@@ -169,6 +199,8 @@ internal sealed class TurnAnalysis
         int hiddenCoins = Math.Max(0, board.Generator.TotalCoins - shippedCoins - openCoins);
         double coinsPerClosedCell = _unknownCells.Count > 0 ? (double)hiddenCoins / _unknownCells.Count : 0;
         ExploreValue = ScoreWeights.ExploreFactor * coinsPerClosedCell + ScoreWeights.ExploreInfo;
+
+        _enemySteps = FillEnemySteps();
 
         CalcThreats();
 
@@ -184,6 +216,12 @@ internal sealed class TurnAnalysis
         _carrierOrder = team.Pirates.Where(pirate => pirate.IsActive && CanCarry(pirate)).ToArray();
         Array.Sort(_carrierOrder, (first, second) =>
             _allCoins.Values[Node(second.Position.Position)].CompareTo(_allCoins.Values[Node(first.Position.Position)]));
+
+        // спор за монеты: кто до какой дойдёт раньше. Спорные монеты противника оцениваются
+        // отдельным полем - на нашу добычу они не влияют, чтобы не оставлять досягаемое золото
+        _ourBestSteps = OurBestSteps();
+        _enemyCoinShares = EnemyCoinShares();
+        _enemyCoins = CoinField(_coins, sourceShares: _enemyCoinShares);
     }
 
     public int Node(Position position) => position.Y * _mapSize + position.X;
@@ -220,6 +258,46 @@ internal sealed class TurnAnalysis
     {
         int node = Node(cell);
         return WithRespawn(Math.Max(coins.Values[node], _explore[node]), node);
+    }
+
+    /// <summary>
+    /// Спорные монеты, достижимые из клетки: столько противник теряет от нашего удара -
+    /// он отправляется на корабль, а монеты остаются нам
+    /// </summary>
+    public double EnemyCoinPotential(Position cell) => _enemyCoins.Values[Node(cell)];
+
+    /// <summary>
+    /// Доля противника в каждой монете: наш пират дойдёт первым или возьмёт этим же ходом - монета наша,
+    /// противник заметно ближе - монета его, на равных - спор пополам
+    /// </summary>
+    private double[] EnemyCoinShares()
+    {
+        var shares = new double[_mapSize * _mapSize];
+        Array.Fill(shares, 0.5);
+        foreach (var coin in _coins)
+        {
+            int node = Node(coin.Position);
+            double? ourSteps = _ourBestSteps?[node];
+            double enemySteps = _enemySteps[node];
+
+            if (ourSteps == null || ourSteps <= 1)
+            {
+                // возьмём этим же ходом, раньше противника
+                shares[node] = 0;
+            }
+            else if (enemySteps >= ourSteps)
+            {
+                // мы ближе
+                shares[node] = 0;
+            }
+            else if (enemySteps <= ourSteps - 1.5)
+            {
+                // он заметно ближе
+                shares[node] = 1;
+            }
+        }
+
+        return shares;
     }
 
     /// <summary>
@@ -328,6 +406,58 @@ internal sealed class TurnAnalysis
     public bool IsThreatened(TilePosition cell) =>
         // на свой корабль противник попадает только погибнув
         IsOwnShip(cell.Position) == false && _threats.Contains(cell);
+
+    /// <summary>
+    /// Шаги противника по прямой до каждой клетки: до монет, которые он заберёт первым
+    /// </summary>
+    private double[] FillEnemySteps()
+    {
+        var steps = new double[_mapSize * _mapSize];
+        Array.Fill(steps, double.PositiveInfinity);
+        foreach (var team in Board.Teams.Where(item => EnemyTeamIds.Contains(item.Id)))
+        {
+            foreach (var pirate in team.Pirates.Where(pirate => pirate.IsActive && CanCarry(pirate)))
+            {
+                var from = pirate.Position.Position;
+                for (int node = 0; node < steps.Length; node++)
+                {
+                    var cell = new Position(node % _mapSize, node / _mapSize);
+                    steps[node] = Math.Min(steps[node], EnemyStepsHandicap * Board.Distance(from, cell));
+                }
+            }
+        }
+
+        return steps;
+    }
+
+    /// <summary>
+    /// Число ходов пирата по открытым дорогам до каждой клетки
+    /// </summary>
+    private double[] StepsFrom(Position from) => _walkGraph.DistanceTo([(from, 0.0)]).Distance;
+
+    /// <summary>
+    /// Лучшие наши шаги до каждой клетки: самый близкий из активных носильщиков
+    /// </summary>
+    private double[]? OurBestSteps()
+    {
+        double[]? best = null;
+        foreach (var pirate in _carrierOrder)
+        {
+            double[] steps = StepsFrom(pirate.Position.Position);
+            if (best == null)
+            {
+                best = steps;
+                continue;
+            }
+
+            for (int node = 0; node < best.Length; node++)
+            {
+                best[node] = Math.Min(best[node], steps[node]);
+            }
+        }
+
+        return best;
+    }
 
     /// <summary>
     /// Насколько вырастает ценность позиций команды, если корабль встанет на другую клетку.
@@ -464,11 +594,14 @@ internal sealed class TurnAnalysis
     /// <param name="carryDistance">Пути до корабля, по умолчанию - для текущего положения корабля</param>
     /// <param name="walkGraph">Граф ходьбы, по умолчанию - для текущего положения корабля</param>
     /// <param name="trips">Сколько походов за монетами уже занято, по умолчанию - распределение этого хода</param>
+    /// <param name="sourceShares">Наша доля в каждой монете, null - монеты целиком наши:
+    /// так считаются все монеты для оценки хода</param>
     private CoinField CoinField(
         List<CoinCell> coins,
         double[]? carryDistance = null,
         RouteGraph? walkGraph = null,
-        Dictionary<Position, int>? trips = null)
+        Dictionary<Position, int>? trips = null,
+        double[]? sourceShares = null)
     {
         carryDistance ??= _carryDistance;
         walkGraph ??= _walkGraph;
@@ -489,7 +622,16 @@ internal sealed class TurnAnalysis
                 continue;
             }
 
-            int value = coin.Value(trips.GetValueOrDefault(coin.Position));
+            double value = coin.Value(trips.GetValueOrDefault(coin.Position));
+            if (sourceShares != null)
+            {
+                value *= sourceShares[Node(coin.Position)];
+                if (value <= 0)
+                {
+                    continue;
+                }
+            }
+
             reachableCoins.Add(coin);
             sources.Add((coin.Position, -Math.Log(value) + LogDiscount * distance));
         }
@@ -567,7 +709,7 @@ internal sealed class TurnAnalysis
     /// </summary>
     private bool IsCoinCell(Tile tile, bool hasFriday)
     {
-        if (tile.Coins == 0 && tile.BigCoins == 0)
+        if (tile.HasCoinsOnAnyLevel == false)
         {
             return false;
         }

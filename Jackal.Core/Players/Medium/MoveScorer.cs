@@ -80,6 +80,9 @@ internal sealed class MoveScorer(TurnAnalysis analysis, Position? quakeFirstCell
         double gain = 0;
         double after;
 
+        // удар по соперникам на клетке хода: за него награда и потеря спорных монет противником
+        double attackGain = AttackGain(move);
+
         // где пират окажется на самом деле: пушка, шар и корабль уносят его не на ту клетку, что в ходу
         Position landingPosition = move.To.Position;
 
@@ -229,7 +232,7 @@ internal sealed class MoveScorer(TurnAnalysis analysis, Position? quakeFirstCell
                 break;
         }
 
-        gain += AttackGain(move);
+        gain += attackGain;
 
         if (move.WithRumBottle)
         {
@@ -268,7 +271,8 @@ internal sealed class MoveScorer(TurnAnalysis analysis, Position? quakeFirstCell
         cell.Level > 0 ? Math.Pow(ScoreWeights.Discount, cell.Level) : 1;
 
     /// <summary>
-    /// Удар по противнику: его пират отправляется на корабль, а Пятница переходит к нам
+    /// Удар по противнику: его пират отправляется на корабль, а Пятница переходит к нам.
+    /// Битый пират теряет спорные монеты - те, что успел бы взять раньше нас
     /// </summary>
     private double AttackGain(Move move)
     {
@@ -277,6 +281,9 @@ internal sealed class MoveScorer(TurnAnalysis analysis, Position? quakeFirstCell
         {
             return 0;
         }
+
+        // монеты, которые забрал бы ударенный пират: наша доля в них и так наша
+        double potential = _analysis.EnemyCoinPotential(move.To.Position);
 
         double gain = 0;
         foreach (var enemy in _board.Map[move.To].Pirates)
@@ -288,14 +295,16 @@ internal sealed class MoveScorer(TurnAnalysis analysis, Position? quakeFirstCell
 
             if (enemy.Type == PirateType.Friday)
             {
-                gain += ScoreWeights.FridayBonus;
+                // Пятница переходит на нашу сторону вместе с тем, что собирался добыть
+                gain += ScoreWeights.FridayBonus + ScoreWeights.FridayDenyShare * potential;
                 continue;
             }
 
             // чем дальше противник от своего корабля, тем обиднее
             var enemyShip = _board.Teams[enemy.TeamId].ShipPosition;
             gain += ScoreWeights.AttackBonus +
-                    Math.Min(1.0, ScoreWeights.AttackDistanceBonus * Board.Distance(enemy.Position.Position, enemyShip));
+                    Math.Min(1.0, ScoreWeights.AttackDistanceBonus * Board.Distance(enemy.Position.Position, enemyShip)) +
+                    ScoreWeights.EnemyDenyShare * potential;
         }
 
         return gain;
