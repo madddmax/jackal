@@ -44,6 +44,11 @@ const PirateIcon = ({ pirate, teamCoins, onClick, onCoinClick, children }: Pirat
                             moneta: !pirate.isDrunk,
                             rum: pirate.isDrunk,
                         })}
+                        style={{
+                            top: pirate.sized
+                                ? `${(pirate.isDrunk ? 20 : 60) + calcDivHeight(teamCoins)}px`
+                                : undefined,
+                        }}
                         onClick={onCoinClick}
                     />
                     {!pirate.withCoin && !pirate.withBigCoin && !pirate.isDrunk && (
@@ -51,6 +56,9 @@ const PirateIcon = ({ pirate, teamCoins, onClick, onCoinClick, children }: Pirat
                             src="/pictures/cross-linear-icon.png"
                             roundedCircle
                             className={cn('moneta')}
+                            style={{
+                                top: pirate.sized ? `${60 + calcDivHeight(teamCoins)}px` : undefined,
+                            }}
                             onClick={onCoinClick}
                         />
                     )}

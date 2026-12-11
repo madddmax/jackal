@@ -48,6 +48,9 @@ const getPiratePhoto = (
     return photo;
 };
 
+const calcSized = (girl: PirateIdentity, subtype: number): boolean | undefined =>
+    Array.isArray(girl.sized) ? girl.sized.indexOf(subtype) >= 0 : girl.sized;
+
 export const InitPirate = ({
     girlType,
     pirateId,
@@ -72,7 +75,7 @@ export const InitPirate = ({
             photo: `commonganns/gann_${pnumber.origin}.png`,
             photoId: pnumber.type,
             name: girl.name,
-            sized: girl.sized,
+            sized: calcSized(girl, pnumber.subtype),
             description: girl.description,
         };
     } else if (girlType == Constants.pirateTypes.Friday) {
@@ -82,7 +85,7 @@ export const InitPirate = ({
             photo: `commonfridays/friday_${pnumber.origin}.jpg`,
             photoId: pnumber.type,
             name: girl.name,
-            sized: girl.sized,
+            sized: calcSized(girl, pnumber.subtype),
             description: girl.description,
         };
     } else if (girlType == Constants.pirateTypes.Missioner) {
@@ -93,7 +96,7 @@ export const InitPirate = ({
             photo: `common_missioners/missioner_${pnumber.origin}${isFallen ? '_fallen' : ''}.jpg`,
             photoId: pnumber.type,
             name: girl.name,
-            sized: girl.sized,
+            sized: calcSized(girl, pnumber.subtype),
             description: girl.description,
         };
     } else {
@@ -110,7 +113,7 @@ export const InitPirate = ({
             photo: `${imageGroupId}/pirate_${pnumber.origin}${teamGroup.extension || '.png'}`,
             photoId: pnumber.type,
             name: girl.name,
-            sized: girl.sized,
+            sized: calcSized(girl, pnumber.subtype),
             description: girl.description,
         };
     }
