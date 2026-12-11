@@ -22,7 +22,7 @@ export interface ErrorInfo {
 export interface PirateIdentity {
     subTypeCount: number;
     name?: string;
-    sized?: boolean;
+    sized?: boolean | number[];
     description?: string;
 }
 
