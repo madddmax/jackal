@@ -14,23 +14,6 @@ namespace Jackal.Tests2.Players;
 public class BotTests
 {
     [Fact]
-    public void VeryEasyPlayer_EnemyFridayOnCannibal_BotTurns_BotDoesNotAttack()
-    {
-        // Arrange
-        var map = new FixedMapGenerator([], []);
-        map.SetTile(new Position(2, 2), TileParams.Cannibal());
-
-        // Act - высадка с корабля и ход бота рядом с Пятницей у людоеда
-        var (game, friday) = PlayTwoBotTurns(map, new VeryEasyPlayer());
-
-        // Assert - бот не пошёл на Пятницу у людоеда: пират жив, Пятница остался у противника
-        Assert.Null(game.Board.DeadPirates);
-        Assert.Single(game.Board.Teams[0].Pirates);
-        Assert.Equal(1, friday.TeamId);
-        Assert.Equal(new TilePosition(2, 2), friday.Position);
-    }
-
-    [Fact]
     public void EasyPlayer_EnemyFridayOnCannibal_BotTurns_BotDoesNotAttack()
     {
         // Arrange
@@ -45,21 +28,6 @@ public class BotTests
         Assert.Single(game.Board.Teams[0].Pirates);
         Assert.Equal(1, friday.TeamId);
         Assert.Equal(new TilePosition(2, 2), friday.Position);
-    }
-
-    [Fact]
-    public void VeryEasyPlayer_EnemyFridayOnEmptyTile_BotTurns_BotAttacksAndTakesFriday()
-    {
-        // Arrange
-        var map = new FixedMapGenerator([], []);
-
-        // Act - высадка с корабля и ход бота рядом с Пятницей на обычной клетке
-        var (game, friday) = PlayTwoBotTurns(map, new VeryEasyPlayer());
-
-        // Assert - на обычной клетке бот по-прежнему атакует Пятницу и переманивает его
-        Assert.Null(game.Board.DeadPirates);
-        Assert.Equal(0, friday.TeamId);
-        Assert.Contains(friday, game.Board.Teams[0].Pirates);
     }
 
     [Fact]
@@ -78,21 +46,6 @@ public class BotTests
     }
 
     [Fact]
-    public void VeryEasyPlayer_OwnFridayNearBot_HasBottle_BotTurns_BotDoesNotUseRumOnFriday()
-    {
-        // Arrange
-        var map = new FixedMapGenerator([], []);
-
-        // Act - высадка с корабля и ход бота рядом со своим Пятницей, у команды бутылка
-        var (game, friday) = PlayBotTurnWithOwnFriday(map, new VeryEasyPlayer());
-
-        // Assert - бот не потратил бутылку на свою Пятницу: Пятница жив, бутылка на месте
-        Assert.Null(game.Board.DeadPirates);
-        Assert.Equal(0, friday.TeamId);
-        Assert.Equal(1, game.Board.Teams[0].RumBottles);
-    }
-
-    [Fact]
     public void EasyPlayer_OwnFridayNearBot_HasBottle_BotTurns_BotDoesNotUseRumOnFriday()
     {
         // Arrange
@@ -108,20 +61,6 @@ public class BotTests
     }
 
     [Fact]
-    public void VeryEasyPlayer_EnemyFridayNearBot_HasBottle_BotTurns_BotDoesNotUseRumOnFriday()
-    {
-        // Arrange
-        var map = new FixedMapGenerator([], []);
-
-        // Act - высадка с корабля и ход бота рядом с Пятницей противника, у бота бутылка
-        var (game, _) = PlayTwoBotTurns(map, new VeryEasyPlayer(), rumBottles: 1);
-
-        // Assert - бот не потратил бутылку на Пятницу противника: Пятница жив, бутылка на месте
-        Assert.Null(game.Board.DeadPirates);
-        Assert.Equal(1, game.Board.Teams[0].RumBottles);
-    }
-
-    [Fact]
     public void EasyPlayer_EnemyFridayNearBot_HasBottle_BotTurns_BotDoesNotUseRumOnFriday()
     {
         // Arrange
@@ -133,21 +72,6 @@ public class BotTests
         // Assert - бот не потратил бутылку на Пятницу противника: Пятница жив, бутылка на месте
         Assert.Null(game.Board.DeadPirates);
         Assert.Equal(1, game.Board.Teams[0].RumBottles);
-    }
-
-    [Fact]
-    public void VeryEasyPlayer_CoinOnSpinnerUpperLevel_BotTurns_BotTakesCoin()
-    {
-        // Arrange
-        var map = new FixedMapGenerator([], []);
-        map.SetTile(new Position(2, 2), TileParams.SpinningForest());
-
-        // Act - высадка с корабля, бот идёт за монетой на верхний уровень леса и уносит её вниз
-        var game = PlayThreeBotTurnsToSpinnerCoin(map, new VeryEasyPlayer());
-
-        // Assert - монета снята с верхнего уровня леса
-        Assert.Equal(0, game.Board.Map[2, 2].Levels[1].Coins);
-        Assert.Equal(1, game.Board.Map[2, 2].Levels[0].Coins);
     }
 
     [Fact]

@@ -15,7 +15,7 @@ namespace Jackal.BotArena;
 /// <summary>
 /// Консольное приложение для оценки силы игроков ботов.
 /// Аргументы командной строки: [бот1] [бот2] [число игр] [число потоков], например: medium easy 500 4.
-/// Боты: veryeasy, easy и medium. Без аргументов играют veryeasy и easy.
+/// Боты: easy, medium, hard. Без аргументов играют easy и medium.
 /// Каждая карта играется дважды - боты меняются местами.
 /// </summary>
 internal static class Program
@@ -42,9 +42,9 @@ internal static class Program
     /// </summary>
     private static readonly Dictionary<string, Func<IPlayer>> Bots = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["veryeasy"] = () => new TimedVeryEasyPlayer(new VeryEasyPlayer()),
         ["easy"] = () => new TimedEasyPlayer(new EasyPlayer()),
         ["medium"] = () => new TimedMediumPlayer(new MediumPlayer()),
+        ["hard"] = () => new TimedHardPlayer(new HardPlayer()),
     };
 
     /// <summary>
@@ -69,8 +69,8 @@ internal static class Program
 
     private static void Main(string[] args)
     {
-        string firstBot = args.Length > 0 ? args[0] : "veryeasy";
-        string secondBot = args.Length > 1 ? args[1] : "easy";
+        string firstBot = args.Length > 0 ? args[0] : "easy";
+        string secondBot = args.Length > 1 ? args[1] : "medium";
         int gamesCount = args.Length > 2 && int.TryParse(args[2], out int games) && games > 0
             ? games
             : DefaultGamesCount;
@@ -178,11 +178,11 @@ internal static class Program
         }
     }
 
-    private sealed class TimedVeryEasyPlayer(IPlayer player) : TimedPlayer(player);
-
     private sealed class TimedEasyPlayer(IPlayer player) : TimedPlayer(player);
 
     private sealed class TimedMediumPlayer(IPlayer player) : TimedPlayer(player);
+    
+    private sealed class TimedHardPlayer(IPlayer player) : TimedPlayer(player);
 
     /// <summary>
     /// Суммарное и максимальное время выбора хода
