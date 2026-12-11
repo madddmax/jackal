@@ -626,7 +626,7 @@ public class GameOverTests
             .First(id => CountHeroTiles(new RandomMapGenerator(id, mapSize, TilesPackFactory.Imbalance), mapSize) >= 2);
         var map = new RandomMapGenerator(mapId, mapSize, TilesPackFactory.Imbalance);
 
-        IPlayer[] players = [new VeryEasyPlayer(), new VeryEasyPlayer()];
+        IPlayer[] players = [new EasyPlayer(), new EasyPlayer()];
         var game = new Game(new GameRequest(mapSize, map, players));
 
         // Act - боты играют до конца партии
