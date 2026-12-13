@@ -34,7 +34,9 @@ internal sealed record CoinField(double[] Values, CoinCell?[] Best);
 /// <summary>
 /// Разбор позиции перед выбором хода: что команде выгодно и где опасно.
 /// Считается один раз на обращение к боту и ничего в игре не меняет.
-/// Всё считается через графы путей по открытым клеткам: закрытые клетки бот не подглядывает
+/// Всё считается через графы путей по открытым клеткам: закрытые клетки бот не подглядывает.
+/// Отличие от <see cref="Jackal.Core.Players.Medium.TurnAnalysis"/> в подобранных весах
+/// и в одном поиске по всем носильщикам
 /// </summary>
 internal sealed class TurnAnalysis
 {
@@ -431,32 +433,17 @@ internal sealed class TurnAnalysis
     }
 
     /// <summary>
-    /// Число ходов пирата по открытым дорогам до каждой клетки
-    /// </summary>
-    private double[] StepsFrom(Position from) => _walkGraph.DistanceTo([(from, 0.0)]).Distance;
-
-    /// <summary>
-    /// Лучшие наши шаги до каждой клетки: самый близкий из активных носильщиков
+    /// Лучшие наши шаги до каждой клетки: самый близкий из активных носильщиков.
+    /// null - активных носильщиков нет, спорить за монеты нечем.
+    /// Один поиск от всех носильщиков сразу - вместо поиска от каждого
     /// </summary>
     private double[]? OurBestSteps()
     {
-        double[]? best = null;
-        foreach (var pirate in _carrierOrder)
-        {
-            double[] steps = StepsFrom(pirate.Position.Position);
-            if (best == null)
-            {
-                best = steps;
-                continue;
-            }
+        List<(Position Position, double Cost)> sources = _carrierOrder
+            .Select(pirate => (pirate.Position.Position, 0.0))
+            .ToList();
 
-            for (int node = 0; node < best.Length; node++)
-            {
-                best[node] = Math.Min(best[node], steps[node]);
-            }
-        }
-
-        return best;
+        return sources.Count == 0 ? null : _walkGraph.DistanceTo(sources).Distance;
     }
 
     /// <summary>

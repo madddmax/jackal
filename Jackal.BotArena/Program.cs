@@ -67,6 +67,15 @@ internal static class Program
     /// </summary>
     private static long _totalTurns;
 
+    /// <summary>
+    /// Диагностика разницы монет: близкие игры (разница до 2) и разгромы, по каждому боту.
+    /// Item1 - близкие победы, Item2 - близкие поражения, Item3 - разгромы в победы,
+    /// Item4 - разгромы в поражения, Item5 - сумма разниц в монетах
+    /// </summary>
+    private static readonly Dictionary<string, (int CloseWins, int CloseLosses, int BigWins, int BigLosses, int Margin)> MarginStat = new();
+
+    private static readonly object MarginLock = new();
+
     private static void Main(string[] args)
     {
         string firstBot = args.Length > 0 ? args[0] : "easy";
@@ -135,6 +144,26 @@ internal static class Program
             stat.TotalWin += team.Coins == maxCoins ? 1 : 0;
             stat.TotalLose += team.Coins != maxCoins ? 1 : 0;
             stat.TotalCoins += team.Coins;
+
+            // диагностика разницы монет
+            int otherCoins = game.Board.Teams.Where(x => x.Id != team.Id).Max(x => x.Coins);
+            int margin = team.Coins - otherCoins;
+            lock (MarginLock)
+            {
+                (int closeWins, int closeLosses, int bigWins, int bigLosses, int totalMargin) =
+                    MarginStat.GetValueOrDefault(botName);
+                if (margin > 0)
+                {
+                    closeWins += margin <= 2 ? 1 : 0;
+                    bigWins += margin > 2 ? 1 : 0;
+                }
+                else
+                {
+                    closeLosses += margin >= -2 ? 1 : 0;
+                    bigLosses += margin < -2 ? 1 : 0;
+                }
+                MarginStat[botName] = (closeWins, closeLosses, bigWins, bigLosses, totalMargin + margin);
+            }
         }
     }
 
@@ -155,6 +184,18 @@ internal static class Program
                 $"Average move time = {timing.AverageMs:F} ms | " +
                 $"Max move time = {timing.MaxMs:F} ms"
             );
+
+            // диагностика разницы монет
+            lock (MarginLock)
+            {
+                (int closeWins, int closeLosses, int bigWins, int bigLosses, int totalMargin) =
+                    MarginStat.GetValueOrDefault(botName);
+                int games = closeWins + closeLosses + bigWins + bigLosses;
+                Console.WriteLine(
+                    $"    margins: close wins {closeWins} | close losses {closeLosses} | " +
+                    $"big wins {bigWins} | big losses {bigLosses} | " +
+                    $"average margin = {(games == 0 ? 0 : (double)totalMargin / games):F2}");
+            }
         }
     }
 
