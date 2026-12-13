@@ -58,6 +58,28 @@ public class RandomMapGenerator : IMapGenerator
         _unassignedTiles = Shuffle(_unassignedTiles);
     }
 
+    /// <summary>
+    /// Копия генератора для поиска бота: карта и колода дублируются,
+    /// пираты на клетках заменяются на копии по карте.
+    /// Рандом после раскладки нужен только для поворота покупаемых клеток - копия начинает свой сеанс
+    /// </summary>
+    internal RandomMapGenerator Copy(Dictionary<Pirate, Pirate> pirateClones)
+    {
+        var tiles = _tiles.ToDictionary(pair => pair.Key, pair => pair.Value.Copy(pirateClones));
+        return new RandomMapGenerator(MapId, TilesPackName, TotalCoins, tiles, [.. _unassignedTiles]);
+    }
+
+    private RandomMapGenerator(int mapId, string tilesPackName, int totalCoins,
+        Dictionary<Position, Tile> tiles, List<TileParams> unassignedTiles)
+    {
+        MapId = mapId;
+        TilesPackName = tilesPackName;
+        TotalCoins = totalCoins;
+        _rand = new Random(mapId);
+        _tiles = tiles;
+        _unassignedTiles = unassignedTiles;
+    }
+
     private List<TileParams> PullOut(Random rand, int mapSize, ITilesPack pack, List<TileParams> deck)
     {
         var landSize = mapSize - 2;

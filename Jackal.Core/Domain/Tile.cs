@@ -117,6 +117,35 @@ public record Tile
 
 	public bool HasNoEnemy(int[] enemyTeamIds) => 
 		Levels[0].HasNoEnemy(enemyTeamIds);
+
+	/// <summary>
+	/// Копия клетки для поиска бота:
+	/// монеты, флаги и пираты дублируются, пираты заменяются на копии по карте.
+	/// В игре одна и та же клетка лежит и в карте, и в генераторе -
+	/// их копии независимы, при открытии клетка подставляется из генератора заново
+	/// </summary>
+	public Tile Copy(Dictionary<Pirate, Pirate> pirateClones)
+	{
+		var clone = new Tile(Position, this)
+		{
+			Used = Used
+		};
+
+		for (int level = 0; level < Levels.Count; level++)
+		{
+			var source = Levels[level];
+			var target = clone.Levels[level];
+			target.Coins = source.Coins;
+			target.BigCoins = source.BigCoins;
+
+			foreach (var pirate in source.Pirates)
+			{
+				target.Pirates.Add(pirateClones[pirate]);
+			}
+		}
+
+		return clone;
+	}
 	
 	public virtual bool Equals(Tile? other)
 	{

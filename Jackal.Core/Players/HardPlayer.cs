@@ -1,15 +1,16 @@
 using System;
-using System.Collections.Generic;
 using Jackal.Core.Domain;
 using Jackal.Core.Players.Hard;
 
 namespace Jackal.Core.Players;
 
 /// <summary>
-/// Бот средней силы: каждый ход оценивает по пользе для команды -
-/// что пират добудет (монеты, разведка) и чем рискует (удар противника, гибель, ловушка).
-/// Пути считает по открытым клеткам, закрытые клетки не подглядывает.
-/// Играет сильней <see cref="EasyPlayer"/>, но медленней
+/// Бот сильной силы: жадная политика с поиском вперёд по отобранным кандидатам.
+/// Каждый ход оценен полезностью для команды (в монетах) - что пират добудет
+/// и чем рискует; пути считаются по открытым клеткам, закрытые клетки не подглядываются.
+/// Лучшие кандидаты проверяются партией вперёд на копии игры: ответ противника
+/// моделируется той же жадной политикой, конец партии стоит всех монет.
+/// Играет сильней <see cref="MediumPlayer"/> и <see cref="EasyPlayer"/>, но медленней
 /// </summary>
 public class HardPlayer : IPlayer
 {
@@ -19,6 +20,21 @@ public class HardPlayer : IPlayer
     /// Первая клетка разлома: её нужно помнить, пока выбирается вторая
     /// </summary>
     private Position? _quakeFirstCell;
+
+    /// <summary>
+    /// Сам бот ищет вперёд: кандидаты проверяются партией на копии игры
+    /// </summary>
+    private readonly bool _searchEnabled;
+
+    public HardPlayer()
+        : this(searchEnabled: true)
+    {
+    }
+
+    private HardPlayer(bool searchEnabled)
+    {
+        _searchEnabled = searchEnabled;
+    }
 
     public void OnNewGame()
     {
@@ -34,51 +50,20 @@ public class HardPlayer : IPlayer
             return (0, null);
         }
 
-        Board board = gameState.Board;
-        var analysis = new TurnAnalysis(board, gameState.TeamId);
+        var (scores, bestMoveNum) = GreedyChooser.ScoreMoves(gameState, _rnd, _quakeFirstCell);
+        int moveNum = bestMoveNum;
 
-        // первая клетка разлома нужна, только пока выбирается вторая - тогда все ходы за неё
-        Position? quakeFirstCell = moves[0].WithQuakeLast ? _quakeFirstCell : null;
-        var scorer = new MoveScorer(analysis, quakeFirstCell);
-
-        // при хи-хи траве ход команды делает соперник: выбираем ход, который ей вреден
-        bool sabotage = board.Teams[gameState.TeamId].PlayerName != gameState.PlayerName;
-        double sign = sabotage ? -1 : 1;
-
-        double bestScore = double.NegativeInfinity;
-        List<int> bestMoves = [];
-        for (int i = 0; i < moves.Length; i++)
+        // при хи-хи траве ход команды делает соперник: его выбор в поиск не моделируем
+        bool sabotage = gameState.Board.Teams[gameState.TeamId].PlayerName != gameState.PlayerName;
+        if (_searchEnabled && sabotage == false)
         {
-            Move move = moves[i];
-
-            // клетку за монету бот не покупает и ром на героев не тратит
-            if (move.WithBuyTile || move.WithRumOnFriday || move.WithRumOnMissioner)
+            int? searched = GameSearch.Choose(gameState, scores, _rnd)?.MoveNum;
+            if (searched.HasValue)
             {
-                continue;
+                moveNum = searched.Value;
             }
-
-            double score = sign * scorer.Score(move);
-            if (score < bestScore - 1e-9)
-            {
-                continue;
-            }
-
-            // равные по ценности ходы разыгрываем, чтобы бот не ходил по кругу
-            if (score > bestScore + 1e-9)
-            {
-                bestScore = score;
-                bestMoves.Clear();
-            }
-
-            bestMoves.Add(i);
         }
 
-        if (bestMoves.Count == 0)
-        {
-            return (0, null);
-        }
-
-        int moveNum = bestMoves[_rnd.Next(bestMoves.Count)];
         if (moves[moveNum].WithQuakeFirst)
         {
             _quakeFirstCell = moves[moveNum].To.Position;

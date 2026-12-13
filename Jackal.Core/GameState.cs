@@ -31,4 +31,10 @@ public class GameState
     /// Имя игрока (пользователя/бота) чей ход
     /// </summary>
     public string PlayerName { get; set; }
+
+    /// <summary>
+    /// Состояние игры вне карты и команд - для поиска бота вперёд,
+    /// null у состояний, построенных вне выбора хода
+    /// </summary>
+    public GameSearchInfo? SearchInfo;
 }

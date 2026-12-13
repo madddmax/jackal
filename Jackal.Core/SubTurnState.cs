@@ -75,4 +75,22 @@ public class SubTurnState
         PendingCannabisCount = 0;
         TileJustOpened = false;
     }
+
+    /// <summary>
+    /// Перенести состояние из другого экземпляра -
+    /// у игры состояние дополнительного хода только своё
+    /// </summary>
+    public void CopyFrom(SubTurnState source)
+    {
+        AirplaneFlying = source.AirplaneFlying;
+        AirplaneEntered = source.AirplaneEntered;
+        LighthouseViewCount = source.LighthouseViewCount;
+        FallingInTheHole = source.FallingInTheHole;
+        QuakePhase = source.QuakePhase;
+        DrinkRumBottle = source.DrinkRumBottle;
+        RumBottleUsed = source.RumBottleUsed;
+        CannabisTurnCount = source.CannabisTurnCount;
+        PendingCannabisCount = source.PendingCannabisCount;
+        TileJustOpened = source.TileJustOpened;
+    }
 }
