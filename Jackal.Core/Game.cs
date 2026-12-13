@@ -119,7 +119,21 @@ public class Game : ICompletable
                 Board = Board,
                 TeamId = CurrentTeamId,
                 UserId = Board.Teams[CurrentPlayerIndex].UserId,
-                PlayerName = Board.Teams[CurrentPlayerIndex].PlayerName
+                PlayerName = Board.Teams[CurrentPlayerIndex].PlayerName,
+                SearchInfo = new GameSearchInfo
+                {
+                    TurnNumber = TurnNumber,
+                    TurnsWithoutMoves = _turnsWithoutMoves,
+                    LastActionTurnNumber = LastActionTurnNumber,
+                    CoinsOnMap = CoinsOnMap,
+                    LostCoins = LostCoins,
+                    BuyTileTurnCount = BuyTileTurnCount,
+                    ExtraTurnPending = ExtraTurnPending,
+                    SubTurn = SubTurn,
+                    NeedSubTurnPirate = NeedSubTurnPirate,
+                    PrevSubTurnPosition = PrevSubTurnPosition,
+                    GameMode = GameMode
+                }
             };
             (moveNum, pirateId) = CurrentPlayer.OnMove(gameState);
 
@@ -430,6 +444,67 @@ public class Game : ICompletable
     /// Конец игры
     /// </summary>
     public bool IsGameOver { get; private set; }
+
+    /// <summary>
+    /// Копия игры для поиска бота: та же позиция и счётчики, свои игроки-политики.
+    /// Карта, команды, колода и рандом продублированы - настоящая игра не меняется.
+    /// Игроки подставляются по индексу команды: нулевой игрок ходит за нулевую команду.
+    /// null - состояние не задано для поиска или генератор карты не поддерживает копирование
+    /// </summary>
+    internal static Game? CloneForSearch(GameState state, IPlayer[] players)
+    {
+        var info = state.SearchInfo;
+        if (info == null || state.Board.Generator is not RandomMapGenerator generator)
+        {
+            return null;
+        }
+
+        // команды клонируются первыми и наполняют карту пиратов:
+        // один и тот же пират лежит и в команде, и на клетке карты
+        var pirateClones = new Dictionary<Pirate, Pirate>();
+        var teams = state.Board.Teams.Select(team => team.Copy(pirateClones)).ToArray();
+        if (state.Board.DeadPirates != null)
+        {
+            foreach (var dead in state.Board.DeadPirates)
+            {
+                pirateClones.TryAdd(dead, dead with { });
+            }
+        }
+
+        var clone = new Game(new GameRequest(state.Board.MapSize, generator.Copy(pirateClones), players, info.GameMode))
+        {
+            CoinsOnMap = info.CoinsOnMap,
+            LostCoins = info.LostCoins,
+            BuyTileTurnCount = info.BuyTileTurnCount,
+            ExtraTurnPending = info.ExtraTurnPending,
+            PrevSubTurnPosition = info.PrevSubTurnPosition,
+            LastActionTurnNumber = info.LastActionTurnNumber,
+            NeedSubTurnPirate = info.NeedSubTurnPirate != null
+                ? pirateClones[info.NeedSubTurnPirate]
+                : null
+        };
+
+        clone.Board.Teams = teams;
+        clone.Board.DeadPirates = state.Board.DeadPirates?
+            .Select(dead => pirateClones[dead])
+            .ToList();
+
+        // клетки карты - свои копии: в игре открытая клетка та же, что и в генераторе,
+        // но для копии это не важно - при открытии клетка подставляется из генератора заново
+        for (int x = 0; x < state.Board.MapSize; x++)
+        {
+            for (int y = 0; y < state.Board.MapSize; y++)
+            {
+                clone.Board.Map[x, y] = state.Board.Map[x, y].Copy(pirateClones);
+            }
+        }
+
+        clone.TurnNumber = info.TurnNumber;
+        clone._turnsWithoutMoves = info.TurnsWithoutMoves;
+        clone.SubTurn.CopyFrom(info.SubTurn);
+
+        return clone;
+    }
 
     public bool IsCompleted => IsGameOver;
 

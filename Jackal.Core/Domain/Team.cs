@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Linq;
 using Jackal.Core.Players;
 using Newtonsoft.Json;
 
@@ -97,5 +99,24 @@ public record Team
         }
 
         WasteTime = TimeSpan.Zero;
+    }
+
+    /// <summary>
+    /// Копия команды для поиска бота: пираты дублируются и наполняют карту пиратов -
+    /// один и тот же пират лежит и в команде, и на клетке карты,
+    /// клетки при копировании берут копии из этой карты
+    /// </summary>
+    public Team Copy(Dictionary<Pirate, Pirate> pirateClones)
+    {
+        var clone = this with { };
+        clone.Pirates = Pirates
+            .Select(pirate =>
+            {
+                var pirateCopy = pirate with { };
+                pirateClones.Add(pirate, pirateCopy);
+                return pirateCopy;
+            })
+            .ToArray();
+        return clone;
     }
 }
