@@ -1,11 +1,10 @@
 ﻿using System;
-using Newtonsoft.Json;
+using System.Text.Json.Serialization;
 
 namespace Jackal.Core.Domain;
 
 public record TilePosition
 {
-    [JsonProperty] 
     public readonly Position Position;
 
     [JsonIgnore]
@@ -14,7 +13,6 @@ public record TilePosition
     [JsonIgnore]
     public int Y => Position.Y;
 
-    [JsonProperty] 
     public readonly int Level;
 
     public TilePosition(int x, int y, int level = 0) 

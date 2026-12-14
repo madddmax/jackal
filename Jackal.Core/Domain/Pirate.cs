@@ -1,29 +1,23 @@
 ﻿using System;
-using Newtonsoft.Json;
 
 namespace Jackal.Core.Domain;
 
 public record Pirate(int TeamId, TilePosition Position, PirateType Type)
 {
-    [JsonProperty]
-    public readonly Guid Id = Guid.NewGuid();
+    public Guid Id { get; init; } = Guid.NewGuid();
 
-    [JsonProperty]
     public PirateType Type = Type;
 
     /// <summary>
     /// ИД команды, меняется когда Пятница переходит на сторону атакующего
     /// </summary>
-    [JsonProperty]
     public int TeamId = TeamId;
 
-    [JsonProperty]
     public TilePosition Position = Position;
 
     /// <summary>
     /// Напился на бочке с ромом
     /// </summary>
-    [JsonProperty]
     public bool IsDrunk;
         
     /// <summary>
@@ -35,19 +29,16 @@ public record Pirate(int TeamId, TilePosition Position, PirateType Type)
     /// <summary>
     /// Попал в ловушку
     /// </summary>
-    [JsonProperty]
     public bool IsInTrap;
     
     /// <summary>
     /// Застрял в дыре
     /// </summary>
-    [JsonProperty]
     public bool IsInHole;
 
     /// <summary>
     /// Спился/сорвался после первого использования рома
     /// </summary>
-    [JsonProperty]
     public bool IsFallen;
 
     /// <summary>

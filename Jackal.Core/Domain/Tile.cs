@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using Newtonsoft.Json;
+using System.Text.Json.Serialization;
 
 namespace Jackal.Core.Domain;
 
@@ -10,13 +10,11 @@ public record Tile
 	/// <summary>
 	/// Позиция
 	/// </summary>
-	[JsonProperty]
 	public readonly Position Position;
 
 	/// <summary>
 	/// Тип клетки
 	/// </summary>
-	[JsonProperty]
 	public readonly TileType Type;
         
 	/// <summary>
@@ -25,31 +23,26 @@ public record Tile
 	/// задаёт количество для клеток с монетами и бутылками
 	/// (Пятница может выпить одну бутылку с клетки)
 	/// </summary>
-	[JsonProperty]
 	public int Code;
 
 	/// <summary>
 	/// Направление клетки (или количество поворотов)
 	/// </summary>
-	[JsonProperty]
 	public readonly DirectionType Direction;
 		
 	/// <summary>
 	/// Количество ходов на задерживающей клетке
 	/// </summary>
-	[JsonProperty]
 	public readonly int SpinningCount;
 
 	/// <summary>
 	/// Уровни клетки (0 - обычный уровень/уровень выхода с клетки)
 	/// </summary>
-	[JsonProperty]
 	public readonly List<TileLevel> Levels = [];
 
 	/// <summary>
 	/// Использована (например самолет уже взлетал)
 	/// </summary>
-	[JsonProperty]
 	public bool Used;
         
 	/// <summary>
@@ -81,6 +74,23 @@ public record Tile
 
 	public Tile()
 	{
+	}
+
+	/// <summary>
+	/// Клетка из JSON для десериализации: все поля приходят целиком,
+	/// имена параметров совпадают с именами полей
+	/// </summary>
+	[JsonConstructor]
+	public Tile(Position position, TileType type, int code, DirectionType direction, int spinningCount,
+		List<TileLevel> levels, bool used)
+	{
+		Position = position;
+		Type = type;
+		Code = code;
+		Direction = direction;
+		SpinningCount = spinningCount;
+		Levels = levels;
+		Used = used;
 	}
 
 	public Tile(Position position, Tile tile)

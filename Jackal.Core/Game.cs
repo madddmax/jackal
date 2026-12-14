@@ -5,7 +5,7 @@ using Jackal.Core.Actions;
 using Jackal.Core.Domain;
 using Jackal.Core.MapGenerator;
 using Jackal.Core.Players;
-using Newtonsoft.Json;
+using System.Text.Json.Serialization;
 
 namespace Jackal.Core;
 

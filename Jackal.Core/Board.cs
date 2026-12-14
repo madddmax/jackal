@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Jackal.Core.Domain;
 using Jackal.Core.MapGenerator;
-using Newtonsoft.Json;
+using System.Text.Json.Serialization;
 
 namespace Jackal.Core;
 

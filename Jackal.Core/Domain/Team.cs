@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Jackal.Core.Players;
-using Newtonsoft.Json;
+using System.Text.Json.Serialization;
 
 namespace Jackal.Core.Domain;
 
@@ -62,8 +62,9 @@ public record Team
     public bool BuyTileUsed;
 
     /// <summary>
-    /// Время раздумий
+    /// Время раздумий: в копию карты для разбора изменений не попадает
     /// </summary>
+    [JsonIgnore]
     public TimeSpan WasteTime;
 
     [JsonConstructor]
