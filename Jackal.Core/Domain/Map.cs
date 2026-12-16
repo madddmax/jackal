@@ -1,10 +1,13 @@
-using Newtonsoft.Json;
 
 namespace Jackal.Core.Domain;
 
 public class Map(int mapSize)
 {
-    [JsonProperty] 
+    /// <summary>
+    /// Размер стороны карты с учетом воды
+    /// </summary>
+    public int MapSize { get; } = mapSize;
+
     private readonly Tile[,] Tiles = new Tile[mapSize, mapSize];
 
     public Tile this[Position pos]

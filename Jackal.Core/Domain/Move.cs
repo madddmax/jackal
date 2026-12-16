@@ -1,5 +1,5 @@
 ﻿using System;
-using Newtonsoft.Json;
+using System.Text.Json.Serialization;
 
 namespace Jackal.Core.Domain;
 
@@ -13,37 +13,31 @@ public record Move(TilePosition From, TilePosition To, Position? Prev, MoveType 
     /// <summary>
     /// Откуда идем
     /// </summary>
-    [JsonProperty] 
     public readonly TilePosition From = From ?? throw new ArgumentException(nameof(From));
         
     /// <summary>
     /// Куда идем
     /// </summary>
-    [JsonProperty] 
     public readonly TilePosition To = To ?? throw new ArgumentException(nameof(To));
 
     /// <summary>
     /// Предыдущая позиция
     /// </summary>
-    [JsonProperty]
     public readonly Position? Prev = Prev;
     
     /// <summary>
     /// Тип хода
     /// </summary>
-    [JsonProperty]
     public readonly MoveType Type = Type;
 
     /// <summary>
     /// Сдвиг своего или союзного корабля
     /// </summary>
-    [JsonProperty]
     public readonly bool IsShipMoving = IsShipMoving;
 
     /// <summary>
     /// ИД пирата-цели (Пятницы или миссионера), на которого тратится ром
     /// </summary>
-    [JsonProperty]
     public Guid? TargetPirateId { get; init; }
 
     /// <summary>

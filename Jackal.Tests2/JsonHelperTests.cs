@@ -2,7 +2,6 @@
 using Jackal.Core.Domain;
 using Jackal.Core.MapGenerator;
 using Jackal.Core.Players;
-using Newtonsoft.Json;
 using System.Linq;
 using Xunit;
 
@@ -21,9 +20,9 @@ public class JsonHelperTests
         var board = new Board(gameRequest);
         
         // Act
-        var json = JsonHelper.SerializeWithType(board, Formatting.Indented);
+        var json = JsonHelper.SerializeWithType(board, true);
         var board2 = JsonHelper.DeserializeWithType<Board>(json);
-        var json2 = JsonHelper.SerializeWithType(board2, Formatting.Indented);
+        var json2 = JsonHelper.SerializeWithType(board2, true);
         
         // Assert
         Assert.True(json == json2);
@@ -47,9 +46,9 @@ public class JsonHelperTests
         game.ChangePirateTeam(friday, 1);
 
         // Act
-        var json = JsonHelper.SerializeWithType(game.Board, Formatting.Indented);
+        var json = JsonHelper.SerializeWithType(game.Board, true);
         var board2 = JsonHelper.DeserializeWithType<Board>(json);
-        var json2 = JsonHelper.SerializeWithType(board2, Formatting.Indented);
+        var json2 = JsonHelper.SerializeWithType(board2, true);
 
         // Assert
         Assert.True(json == json2);
@@ -76,9 +75,9 @@ public class JsonHelperTests
         game.SetMissionerFallen(missioner);
 
         // Act
-        var json = JsonHelper.SerializeWithType(game.Board, Formatting.Indented);
+        var json = JsonHelper.SerializeWithType(game.Board, true);
         var board2 = JsonHelper.DeserializeWithType<Board>(json);
-        var json2 = JsonHelper.SerializeWithType(board2, Formatting.Indented);
+        var json2 = JsonHelper.SerializeWithType(board2, true);
 
         // Assert
         Assert.True(json == json2);
@@ -113,9 +112,9 @@ public class JsonHelperTests
         game.Turn();
 
         // Act
-        var json = JsonHelper.SerializeWithType(game.Board, Formatting.Indented);
+        var json = JsonHelper.SerializeWithType(game.Board, true);
         var board2 = JsonHelper.DeserializeWithType<Board>(json);
-        var json2 = JsonHelper.SerializeWithType(board2, Formatting.Indented);
+        var json2 = JsonHelper.SerializeWithType(board2, true);
 
         // Assert
         Assert.True(json == json2);
@@ -132,9 +131,9 @@ public class JsonHelperTests
         var tilePosition = new TilePosition(position, level);
         
         // Act
-        var json = JsonHelper.SerializeWithType(tilePosition, Formatting.Indented);
+        var json = JsonHelper.SerializeWithType(tilePosition, true);
         var tilePosition2 = JsonHelper.DeserializeWithType<TilePosition>(json);
-        var json2 = JsonHelper.SerializeWithType(tilePosition2, Formatting.Indented);
+        var json2 = JsonHelper.SerializeWithType(tilePosition2, true);
         
         // Assert
         Assert.True(json == json2);
@@ -147,9 +146,9 @@ public class JsonHelperTests
         var position = new Position(1, 2);
         
         // Act
-        var json = JsonHelper.SerializeWithType(position, Formatting.Indented);
+        var json = JsonHelper.SerializeWithType(position, true);
         var position2 = JsonHelper.DeserializeWithType<Position>(json);
-        var json2 = JsonHelper.SerializeWithType(position2, Formatting.Indented);
+        var json2 = JsonHelper.SerializeWithType(position2, true);
         
         // Assert
         Assert.True(json == json2);

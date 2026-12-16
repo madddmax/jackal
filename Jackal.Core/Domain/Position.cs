@@ -1,19 +1,19 @@
-﻿using Newtonsoft.Json;
+﻿
+using System.Text.Json.Serialization;
 
 namespace Jackal.Core.Domain;
 
 public record Position
 {
-    [JsonProperty] 
     public readonly int X;
 
-    [JsonProperty] 
     public readonly int Y;
 
     public Position()
     {
     }
 
+    [JsonConstructor]
     public Position(int x, int y)
     {
         X = x;

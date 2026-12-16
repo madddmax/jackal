@@ -14,8 +14,8 @@ using JackalWebHost2.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Converters;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace JackalWebHost2;
 
@@ -58,13 +58,17 @@ public class Program
     {
         var services = builder.Services;
 
-        services.AddSignalR().AddNewtonsoftJsonProtocol(jsonOpt =>
+        services.AddSignalR().AddJsonProtocol(jsonOpt =>
         {
-            var enumConverter = new StringEnumConverter();
-            jsonOpt.PayloadSerializerSettings.Converters.Add(enumConverter);
-            jsonOpt.PayloadSerializerSettings.NullValueHandling = NullValueHandling.Ignore;
-            jsonOpt.PayloadSerializerSettings.DateFormatString = "dd.MM.yyyy";
-        }); 
+            // формат провода прежний: camelCase, поля, enum-строки, без null, даты dd.MM.yyyy
+            var options = jsonOpt.PayloadSerializerOptions;
+            options.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+            options.IncludeFields = true;
+            options.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
+            options.Converters.Add(new JsonStringEnumConverter());
+            options.Converters.Add(new DateTimeFormatConverter("dd.MM.yyyy"));
+            options.Converters.Add(new DateTimeOffsetFormatConverter("dd.MM.yyyy"));
+        });
 
         services
             .AddControllers(opt =>
@@ -73,12 +77,15 @@ public class Program
                 opt.Filters.Add<ValidationFilter>();
                 opt.Filters.Add<BusinessExceptionFilter>();
             })
-            .AddNewtonsoftJson(jsonOpt =>
+            .AddJsonOptions(jsonOpt =>
             {
-                var enumConverter = new StringEnumConverter();
-                jsonOpt.SerializerSettings.Converters.Add(enumConverter);
-                jsonOpt.SerializerSettings.NullValueHandling = NullValueHandling.Ignore;
-                jsonOpt.SerializerSettings.DateFormatString = "dd.MM.yyyy";
+                var options = jsonOpt.JsonSerializerOptions;
+                options.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+                options.IncludeFields = true;
+                options.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
+                options.Converters.Add(new JsonStringEnumConverter());
+                options.Converters.Add(new DateTimeFormatConverter("dd.MM.yyyy"));
+                options.Converters.Add(new DateTimeOffsetFormatConverter("dd.MM.yyyy"));
             });
 
         services

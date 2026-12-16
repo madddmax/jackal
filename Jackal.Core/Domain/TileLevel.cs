@@ -1,23 +1,32 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using Newtonsoft.Json;
+
+using System.Text.Json.Serialization;
 
 namespace Jackal.Core.Domain;
 
 public record TileLevel(TilePosition Position)
 {
-    [JsonProperty]
     public int Coins;
-    
-    [JsonProperty]
+
     public int BigCoins;
 
-    [JsonProperty]
     public readonly TilePosition Position = Position;
 
-    [JsonProperty]
     public readonly HashSet<Pirate> Pirates = [];
+
+    /// <summary>
+    /// Копия уровня для десериализации: все поля приходят из JSON
+    /// </summary>
+    [JsonConstructor]
+    public TileLevel(TilePosition position, int coins, int bigCoins, HashSet<Pirate> pirates)
+        : this(position)
+    {
+        Coins = coins;
+        BigCoins = bigCoins;
+        Pirates = pirates;
+    }
 
     /// <summary>
     /// Нет ли на уровне пиратов вражеских команд:
