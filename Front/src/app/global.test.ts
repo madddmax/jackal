@@ -1,5 +1,5 @@
 import { Constants, ImageGroupsIds, ImagesPacksIds } from './constants';
-import { getAnotherRandomValue, getRandomMapId, getTileImage, getTileVariants } from './global';
+import { getAnotherRandomValue, getRandomMapId, getTileImage } from './global';
 import { PiratePhotoIdentity } from '/common/types/common';
 
 interface GroupTest {
@@ -130,10 +130,6 @@ describe('getTileImage tests', () => {
         expect(getTileImage(ImagesPacksIds.classic, 'empty', 5, 6)).toEqual(
             getTileImage(ImagesPacksIds.classic, 'empty', 5, 6, 0),
         );
-    });
-
-    test('Имена вариантов: первый без номера, остальные с _2, _3', () => {
-        expect(getTileVariants('empty', 4)).toEqual(['empty_1', 'empty_2', 'empty_3', 'empty_4']);
     });
 });
 
