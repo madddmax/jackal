@@ -36,15 +36,19 @@ export const Constants = {
     imagesPackTiles: {
         [ImagesPacksIds.classic]: {
             empty: 4,
+            ship: 4,
         },
         [ImagesPacksIds.space]: {
             empty: 4,
+            ship: 4,
         },
         [ImagesPacksIds.dendy_8_bit]: {
             empty: 4,
+            ship: 4,
         },
         [ImagesPacksIds.black_and_white]: {
             empty: 4,
+            ship: 4,
         },
     },
     gameModeTypes: {

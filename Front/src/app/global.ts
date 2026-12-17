@@ -135,10 +135,10 @@ const mixBits = (value: number): number => {
     return (mixed ^ (mixed >>> 16)) >>> 0;
 };
 
-// имена файлов вариантов рисунка клетки: первый - без номера, остальные с _2, _3 и т.д.
-// (empty.png, empty_2.png, empty_3.png, empty_4.png)
+// имена файлов вариантов рисунка клетки
+// (empty_1.png, empty_2.png, empty_3.png, empty_4.png)
 export const getTileVariants = (tileType: string, variants: number): string[] =>
-    Array.from({ length: variants }, (_, index) => (index === 0 ? tileType : `${tileType}_${index + 1}`));
+    Array.from({ length: variants }, (_, index) => `${tileType}_${index + 1}`);
 
 // рисунок клетки: вариант выбирается не случайно, а по координатам и номеру партии,
 // поэтому у всех игроков и при перезагрузке партии картинка одна и та же;

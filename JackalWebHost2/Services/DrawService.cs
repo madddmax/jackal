@@ -204,10 +204,10 @@ public class DrawService : IDrawService
                 filename = "back";
                 break;
             case TileType.Water:
-                filename = teamShip != null ? $"ship_{teamShip.Id + 1}" : "water";
+                filename = teamShip != null ? "ship" : "water";
                 break;
             case TileType.Empty:
-                filename = $"empty";
+                filename = "empty";
                 break;
             case TileType.Coin:
             case TileType.BigCoin:

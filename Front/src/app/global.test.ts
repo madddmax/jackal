@@ -88,7 +88,7 @@ describe('getTileImage tests', () => {
             const images = emptyImages(pack).flat();
 
             expect([...new Set(images)].sort()).toEqual(
-                ['empty.png', 'empty_2.png', 'empty_3.png', 'empty_4.png']
+                ['empty_1.png', 'empty_2.png', 'empty_3.png', 'empty_4.png']
                     .map((it) => Constants.imagesPacks[pack] + it)
                     .sort(),
             );
@@ -133,7 +133,7 @@ describe('getTileImage tests', () => {
     });
 
     test('Имена вариантов: первый без номера, остальные с _2, _3', () => {
-        expect(getTileVariants('empty', 4)).toEqual(['empty', 'empty_2', 'empty_3', 'empty_4']);
+        expect(getTileVariants('empty', 4)).toEqual(['empty_1', 'empty_2', 'empty_3', 'empty_4']);
     });
 });
 
