@@ -135,11 +135,6 @@ const mixBits = (value: number): number => {
     return (mixed ^ (mixed >>> 16)) >>> 0;
 };
 
-// имена файлов вариантов рисунка клетки: первый - без номера, остальные с _2, _3 и т.д.
-// (empty.png, empty_2.png, empty_3.png, empty_4.png)
-export const getTileVariants = (tileType: string, variants: number): string[] =>
-    Array.from({ length: variants }, (_, index) => (index === 0 ? tileType : `${tileType}_${index + 1}`));
-
 // рисунок клетки: вариант выбирается не случайно, а по координатам и номеру партии,
 // поэтому у всех игроков и при перезагрузке партии картинка одна и та же;
 // номера партии нет в конструкторе карт документации
@@ -156,5 +151,5 @@ export const getTileImage = (
     if (!variants) return `${pack}${tileType}.png`;
 
     const seed = Math.imul(x, 0x9e3779b1) ^ Math.imul(y, 0x85ebca77) ^ Math.imul(gameId ?? 0, 0xc2b2ae35);
-    return `${pack}${getTileVariants(tileType, variants)[mixBits(seed) % variants]}.png`;
+    return `${pack}${tileType}_${(mixBits(seed) % variants) + 1}.png`;
 };

@@ -1,12 +1,15 @@
 import { DocsPiratePosition } from '../types/types';
 
 const docsLogic = {
-    CalcTopOffset: function (girl: GamePiratePosition, mapSize: number, cellSize: number): number {
-        return (mapSize - 1 - girl.position.y) * (cellSize + 1);
-    },
-    CalcLeftOffset: function (girl: GamePiratePosition, cellSize: number): number {
-        return girl.position.x * (cellSize + 1);
-    },
+    // весь набор (файлов) разных вариаций для одного рисунка клетки (одного тайла)
+    GetTileVariants: (tileType: string, variants: number): string[] =>
+        Array.from({ length: variants }, (_, index) => `${tileType}_${index + 1}`),
+
+    CalcTopOffset: (girl: GamePiratePosition, mapSize: number, cellSize: number): number =>
+        (mapSize - 1 - girl.position.y) * (cellSize + 1),
+
+    CalcLeftOffset: (girl: GamePiratePosition, cellSize: number): number => girl.position.x * (cellSize + 1),
+
     CalcAvailableMoves: (pos: DocsPiratePosition): number[][] => {
         if (pos.img && pos.img.indexOf('airplane') >= 0) {
             const ret: number[][] = [];

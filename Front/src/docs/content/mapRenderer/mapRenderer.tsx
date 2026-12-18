@@ -5,7 +5,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import Cell from './components/cell';
 import MapPirate from './components/mapPirate';
 import { Constants, ImagesPacksIds } from '/app/constants';
-import { getTileVariants } from '/app/global';
+import docsLogic from '/docs/logic/docsLogic';
 import { getStepOpacity, setPiratePosition, setStepOpacity } from '/docs/redux/docsSlice';
 
 const TileTypes = [
@@ -99,7 +99,7 @@ const MapRenderer = () => {
         const variantTileTypes = Constants.imagesPackTiles[imagesPackName];
         const tt = TileTypes.filter((it) => !Object.keys(variantTileTypes).includes(it));
         Object.entries(variantTileTypes).forEach(([tileType, variants]) => {
-            tt.push(...getTileVariants(tileType, variants));
+            tt.push(...docsLogic.GetTileVariants(tileType, variants));
         });
         while (tt.length < mapSize * mapSize) {
             tt.push(TileTypes[Math.floor(Math.random() * TileTypes.length)]);

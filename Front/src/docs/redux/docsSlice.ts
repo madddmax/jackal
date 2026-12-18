@@ -15,7 +15,7 @@ export const docsSlice = createSlice({
                 x: 0,
                 y: 0,
             },
-            photo: `${ImageGroupsIds.girls}/pirate_2.png`,
+            photo: `${ImageGroupsIds.girls}/pirate_2.jpg`,
             backgroundColor: 'darkred',
             photoId: 0,
             type: Constants.pirateTypes.Usual,
