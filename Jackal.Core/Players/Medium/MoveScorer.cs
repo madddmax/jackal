@@ -10,7 +10,12 @@ namespace Jackal.Core.Players.Medium;
 /// </summary>
 /// <param name="analysis">Разбор позиции</param>
 /// <param name="quakeFirstCell">Первая клетка разлома, когда выбирается вторая</param>
-internal sealed class MoveScorer(TurnAnalysis analysis, Position? quakeFirstCell)
+/// <param name="waterLandingPenalty">Штраф за приводнение в открытую воду, 0 - не учитывать:
+/// вплавь пират отрезан от суши, пока не доплывёт до корабля</param>
+/// <param name="swimProgressFactor">Цена шага вплавь ближе к своему кораблю, 0 - не учитывать:
+/// иначе пират бултыхается на месте - клетки воды одинаково бесполезны</param>
+internal sealed class MoveScorer(TurnAnalysis analysis, Position? quakeFirstCell,
+    double waterLandingPenalty = 0, double swimProgressFactor = 0)
 {
     private readonly TurnAnalysis _analysis = analysis;
     private readonly Board _board = analysis.Board;
@@ -253,6 +258,27 @@ internal sealed class MoveScorer(TurnAnalysis analysis, Position? quakeFirstCell
             // пират с монетой в опасной клетке рискует и монетой
             gain -= ScoreWeights.ThreatPenalty +
                     (carrying ? coinValue * ScoreWeights.ThreatCarryFactor : 0);
+        }
+
+        // приводнение в открытую воду: пират отрезан от суши,
+        // ходить, открывать клетки и добывать монеты он сможет, только доплыв до корабля
+        if (waterLandingPenalty > 0 &&
+            _analysis.IsOwnShip(landingPosition) == false &&
+            board.Map[landingPosition].Type == TileType.Water)
+        {
+            gain -= waterLandingPenalty;
+        }
+
+        // вплавь плыть надо к кораблю: шаг ближе к нему ценнее шага в сторону -
+        // иначе пират бултыхается на месте, все клетки воды одинаково бесполезны
+        if (swimProgressFactor > 0 &&
+            fromTile.Type == TileType.Water &&
+            _analysis.IsOwnShip(landingPosition) == false &&
+            board.Map[landingPosition].Type == TileType.Water)
+        {
+            gain += swimProgressFactor *
+                    (Board.Distance(move.From.Position, _analysis.OwnShip) -
+                     Board.Distance(landingPosition, _analysis.OwnShip));
         }
 
         return gain + after - before;

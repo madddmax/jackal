@@ -22,6 +22,12 @@ public class HardPlayer : IPlayer
     private Position? _quakeFirstCell;
 
     /// <summary>
+    /// Последние ходы пиратов: ловит ходы-маятники в пустых зонах -
+    /// вплавь у углов карты и перед закрытыми клетками
+    /// </summary>
+    private readonly AntiLoopMemory _antiLoop = new();
+
+    /// <summary>
     /// Сам бот ищет вперёд: кандидаты проверяются партией на копии игры
     /// </summary>
     private readonly bool _searchEnabled;
@@ -40,6 +46,7 @@ public class HardPlayer : IPlayer
     {
         _rnd = new Random(1);
         _quakeFirstCell = null;
+        _antiLoop.Clear();
     }
 
     public (int moveNum, Guid? pirateId) OnMove(GameState gameState)
@@ -50,7 +57,8 @@ public class HardPlayer : IPlayer
             return (0, null);
         }
 
-        var (scores, bestMoveNum) = GreedyChooser.ScoreMoves(gameState, _rnd, _quakeFirstCell);
+        _antiLoop.ForgetAbsent(gameState.Board);
+        var (scores, bestMoveNum) = GreedyChooser.ScoreMoves(gameState, _rnd, _quakeFirstCell, _antiLoop);
         int moveNum = bestMoveNum;
 
         // при хи-хи траве ход команды делает соперник: его выбор в поиск не моделируем
@@ -64,9 +72,15 @@ public class HardPlayer : IPlayer
             }
         }
 
-        if (moves[moveNum].WithQuakeFirst)
+        Move chosen = moves[moveNum];
+        if (chosen.WithQuakeFirst)
         {
-            _quakeFirstCell = moves[moveNum].To.Position;
+            _quakeFirstCell = chosen.To.Position;
+        }
+
+        foreach (var actor in gameState.Board.GetMoveActors(gameState.TeamId, chosen))
+        {
+            _antiLoop.Remember(actor.Id, chosen.From.Position, chosen.To.Position);
         }
 
         return (moveNum, null);
