@@ -44,6 +44,17 @@ internal static class GameSearch
     public const double FollowUpWeight = 0.5;
 
     /// <summary>
+    /// Считать ли четвёртый полуход - ответ противника на наш доигрыш:
+    /// ловит доигрыши, которые противник наказывает
+    /// </summary>
+    public const bool UseSecondEnemyReply = true;
+
+    /// <summary>
+    /// Во сколько раз четвёртый полуход дешевле хода кандидата
+    /// </summary>
+    public const double SecondEnemyReplyWeight = 0.5;
+
+    /// <summary>
     /// Ценность конца партии в симуляции: победа или поражение стоят всех монет
     /// </summary>
     public const double WinScore = 1000.0;
@@ -181,15 +192,26 @@ internal static class GameSearch
                 played++;
             }
 
-            double followUpGain = TakeScore(us);
-            if (clone.IsGameOver)
+            value += FollowUpWeight * TakeScore(us);
+        }
+
+        if (clone.IsGameOver)
+        {
+            return value + TerminalValue(clone.Board, ourTeamId);
+        }
+
+        // четвёртый полуход: противник наказывает неудачный доигрыш
+        if (UseSecondEnemyReply && UseFollowUpTurn)
+        {
+            enemy.ResetRecording();
+            int replyTurnNumber = enemyTurnNumber + 2;
+            while (clone.IsGameOver == false && clone.TurnNumber == replyTurnNumber && played < MaxSimTurns)
             {
-                value += FollowUpWeight * followUpGain + TerminalValue(clone.Board, ourTeamId);
+                clone.Turn();
+                played++;
             }
-            else
-            {
-                value += FollowUpWeight * followUpGain;
-            }
+
+            value -= SecondEnemyReplyWeight * TakeScore(enemy);
         }
 
         return value;
