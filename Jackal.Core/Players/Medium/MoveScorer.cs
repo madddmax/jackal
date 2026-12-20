@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using Jackal.Core.Domain;
@@ -9,11 +9,15 @@ namespace Jackal.Core.Players.Medium;
 /// <param name="quakeFirstCell">Первая клетка разлома, когда выбирается вторая</param>
 /// <param name="useZoneQuakeModel">Модель разлома: true - зональная (полезная клетка в свою зону,
 /// вредная - в зону противника), false - старая (уносим вредную клетку подальше от своих)</param>
-internal sealed class MoveScorer(TurnAnalysis analysis, Position? quakeFirstCell, bool useZoneQuakeModel = true)
+/// <param name="scoutOpenBonus">Бонус за открытие закрытой клетки, 0 - не учитывать:
+/// без бонуса высадка на закрытую клетку высадки соперничает с перестановками корабля на равных</param>
+internal sealed class MoveScorer(TurnAnalysis analysis, Position? quakeFirstCell, bool useZoneQuakeModel = true,
+    double scoutOpenBonus = 0)
 {
     private readonly TurnAnalysis _analysis = analysis;
     private readonly Board _board = analysis.Board;
     private readonly bool _useZoneQuakeModel = useZoneQuakeModel;
+    private readonly double _scoutOpenBonus = scoutOpenBonus;
 
     /// <summary>
     /// Ценность хода: добыча минус риск. У гибельного хода - цена пирата с обратным знаком
@@ -121,8 +125,12 @@ internal sealed class MoveScorer(TurnAnalysis analysis, Position? quakeFirstCell
         {
             // закрытую клетку пират открывает: что под ней, покажет только ход.
             // Из соседних закрытых клеток раньше открываем ту, рядом с которой неразведанного больше -
-            // так пират не оставляет за собой одиночных закрытых клеток
-            gain += ScoreWeights.ExploreDensityBonus * _analysis.UnknownNeighboursCount(move.To.Position);
+            // так пират не оставляет за собой одиночных закрытых клеток.
+            // Бонус за разведку: без неё высадка на закрытую клетку своей высадки
+            // соперничает за ходы с перестановками корабля на равных - и корабль ходит туда-сюда
+            double scoutBonus = ScoutBonusNearOwnLanding(move.To.Position);
+            gain += scoutBonus +
+                    ScoreWeights.ExploreDensityBonus * _analysis.UnknownNeighboursCount(move.To.Position);
             after = _analysis.PotentialAfterOpen(actor, move.To.Position);
         }
         else
@@ -524,6 +532,22 @@ internal sealed class MoveScorer(TurnAnalysis analysis, Position? quakeFirstCell
 
     private static readonly (int X, int Y)[] HorseJumpDeltas =
         [(-2, -1), (-2, 1), (-1, -2), (-1, 2), (1, -2), (1, 2), (2, -1), (2, 1)];
+
+    /// <summary>
+    /// Сколько клеток от своей высадки ещё считается зоной разведки
+    /// </summary>
+    private const int ScoutLandingDistance = 2;
+
+    /// <summary>
+    /// Бонус разведки у своей высадки: без него высадка на закрытую клетку
+    /// соперничает за ходы с перестановками корабля на равных - и корабль ходит туда-сюда.
+    /// Вдали от высадки разведка не поощряется - пираты должны собирать монеты
+    /// </summary>
+    private double ScoutBonusNearOwnLanding(Position cell)
+    {
+        EnsureLandings();
+        return Board.Distance(cell, _ownLanding) <= ScoutLandingDistance ? _scoutOpenBonus : 0;
+    }
 
     private readonly Dictionary<Position, double> _zoneGains = [];
     private Position? _ownLanding;
