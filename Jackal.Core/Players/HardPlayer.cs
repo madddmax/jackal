@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Jackal.Core.Domain;
 using Jackal.Core.Players.Hard;
 
@@ -58,6 +59,24 @@ public class HardPlayer : IPlayer
     /// </summary>
     public static HardPlayer CreateLegacyQuakeModel() => new(searchEnabled: true, useZoneQuakeModel: false);
 
+    /// <summary>
+    /// Выбрать разведчика для хода на закрытую клетку:
+    /// в приоритете Пятница - он не боится людоеда и сам выбирается из ловушки.
+    /// null - пятницы среди исполнителей нет, ходит первый доступный пират
+    /// </summary>
+    public static Guid? PickScoutPirateId(Board board, int teamId, Move move)
+    {
+        if (board.Map[move.To.Position].Type != TileType.Unknown)
+        {
+            return null;
+        }
+
+        var friday = board.GetMoveActors(teamId, move)
+            .FirstOrDefault(pirate => pirate.Type == PirateType.Friday);
+
+        return friday?.Id;
+    }
+
     public void OnNewGame()
     {
         _rnd = new Random(1);
@@ -93,6 +112,9 @@ public class HardPlayer : IPlayer
             _quakeFirstCell = chosen.To.Position;
         }
 
+        // ход на закрытую клетку - разведка: в приоритете Пятница
+        Guid? pirateId = PickScoutPirateId(gameState.Board, gameState.TeamId, chosen);
+
         if (double.IsNegativeInfinity(scores[moveNum]) == false)
         {
             if (chosen.WithQuakeLast)
@@ -105,6 +127,6 @@ public class HardPlayer : IPlayer
             }
         }
 
-        return (moveNum, null);
+        return (moveNum, pirateId);
     }
 }

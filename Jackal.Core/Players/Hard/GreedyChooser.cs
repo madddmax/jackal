@@ -13,6 +13,11 @@ namespace Jackal.Core.Players.Hard;
 /// </summary>
 internal static class GreedyChooser
 {
+    /// <summary>
+    /// Бонус за открытие закрытой клетки: без него высадка на закрытую клетку своей высадки
+    /// соперничает за ходы с перестановками корабля на равных - и корабль ходит туда-сюда
+    /// </summary>
+    public const double ScoutOpenBonus = 0.15;
 
     /// <summary>
     /// Оценить все ходы. Возвращает ценность каждого хода и номер лучшего -
@@ -34,7 +39,7 @@ internal static class GreedyChooser
 
         // первая клетка разлома нужна, только пока выбирается вторая - тогда все ходы за неё
         Position? quakeFirst = moves[0].WithQuakeLast ? quakeFirstCell : null;
-        var scorer = new MoveScorer(analysis, quakeFirst, useZoneQuakeModel);
+        var scorer = new MoveScorer(analysis, quakeFirst, useZoneQuakeModel, ScoutOpenBonus);
 
         // при хи-хи траве ход команды делает соперник: выбираем ход, который ей вреден
         bool sabotage = board.Teams[gameState.TeamId].PlayerName != gameState.PlayerName;
