@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Jackal.Core.Domain;
 using Jackal.Core.Players.Hard;
 
@@ -26,20 +27,42 @@ public class HardPlayer : IPlayer
     /// </summary>
     private readonly bool _searchEnabled;
 
+    /// <summary>
+    /// Особые решения текущей партии: разломы и покупки - телеметрия арены
+    /// </summary>
+    private readonly List<HardDecision> _decisions = [];
+
+    /// <summary>
+    /// Особые решения текущей партии: разломы и покупки
+    /// </summary>
+    public IReadOnlyList<HardDecision> Decisions => _decisions;
+
+    /// <summary>
+    /// Модель разлома: зональная (по умолчанию) или старая - для прямого сравнения моделей на арене
+    /// </summary>
+    private readonly bool _useZoneQuakeModel;
+
     public HardPlayer()
-        : this(searchEnabled: true)
+        : this(searchEnabled: true, useZoneQuakeModel: true)
     {
     }
 
-    private HardPlayer(bool searchEnabled)
+    private HardPlayer(bool searchEnabled, bool useZoneQuakeModel)
     {
         _searchEnabled = searchEnabled;
+        _useZoneQuakeModel = useZoneQuakeModel;
     }
+
+    /// <summary>
+    /// Бот со старой моделью разлома - для прямого сравнения моделей на арене
+    /// </summary>
+    public static HardPlayer CreateLegacyQuakeModel() => new(searchEnabled: true, useZoneQuakeModel: false);
 
     public void OnNewGame()
     {
         _rnd = new Random(1);
         _quakeFirstCell = null;
+        _decisions.Clear();
     }
 
     public (int moveNum, Guid? pirateId) OnMove(GameState gameState)
@@ -50,7 +73,7 @@ public class HardPlayer : IPlayer
             return (0, null);
         }
 
-        var (scores, bestMoveNum) = GreedyChooser.ScoreMoves(gameState, _rnd, _quakeFirstCell);
+        var (scores, bestMoveNum) = GreedyChooser.ScoreMoves(gameState, _rnd, _quakeFirstCell, _useZoneQuakeModel);
         int moveNum = bestMoveNum;
 
         // при хи-хи траве ход команды делает соперник: его выбор в поиск не моделируем
@@ -64,9 +87,22 @@ public class HardPlayer : IPlayer
             }
         }
 
-        if (moves[moveNum].WithQuakeFirst)
+        Move chosen = moves[moveNum];
+        if (chosen.WithQuakeFirst)
         {
-            _quakeFirstCell = moves[moveNum].To.Position;
+            _quakeFirstCell = chosen.To.Position;
+        }
+
+        if (double.IsNegativeInfinity(scores[moveNum]) == false)
+        {
+            if (chosen.WithQuakeLast)
+            {
+                _decisions.Add(new HardDecision(HardDecisionKind.QuakeSwap, Math.Abs(scores[moveNum])));
+            }
+            else if (chosen.WithBuyTile)
+            {
+                _decisions.Add(new HardDecision(HardDecisionKind.Buy, Math.Abs(scores[moveNum])));
+            }
         }
 
         return (moveNum, null);

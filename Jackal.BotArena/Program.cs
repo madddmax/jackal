@@ -45,6 +45,8 @@ internal static class Program
         ["easy"] = () => new TimedEasyPlayer(new EasyPlayer()),
         ["medium"] = () => new TimedMediumPlayer(new MediumPlayer()),
         ["hard"] = () => new TimedHardPlayer(new HardPlayer()),
+        // сильный бот со старой моделью разлома - для прямого сравнения моделей
+        ["oldhard"] = () => new TimedOldHardPlayer(HardPlayer.CreateLegacyQuakeModel()),
     };
 
     /// <summary>
@@ -73,6 +75,11 @@ internal static class Program
     /// Item4 - разгромы в поражения, Item5 - сумма разниц в монетах
     /// </summary>
     private static readonly Dictionary<string, (int CloseWins, int CloseLosses, int BigWins, int BigLosses, int Margin)> MarginStat = new();
+
+    /// <summary>
+    /// Телеметрия особых решений сильного бота: разломы и покупки за все матчи
+    /// </summary>
+    private static readonly ConcurrentDictionary<string, List<HardDecision>> HardTelemetry = new();
 
     private static readonly object MarginLock = new();
 
@@ -128,6 +135,26 @@ internal static class Program
         }
 
         CalcStat(game, players);
+        CollectHardTelemetry(players);
+    }
+
+    /// <summary>
+    /// Собрать особые решения сильного бота за партию: разломы и покупки
+    /// </summary>
+    private static void CollectHardTelemetry(IPlayer[] players)
+    {
+        foreach (var player in players)
+        {
+            if (player is TimedPlayer { Inner: HardPlayer hardPlayer })
+            {
+                string botName = player.GetType().Name;
+                var decisions = HardTelemetry.GetOrAdd(botName, _ => []);
+                lock (decisions)
+                {
+                    decisions.AddRange(hardPlayer.Decisions);
+                }
+            }
+        }
     }
 
     private static void CalcStat(Game game, IPlayer[] players)
@@ -196,14 +223,38 @@ internal static class Program
                     $"big wins {bigWins} | big losses {bigLosses} | " +
                     $"average margin = {(games == 0 ? 0 : (double)totalMargin / games):F2}");
             }
+
+            // телеметрия особых решений сильного бота: разломы и покупки
+            if (HardTelemetry.TryGetValue(botName, out var decisions))
+            {
+                int hardGames = gamePlayerStat.TotalWin + gamePlayerStat.TotalLose;
+                var swaps = decisions.Where(d => d.Kind == HardDecisionKind.QuakeSwap).ToList();
+                var buys = decisions.Where(d => d.Kind == HardDecisionKind.Buy).ToList();
+                double avgSwapGain = swaps.Count > 0 ? swaps.Average(d => d.Score) : 0;
+                int doctrineSwaps = swaps.Count(d => d.Score > 0);
+                double doctrineShare = swaps.Count > 0 ? (double)doctrineSwaps / swaps.Count : 0;
+                double avgBuyScore = buys.Count > 0 ? buys.Average(d => d.Score) : 0;
+                Console.WriteLine(
+                    $"    telemetry: quakes/game = {(hardGames > 0 ? (double)swaps.Count / hardGames : 0):F2} | " +
+                    $"avg swap gain = {avgSwapGain:F2} | doctrine swaps = {doctrineShare:P0} | " +
+                    $"buys/game = {(hardGames > 0 ? (double)buys.Count / hardGames : 0):F2} | " +
+                    $"avg buy score = {avgBuyScore:F2}");
+            }
         }
     }
+
+    private sealed class TimedOldHardPlayer(IPlayer player) : TimedPlayer(player);
 
     /// <summary>
     /// Игрок бот с замером времени выбора хода
     /// </summary>
     private class TimedPlayer(IPlayer player) : IPlayer
     {
+        /// <summary>
+        /// Обёрнутый игрок - для телеметрии особых решений
+        /// </summary>
+        public IPlayer Inner => player;
+
         public void OnNewGame()
         {
             player.OnNewGame();

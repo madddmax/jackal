@@ -154,4 +154,10 @@ internal static class ScoreWeights
     /// Награда за вражеского пловца, на которого наехал корабль
     /// </summary>
     internal const double ShipCrashBonus = 1.5;
+
+    /// <summary>
+    /// Сколько открытых монет должно быть доступно с прыжков коня на высадке противника,
+    /// чтобы покупать конь стоил своей монеты
+    /// </summary>
+    internal const int BuyDenyMinJumpCoins = 3;
 }
