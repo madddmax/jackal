@@ -5,15 +5,15 @@ using Jackal.Core.Domain;
 
 namespace Jackal.Core.Players.Medium;
 
-/// <summary>
-/// Оценка хода: что команда получит, если пират его сделает
-/// </summary>
 /// <param name="analysis">Разбор позиции</param>
 /// <param name="quakeFirstCell">Первая клетка разлома, когда выбирается вторая</param>
-internal sealed class MoveScorer(TurnAnalysis analysis, Position? quakeFirstCell)
+/// <param name="useZoneQuakeModel">Модель разлома: true - зональная (полезная клетка в свою зону,
+/// вредная - в зону противника), false - старая (уносим вредную клетку подальше от своих)</param>
+internal sealed class MoveScorer(TurnAnalysis analysis, Position? quakeFirstCell, bool useZoneQuakeModel = true)
 {
     private readonly TurnAnalysis _analysis = analysis;
     private readonly Board _board = analysis.Board;
+    private readonly bool _useZoneQuakeModel = useZoneQuakeModel;
 
     /// <summary>
     /// Ценность хода: добыча минус риск. У гибельного хода - цена пирата с обратным знаком
@@ -207,7 +207,9 @@ internal sealed class MoveScorer(TurnAnalysis analysis, Position? quakeFirstCell
                 break;
 
             case TileType.Quake when toTile.Used == false:
-                gain -= ScoreWeights.QuakePenalty;
+                // шаг на разлом даёт лучший обмен с соседними клетками -
+                // к выгодному разлому бот сам идёт, к пустому - нет
+                gain += QuakeScore(move.To.Position) - ScoreWeights.QuakePenalty;
                 break;
 
             case TileType.Lighthouse when toTile.Used == false:
@@ -331,20 +333,43 @@ internal sealed class MoveScorer(TurnAnalysis analysis, Position? quakeFirstCell
     }
 
     /// <summary>
-    /// Разлом меняет две клетки местами: вредную клетку уносим подальше от наших пиратов и монет.
-    /// Первой выбираем самую вредную, второй - самую безобидную издалека
+    /// Разлом: второй ход - точная ценность обмена с уже выбранной первой клеткой,
+    /// первый ход - лучшая ценность обмена с соседними клетками (вторая выбирается из соседних)
     /// </summary>
     private double QuakeScore(Position cell)
     {
-        if (quakeFirstCell == null)
+        if (quakeFirstCell != null)
         {
-            return HarmAt(cell);
+            return _useZoneQuakeModel
+                ? SwapGain(quakeFirstCell, cell)
+                : LegacySwapHarm(quakeFirstCell, cell);
         }
 
-        // после обмена клетка cell оказывается на месте первой, а её клетка - на месте cell
-        return HarmAt(quakeFirstCell) + HarmAt(cell)
-               - HarmOf(_board.Map[cell.X, cell.Y].Type, quakeFirstCell)
-               - HarmOf(_board.Map[quakeFirstCell.X, quakeFirstCell.Y].Type, cell);
+        double bestGain = 0;
+        foreach (var (dx, dy) in QuakeNeighborDeltas)
+        {
+            int x = cell.X + dx;
+            int y = cell.Y + dy;
+            if (x < 0 || x >= _board.MapSize || y < 0 || y >= _board.MapSize)
+            {
+                continue;
+            }
+
+            double gain = _useZoneQuakeModel ? SwapGain(cell, new Position(x, y)) : HarmAt(new Position(x, y));
+            bestGain = Math.Max(bestGain, gain);
+        }
+
+        return bestGain;
+    }
+
+    /// <summary>
+    /// Старая модель разлома: уносим вредную клетку подальше от наших пиратов и монет
+    /// </summary>
+    private double LegacySwapHarm(Position first, Position second)
+    {
+        return HarmAt(first) + HarmAt(second)
+               - HarmOf(_board.Map[second.X, second.Y].Type, first)
+               - HarmOf(_board.Map[first.X, first.Y].Type, second);
     }
 
     /// <summary>
@@ -372,7 +397,6 @@ internal sealed class MoveScorer(TurnAnalysis analysis, Position? quakeFirstCell
             return 0;
         }
 
-        // чем ближе к нашим, тем вредней
         int distance = _analysis.OwnPirates.Select(pirate => Board.Distance(pirate.Position.Position, cell)).Min();
         foreach (var coin in _analysis.AvailableCoins())
         {
@@ -380,5 +404,270 @@ internal sealed class MoveScorer(TurnAnalysis analysis, Position? quakeFirstCell
         }
 
         return harm / (1 + distance);
+    }
+
+    private static readonly (int X, int Y)[] QuakeNeighborDeltas =
+        [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)];
+
+    /// <summary>
+    /// Ценность обмена двух клеток: клетка с большей полезностью должна попасть
+    /// в более свою зону - забрать себе коня или четыре стрелки,
+    /// а противнику отгрузить людоеда или ловушку
+    /// </summary>
+    internal double SwapGain(Position first, Position second)
+    {
+        double qualityFirst = TileQuality(_board.Map[first]);
+        double qualitySecond = TileQuality(_board.Map[second]);
+        return (qualitySecond - qualityFirst) * (ZoneGain(first) - ZoneGain(second));
+    }
+
+    /// <summary>
+    /// Покупка клетки по доктрине: покупаем ТОЛЬКО коня на чужой высадке,
+    /// если прыжки коня дают противнику больше трёх монет -
+    /// конь ускоряет их добычу, и монету за хоронение такого коня отдать не жалко.
+    /// Остальные покупки никогда не делаем
+    /// </summary>
+    /// <param name="cell">Клетка покупки</param>
+    /// <param name="score">Ценность покупки для сравнения с другими ходами</param>
+    internal bool TryBuyScore(Position cell, out double score)
+    {
+        score = double.NegativeInfinity;
+        EnsureLandings();
+
+        var tile = _board.Map[cell];
+
+        // только конь и только на чужой высадке
+        if (tile.Type != TileType.Horse ||
+            tile.Used ||
+            _enemyLandings.Contains(cell) == false)
+        {
+            return false;
+        }
+
+        // конь даёт противнику удачную высадку, только если за два хода с прыжков коня
+        // доступно больше трёх монет - иначе его хоронение ничего не меняет
+        int jumpCoins = JumpCoinsTwoMoves(cell);
+        if (jumpCoins <= ScoreWeights.BuyDenyMinJumpCoins)
+        {
+            return false;
+        }
+
+        // доктрина: конь с богатыми прыжками на чужой высадке хороним -
+        // ценность растёт с числом монет, которые противник потеряет
+        score = 1.0 + 0.5 * (jumpCoins - ScoreWeights.BuyDenyMinJumpCoins);
+        return true;
+    }
+
+    /// <summary>
+    /// Открытые монеты, доступные противнику с коня за два хода:
+    /// первый ход - прыжки коня, второй - шаги по соседним клеткам
+    /// и прыжки с клеток, где стоит ещё один конь
+    /// </summary>
+    private int JumpCoinsTwoMoves(Position horseCell)
+    {
+        var zone = new HashSet<Position> { horseCell };
+
+        // первый ход: клетки прыжков коня
+        var firstCells = new List<Position>();
+        foreach (var (dx, dy) in HorseJumpDeltas)
+        {
+            int x = horseCell.X + dx;
+            int y = horseCell.Y + dy;
+            if (x < 0 || x >= _board.MapSize || y < 0 || y >= _board.MapSize)
+            {
+                continue;
+            }
+
+            var cell = new Position(x, y);
+            firstCells.Add(cell);
+            zone.Add(cell);
+        }
+
+        // второй ход: шаги по соседним клеткам и прыжки с второго коня
+        foreach (var cell in firstCells)
+        {
+            if (_board.Map[cell].Type == TileType.Horse)
+            {
+                foreach (var (dx, dy) in HorseJumpDeltas)
+                {
+                    zone.Add(new Position(cell.X + dx, cell.Y + dy));
+                }
+            }
+
+            foreach (var (dx, dy) in QuakeNeighborDeltas)
+            {
+                zone.Add(new Position(cell.X + dx, cell.Y + dy));
+            }
+        }
+
+        int coins = 0;
+        foreach (var position in zone)
+        {
+            if (position.X < 0 || position.X >= _board.MapSize ||
+                position.Y < 0 || position.Y >= _board.MapSize)
+            {
+                continue;
+            }
+
+            var tile = _board.Map[position];
+            if (tile.Type == TileType.Unknown)
+            {
+                // закрытые клетки не подглядываем
+                continue;
+            }
+
+            coins += tile.Levels.Sum(level => level.Coins + level.BigCoins * Constants.BigCoinValue);
+        }
+
+        return coins;
+    }
+
+    private static readonly (int X, int Y)[] HorseJumpDeltas =
+        [(-2, -1), (-2, 1), (-1, -2), (-1, 2), (1, -2), (1, 2), (2, -1), (2, 1)];
+
+    private readonly Dictionary<Position, double> _zoneGains = [];
+    private Position? _ownLanding;
+    private List<Position>? _enemyLandings;
+    private List<Position>? _enemyShips;
+    private bool _landingsReady;
+
+    private void EnsureLandings()
+    {
+        if (_landingsReady)
+        {
+            return;
+        }
+
+        _ownLanding = _board.GetShipLanding(_analysis.Team.ShipPosition);
+        _enemyLandings = _analysis.EnemyTeamIds
+            .Select(id => _board.GetShipLanding(_board.Teams[id].ShipPosition))
+            .ToList();
+        _enemyShips = _analysis.EnemyTeamIds
+            .Select(id => _board.Teams[id].ShipPosition)
+            .ToList();
+        _landingsReady = true;
+    }
+
+    /// <summary>
+    /// Чья зона высадки у клетки: +1 - своя, -1 - противника, 0 - ничейная земля.
+    /// Ближе к своим пиратам зона чуть сильнее своя
+    /// </summary>
+    private double ZoneGain(Position cell)
+    {
+        if (_zoneGains.TryGetValue(cell, out double zone))
+        {
+            return zone;
+        }
+
+        EnsureLandings();
+
+        double own = 1.0 / (1 + Board.Distance(cell, _ownLanding));
+        double enemy = _enemyLandings.Count > 0
+            ? _enemyLandings.Max(landing => 1.0 / (1 + Board.Distance(cell, landing)))
+            : 0;
+
+        foreach (var pirate in _analysis.OwnPirates.Where(pirate => pirate.IsActive))
+        {
+            own += 0.3 / (1 + Board.Distance(cell, pirate.Position.Position));
+        }
+
+        foreach (var enemyTeamId in _analysis.EnemyTeamIds)
+        {
+            foreach (var pirate in _board.Teams[enemyTeamId].Pirates.Where(pirate => pirate.IsActive))
+            {
+                enemy += 0.3 / (1 + Board.Distance(cell, pirate.Position.Position));
+            }
+        }
+
+        zone = own - enemy;
+        _zoneGains[cell] = zone;
+        return zone;
+    }
+
+    private readonly Dictionary<Position, double> _tileQualities = [];
+
+    /// <summary>
+    /// Полезность клетки тому, кто на неё высадится:
+    /// конь и стрелки дают мобильность, герои - лишнего пирата,
+    /// <summary>
+    /// Полезность клетки тому, кто на неё высадится:
+    /// конь даёт мобильность, герои - лишнего пирата,
+    /// людоед, ловушка, пещера и трава - беду, шар блокирует саму высадку.
+    /// Стрелка ценна выходами на сушу и вредна выходами в воду,
+    /// пушка - выстрелом к своему кораблю и вредна выстрелом к кораблю противника.
+    /// Монеты не считаются: клетки при разломе меняются без монет, а покупаемая клетка их не содержит
+    /// </summary>
+    private double TileQuality(Tile tile)
+    {
+        if (_tileQualities.TryGetValue(tile.Position, out double quality))
+        {
+            return quality;
+        }
+
+        EnsureLandings();
+
+        quality = tile.Type switch
+        {
+            TileType.Cannibal => -3,
+            TileType.Cannabis when tile.Used == false => -2,
+            TileType.Trap => -2,
+            TileType.Caramba when tile.Used == false => -1.5,
+            TileType.Hole => -1.5,
+            TileType.Crocodile => -1,
+            TileType.RumBarrel => -1,
+            TileType.Spinning => -0.5,
+            TileType.Quake when tile.Used == false => -0.5,
+            TileType.Horse => 2,
+            TileType.Balloon when tile.Used == false => -1.5,
+            TileType.Airplane when tile.Used == false => 1.5,
+            TileType.Lighthouse when tile.Used == false => 1,
+            TileType.Friday when tile.Used == false => 1,
+            TileType.Missioner when tile.Used == false => 1,
+            TileType.BenGunn when tile.Used == false => 1,
+            TileType.Arrow => ArrowQuality(tile),
+            TileType.Ice => 0.5,
+            TileType.Cannon => CannonQuality(tile),
+            _ => 0
+        };
+
+        _tileQualities[tile.Position] = quality;
+        return quality;
+    }
+
+    /// <summary>
+    /// Стрелка: несёт пирата на клетку выхода.
+    /// Выход на сушу - плюс, выход в воду - пират плывёт
+    /// </summary>
+    private double ArrowQuality(Tile tile)
+    {
+        double value = 0;
+        foreach (var delta in ArrowsCodesHelper.GetExitDeltas(tile.Code))
+        {
+            int x = tile.Position.X + delta.X;
+            int y = tile.Position.Y + delta.Y;
+            if (x < 0 || x >= _board.MapSize || y < 0 || y >= _board.MapSize)
+            {
+                continue;
+            }
+
+            value += _board.Map[x, y].Type == TileType.Water ? -0.3 : 0.2;
+        }
+
+        return value;
+    }
+
+    /// <summary>
+    /// Пушка: выстреливает пирата в воду.
+    /// Выстрел к своему кораблю - быстрая дорога, к чужому - дарим пирата сопернику
+    /// </summary>
+    private double CannonQuality(Tile tile)
+    {
+        var fly = Board.GetCannonFly(tile.Direction, tile.Position, _board.MapSize).Position;
+        double distOwn = Board.Distance(fly, _analysis.Team.ShipPosition);
+        double distEnemy = _enemyShips.Count > 0
+            ? _enemyShips.Min(ship => Board.Distance(fly, ship))
+            : distOwn;
+
+        return distEnemy < distOwn ? -1 : 0.5;
     }
 }
