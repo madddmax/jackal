@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using Jackal.Core.Domain;
 using Jackal.Core.MapGenerator;
@@ -8,10 +9,12 @@ using Jackal.Core.Players.Medium;
 namespace Jackal.Core.Players.Hard;
 
 /// <summary>
-/// Поиск вперёд по отобранным кандидатам: жадная оценка знает цену одного хода,
-/// поиск проверяет кандидата партией на копии игры - ответ противника моделируется
-/// той же жадной политикой. Ценность кандидата: его польза минус лучший ответ противника
-/// минус наш ответный выигрыш после него. Конец партии в симуляции стоит всех монет.
+/// Поиск вперёд с бюджетом времени: кандидаты - лучшие ходы по жадной оценке,
+/// каждый проверяется партией на копии игры. Партия доигрывается полуходами волнами:
+/// за волну все живые кандидаты углубляются на один полуход, после каждой волны
+/// ветки, отставшие от лидера, отсекаются, а волны продолжаются, пока позволяет бюджет времени.
+/// Ценность кандидата: его польза минус ответы противника плюс наши доигрыши,
+/// со скидкой в половину за каждую пару полуходов; конец партии стоит всех монет.
 /// Настоящая игра при поиске не меняется - вся партия играется на копии
 /// </summary>
 internal static class GameSearch
@@ -19,7 +22,7 @@ internal static class GameSearch
     /// <summary>
     /// Сколько лучших жадных ходов проверяем партией вперёд
     /// </summary>
-    public const int MaxCandidates = 3;
+    public const int MaxCandidates = 5;
 
     /// <summary>
     /// Если жадный лидер опережает второго кандидата заметно сильнее ответа противника,
@@ -28,20 +31,20 @@ internal static class GameSearch
     public const double ObviousGap = 1.0;
 
     /// <summary>
-    /// Сколько стоит лучший ответ противника против нашего хода
+    /// Бюджет времени поиска одного решения, мс:
+    /// полуходы добавляются волнами, пока бюджет позволяет
     /// </summary>
-    public const double EnemyReplyWeight = 1.0;
+    public const int TimeBudgetMs = 50;
 
     /// <summary>
-    /// Считать ли наш ответный ход после ответа противника (третий полуход)
+    /// Максимум полуходов симуляции: глубже этой глубины вклад в ценность уже шум
     /// </summary>
-    public const bool UseFollowUpTurn = true;
+    private const int MaxPhases = 8;
 
     /// <summary>
-    /// Во сколько раз наш ответный выигрыш после хода противника дешевле хода кандидата:
-    /// до него ещё дожить - противник будет мешать
+    /// Отбрасывать ветки, отставшие от лидера больше этой величины
     /// </summary>
-    public const double FollowUpWeight = 0.5;
+    private const double PruneValueMargin = 1.0;
 
     /// <summary>
     /// Ценность конца партии в симуляции: победа или поражение стоят всех монет
@@ -49,9 +52,9 @@ internal static class GameSearch
     public const double WinScore = 1000.0;
 
     /// <summary>
-    /// Лимит полуходов симуляции на случай непредвиденного застревания
+    /// Лимит полуходов одной ветки на случай непредвиденного застревания
     /// </summary>
-    private const int MaxSimTurns = 40;
+    private const int MaxSimTurns = 160;
 
     /// <summary>
     /// Выбрать ход поиском.
@@ -91,33 +94,54 @@ internal static class GameSearch
             return null;
         }
 
-        var rndForTies = new Random(state.SearchInfo.TurnNumber * 7919 + candidates.Length);
-        double bestValue = double.NegativeInfinity;
-        var bestCandidates = new List<int>();
-        foreach (int candidate in candidates)
+        var stopwatch = Stopwatch.StartNew();
+        var sims = candidates
+            .Select(candidate => CreateSim(state, candidate, scores[candidate]))
+            .Where(sim => sim != null)
+            .Cast<Sim>()
+            .ToList();
+
+        // волны полуходов: за волну каждый живой кандидат углубляется на один полуход
+        for (int phase = 1; phase <= MaxPhases && stopwatch.ElapsedMilliseconds < TimeBudgetMs; phase++)
         {
-            double value = Simulate(state, candidate, scores[candidate]);
-            if (value < bestValue - 1e-9)
-            {
-                continue;
-            }
+            AdvanceWave(sims, phase);
+            PruneLostBranches(sims);
 
-            if (value > bestValue + 1e-9)
+            if (sims.All(sim => sim.Finished))
             {
-                bestValue = value;
-                bestCandidates.Clear();
+                break;
             }
-
-            bestCandidates.Add(candidate);
         }
 
-        return (bestCandidates[rndForTies.Next(bestCandidates.Count)], null);
+        double bestValue = sims.Max(sim => sim.Value);
+        var bestCandidates = sims
+            .Where(sim => sim.Value >= bestValue - 1e-9)
+            .Select(sim => sim.CandidateNum)
+            .ToList();
+
+        return (bestCandidates[rnd.Next(bestCandidates.Count)], null);
     }
 
     /// <summary>
-    /// Цена кандидата: партия вперёд на копии игры - наш ход, ответ противника, наш ответ
+    /// Симулятор одного кандидата: копия игры с партией, доигрываемой по полуходам
     /// </summary>
-    private static double Simulate(GameState state, int candidateNum, double rootScore)
+    private sealed class Sim
+    {
+        public required Game Clone;
+        public required PolicyPlayer Us;
+        public required PolicyPlayer Enemy;
+        public required int CandidateNum;
+        public required int TeamId;
+        public int OurTurnNumber;
+        public int Played;
+        public double Value;
+        public bool Finished;
+    }
+
+    /// <summary>
+    /// Создать симулятор кандидата: копия игры, ход кандидата и доигрывание его составного хода
+    /// </summary>
+    private static Sim? CreateSim(GameState state, int candidateNum, double rootScore)
     {
         // игроки подставляются по индексу команды: наш - за нашу команду, политика противника - за остальные
         var players = new IPlayer[state.Board.Teams.Length];
@@ -132,67 +156,85 @@ internal static class GameSearch
         Game? clone = Game.CloneForSearch(state, players);
         if (clone == null)
         {
-            return rootScore;
+            return null;
         }
 
-        int ourTeamId = state.TeamId;
-
-        // ход кандидата и его продолжение - составной ход нашей команды
-        int ourTurnNumber = clone.TurnNumber;
+        int turnNumber = clone.TurnNumber;
         int played = 0;
         clone.Turn();
         played++;
-        while (clone.IsGameOver == false && clone.TurnNumber == ourTurnNumber && played < MaxSimTurns)
+        while (clone.IsGameOver == false && clone.TurnNumber == turnNumber && played < MaxSimTurns)
         {
             clone.Turn();
             played++;
         }
 
+        double value = rootScore;
         if (clone.IsGameOver)
         {
-            return TerminalValue(clone.Board, ourTeamId);
+            value += TerminalValue(clone.Board, state.TeamId);
         }
 
-        // лучший ответ противника
-        enemy.ResetRecording();
-        int enemyTurnNumber = ourTurnNumber + 1;
-        while (clone.IsGameOver == false && clone.TurnNumber == enemyTurnNumber && played < MaxSimTurns)
+        return new Sim
         {
-            clone.Turn();
-            played++;
-        }
+            Clone = clone,
+            Us = us,
+            Enemy = enemy,
+            CandidateNum = candidateNum,
+            TeamId = state.TeamId,
+            OurTurnNumber = turnNumber,
+            Played = played,
+            Value = value,
+            Finished = clone.IsGameOver
+        };
+    }
 
-        double enemyReply = TakeScore(enemy);
-        double value = rootScore - EnemyReplyWeight * enemyReply;
+    /// <summary>
+    /// Волна полуходов: нечётная фаза - ходы противника, чётная - наши;
+    /// ценность ветки меняется со знаком и уменьшается вдвое за пару полуходов
+    /// </summary>
+    private static void AdvanceWave(List<Sim> sims, int phase)
+    {
+        bool enemyMoves = phase % 2 == 1;
+        int phaseTurnOffset = phase;
+        double weight = 1.0 / (1 << ((phase - 1) / 2));
 
-        if (clone.IsGameOver)
+        foreach (var sim in sims.Where(sim => sim.Finished == false))
         {
-            return value + TerminalValue(clone.Board, ourTeamId);
-        }
+            var recorder = enemyMoves ? sim.Enemy : sim.Us;
+            recorder.ResetRecording();
 
-        // наш ответный выигрыш - что сможем взять следующим ходом
-        if (UseFollowUpTurn)
-        {
-            us.ResetRecording();
-            int followUpTurnNumber = enemyTurnNumber + 1;
-            while (clone.IsGameOver == false && clone.TurnNumber == followUpTurnNumber && played < MaxSimTurns)
+            int phaseTurnNumber = sim.OurTurnNumber + phaseTurnOffset;
+            while (sim.Clone.IsGameOver == false &&
+                   sim.Clone.TurnNumber == phaseTurnNumber &&
+                   sim.Played < MaxSimTurns)
             {
-                clone.Turn();
-                played++;
+                sim.Clone.Turn();
+                sim.Played++;
             }
 
-            double followUpGain = TakeScore(us);
-            if (clone.IsGameOver)
+            double gain = TakeScore(recorder);
+            sim.Value += (enemyMoves ? -1 : 1) * weight * gain;
+
+            if (sim.Clone.IsGameOver)
             {
-                value += FollowUpWeight * followUpGain + TerminalValue(clone.Board, ourTeamId);
-            }
-            else
-            {
-                value += FollowUpWeight * followUpGain;
+                sim.Value += TerminalValue(sim.Clone.Board, sim.TeamId);
+                sim.Finished = true;
             }
         }
+    }
 
-        return value;
+    /// <summary>
+    /// Отсечь ветки, отставшие от лидера больше допустимого:
+    /// углублять заведомо проигранные ветки - трата бюджета
+    /// </summary>
+    private static void PruneLostBranches(List<Sim> sims)
+    {
+        double maxValue = sims.Max(sim => sim.Value);
+        foreach (var sim in sims.Where(sim => sim.Finished == false && sim.Value < maxValue - PruneValueMargin))
+        {
+            sim.Finished = true;
+        }
     }
 
     /// <summary>
