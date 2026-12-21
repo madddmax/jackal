@@ -1,15 +1,4 @@
 import { TooltipTypes } from '../constants';
-import reducer, {
-    applyChanges,
-    applyPirateChanges,
-    chooseHumanPirate,
-    highlightHumanMoves,
-    initMap,
-    initPiratePositions,
-    initTeams,
-    setCurrentHumanTeam,
-} from '../redux/gameSlice';
-import { getMapData } from '../redux/mapDataForTests';
 import {
     constructGameLevel,
     getCellActions,
@@ -22,6 +11,17 @@ import {
     getRumTargetsCount,
     isReturnMove,
 } from '../logic/gameLogic';
+import reducer, {
+    applyChanges,
+    applyPirateChanges,
+    chooseHumanPirate,
+    highlightHumanMoves,
+    initMap,
+    initPiratePositions,
+    initTeams,
+    setCurrentHumanTeam,
+} from '../redux/gameSlice';
+import { getMapData } from '../redux/mapDataForTests';
 import { AvailableMove, BrowserStorage, FieldState, GameState } from '../types';
 import { GameTeamResponse } from '../types/gameSaga';
 import { CalcTooltipType } from './components/calcTooltipType';
@@ -259,9 +259,7 @@ describe('варианты хода в подсказке выбора', () => {
         expect(getRumTargetsCount([getAvailableMove(1), getAvailableMove(2, { isRumBottle: true })])).toEqual(0);
 
         // одна цель - на клетке нет выбора
-        expect(getRumTargetsCount([getAvailableMove(1, { isRumOnMissioner: true, targetPirateId: '600' })])).toEqual(
-            1,
-        );
+        expect(getRumTargetsCount([getAvailableMove(1, { isRumOnMissioner: true, targetPirateId: '600' })])).toEqual(1);
 
         // несколько ходов на одну цель - по-прежнему одна цель
         expect(

@@ -146,10 +146,11 @@ export const getTileImage = (
     gameId?: number,
 ): string => {
     const pack = Constants.imagesPacks[imagesPackName];
-    const tileVariants: { [tileType: string]: number } = Constants.imagesPackTiles[imagesPackName];
-    const variants = tileVariants[tileType];
-    if (!variants) return `${pack}${tileType}.png`;
+    const packTilesSettings: AppTilesSettings = Constants.imagesPackTiles[imagesPackName];
+    const tileSettings = packTilesSettings[tileType];
+    if (!tileSettings || !tileSettings.variantsCount)
+        return `${pack}${tileType}${tileSettings?.extension ?? Constants.defaultImageExtension}`;
 
     const seed = Math.imul(x, 0x9e3779b1) ^ Math.imul(y, 0x85ebca77) ^ Math.imul(gameId ?? 0, 0xc2b2ae35);
-    return `${pack}${tileType}_${(mixBits(seed) % variants) + 1}.png`;
+    return `${pack}${tileType}_${(mixBits(seed) % tileSettings.variantsCount) + 1}${tileSettings.extension ?? Constants.defaultImageExtension}`;
 };

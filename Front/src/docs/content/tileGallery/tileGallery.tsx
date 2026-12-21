@@ -18,7 +18,7 @@ const TileGallery = () => {
                             <div style={styles.cardTop}>
                                 <div style={styles.imageContainer}>
                                     <Image
-                                        src={`${imagesPath}${tile.image}.png`}
+                                        src={`${imagesPath}${tile.image}${Constants.defaultImageExtension}`}
                                         alt={tile.name}
                                         style={styles.tileImage}
                                     />
