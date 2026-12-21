@@ -39,6 +39,7 @@ export const Constants = {
         [ImagesPacksIds.classic]: {
             empty: { variantsCount: 4 },
             ship: { variantsCount: 4, extension: '.jpg' },
+            cannon: { variantsCount: 2, extension: '.jpg' },
         },
         [ImagesPacksIds.space]: {
             empty: { variantsCount: 4 },

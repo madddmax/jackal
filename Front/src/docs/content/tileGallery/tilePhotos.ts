@@ -45,7 +45,7 @@ export const tilePhotos: TilePhoto[] = [
             'ходить нельзя.',
     },
     {
-        image: 'empty_1',
+        image: 'empty',
         name: 'Пустая клетка',
         description: 'Самая спокойная клетка острова: ничего не происходит, пират просто переходит на неё.',
     },
