@@ -25,6 +25,8 @@ export enum ImageGroupsIds {
 }
 
 export const Constants = {
+    defaultImageExtension: '.png',
+
     imagesPacks: {
         [ImagesPacksIds.classic]: '/fields/',
         [ImagesPacksIds.space]: '/fields_space/',
@@ -35,20 +37,21 @@ export const Constants = {
     // файлы с такими именами есть во всех оформлениях
     imagesPackTiles: {
         [ImagesPacksIds.classic]: {
-            empty: 4,
-            ship: 4,
+            empty: { variantsCount: 4 },
+            ship: { variantsCount: 4, extension: '.jpg' },
+            cannon: { variantsCount: 2, extension: '.jpg' },
         },
         [ImagesPacksIds.space]: {
-            empty: 4,
-            ship: 4,
+            empty: { variantsCount: 4 },
+            ship: { variantsCount: 4 },
         },
         [ImagesPacksIds.dendy_8_bit]: {
-            empty: 4,
-            ship: 4,
+            empty: { variantsCount: 4 },
+            ship: { variantsCount: 4 },
         },
         [ImagesPacksIds.black_and_white]: {
-            empty: 4,
-            ship: 4,
+            empty: { variantsCount: 4 },
+            ship: { variantsCount: 4 },
         },
     },
     gameModeTypes: {

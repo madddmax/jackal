@@ -2,8 +2,8 @@ import { DocsPiratePosition } from '../types/types';
 
 const docsLogic = {
     // весь набор (файлов) разных вариаций для одного рисунка клетки (одного тайла)
-    GetTileVariants: (tileType: string, variants: number): string[] =>
-        Array.from({ length: variants }, (_, index) => `${tileType}_${index + 1}`),
+    GetTileVariants: (tileType: string, variants: number, extension: string): string[] =>
+        Array.from({ length: variants }, (_, index) => `${tileType}_${index + 1}${extension}`),
 
     CalcTopOffset: (girl: GamePiratePosition, mapSize: number, cellSize: number): number =>
         (mapSize - 1 - girl.position.y) * (cellSize + 1),

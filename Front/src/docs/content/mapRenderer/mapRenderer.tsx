@@ -96,25 +96,38 @@ const MapRenderer = () => {
     const tiles = useMemo(() => {
         // варианты рисунков добавляем отдельными клетками: по клетке на каждый вариант из imagesPackTiles,
         // включая первый (empty); сам тип с вариантами из TileTypes не берём, иначе он добавится дважды
-        const variantTileTypes = Constants.imagesPackTiles[imagesPackName];
-        const tt = TileTypes.filter((it) => !Object.keys(variantTileTypes).includes(it));
-        Object.entries(variantTileTypes).forEach(([tileType, variants]) => {
-            tt.push(...docsLogic.GetTileVariants(tileType, variants));
+        const packTilesSettings: AppTilesSettings = Constants.imagesPackTiles[imagesPackName];
+        const tt = TileTypes.filter((it) => !packTilesSettings[it]?.variantsCount).map(
+            (it) => it + Constants.defaultImageExtension,
+        );
+        Object.entries(packTilesSettings).forEach(([tileType, tileSettings]) => {
+            if (tileType !== 'ship' && tileSettings.variantsCount) {
+                tt.push(
+                    ...docsLogic.GetTileVariants(
+                        tileType,
+                        tileSettings.variantsCount,
+                        tileSettings.extension ?? Constants.defaultImageExtension,
+                    ),
+                );
+            }
         });
         while (tt.length < mapSize * mapSize) {
-            tt.push(TileTypes[Math.floor(Math.random() * TileTypes.length)]);
+            const tileType = TileTypes[Math.floor(Math.random() * TileTypes.length)];
+            const settings = packTilesSettings[tileType];
+            const varik = settings?.variantsCount ? `_${Math.floor(Math.random() * settings.variantsCount)}` : '';
+            tt.push(tileType + varik + (settings?.extension ?? Constants.defaultImageExtension));
         }
         return tt;
     }, [imagesPackName, mapSize]);
 
-    const calcTileType = (row: number, col: number, mapsize: number) => {
+    const calcImageName = (row: number, col: number, mapsize: number) => {
         if (row == 0 || row == mapsize + 1) {
-            if (col == (mapsize - 1) / 2 + 1) return row == 0 ? 'ship_1' : 'ship_2';
-            return 'water';
+            if (col == (mapsize - 1) / 2 + 1) return row == 0 ? 'ship_1.jpg' : 'ship_2.jpg';
+            return 'water.png';
         }
         if (col == 0 || col == mapsize + 1) {
-            if (row == (mapsize - 1) / 2 + 1) return col == 0 ? 'ship_3' : 'ship_4';
-            return 'water';
+            if (row == (mapsize - 1) / 2 + 1) return col == 0 ? 'ship_3.jpg' : 'ship_4.jpg';
+            return 'water.png';
         }
         return tiles[(row - 1) * mapSize + col - 1];
     };
@@ -180,7 +193,7 @@ const MapRenderer = () => {
                                                 col={cIndex}
                                                 row={mapSize - rIndex + 1}
                                                 cellSize={cellSize}
-                                                tileType={calcTileType(rIndex, cIndex, mapSize)}
+                                                imageName={calcImageName(rIndex, cIndex, mapSize)}
                                                 imagesPackName={imagesPackName}
                                                 onClick={(img: string | undefined) => {
                                                     dispatch(

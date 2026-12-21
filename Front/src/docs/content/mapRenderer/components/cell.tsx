@@ -6,17 +6,17 @@ interface CellProps {
     row: number;
     col: number;
     cellSize: number;
-    tileType: string;
+    imageName: string;
     imagesPackName: ImagesPacksIds;
     onClick: (img: string | undefined) => void;
 }
 
-const Cell = ({ row, col, onClick, cellSize, tileType, imagesPackName }: CellProps) => {
+const Cell = ({ row, col, onClick, cellSize, imageName, imagesPackName }: CellProps) => {
     const field: FieldState = {
-        tileType,
+        tileType: imageName,
         // каждой клетке - свой файл: варианты рисунка (empty, empty_2) показываем отдельными клетками,
         // поэтому случайный выбор варианта по координатам из getTileImage здесь не подходит
-        image: `${Constants.imagesPacks[imagesPackName]}${tileType}.png`,
+        image: `${Constants.imagesPacks[imagesPackName]}${imageName}`,
         levels: [
             {
                 info: {
