@@ -26,38 +26,43 @@ public class MapService : IMapService
 
         var mapGenerator = new RandomMapGenerator(mapId, request.MapSize, request.TilesPackName);
         
-        var downLanding = new CheckLandingResult(MapPositionId.Down);
-        var leftLanding = new CheckLandingResult(MapPositionId.Left);
-        var upLanding = new CheckLandingResult(MapPositionId.Up);
-        var rightLanding = new CheckLandingResult(MapPositionId.Right);
-        
-        for (int i = 2; i <= request.MapSize - 3; i++)
-        {
-            var downTile = mapGenerator.GetNext(new Position(i, 1));
-            SetLandingResult(downLanding, downTile);
-            
-            var leftTile = mapGenerator.GetNext(new Position(1, i));
-            SetLandingResult(leftLanding, leftTile);
-            
-            var upTile = mapGenerator.GetNext(new Position(i, request.MapSize - 2));
-            SetLandingResult(upLanding, upTile);
-            
-            var rightTile = mapGenerator.GetNext(new Position(request.MapSize - 2, i));
-            SetLandingResult(rightLanding, rightTile);
-        }
-
-        // порядок возврата на фронт: по возрастанию MapPositionId
-        var landingResults = new List<CheckLandingResult>
-        {
-            downLanding, leftLanding, upLanding, rightLanding
+        var landingResults = new CheckLandingResult[] {
+            new CheckLandingResult(MapPositionId.Down),
+            new CheckLandingResult(MapPositionId.Left),
+            new CheckLandingResult(MapPositionId.Up),
+            new CheckLandingResult(MapPositionId.Right)
         };
+
+        CellsChecking(mapGenerator, landingResults, 2, request.MapSize - 3);
+        CellsChecking(mapGenerator, landingResults, 3, request.MapSize - 4);
 
         foreach (var landing in landingResults)
         {
             SetLandingDifficulty(landing, request.MapSize - 4);
         }
 
-        return landingResults;
+        return landingResults.ToList();
+    }
+
+    private void CellsChecking(RandomMapGenerator mapGenerator, CheckLandingResult[] result, int start, int end)
+    {
+        int minPos = start - 1;
+        int maxPos = end + 1;
+
+        for (int i = start; i <= end; i++)
+        {
+            var downTile = mapGenerator.GetNext(new Position(i, minPos));
+            SetLandingResult(result[0], downTile);
+
+            var leftTile = mapGenerator.GetNext(new Position(minPos, i));
+            SetLandingResult(result[1], leftTile);
+
+            var upTile = mapGenerator.GetNext(new Position(i, maxPos));
+            SetLandingResult(result[2], upTile);
+
+            var rightTile = mapGenerator.GetNext(new Position(maxPos, i));
+            SetLandingResult(result[3], rightTile);
+        }
     }
 
     // номер секретной карты знает только сервер: по коду карты берём его из его публичной игры
@@ -86,19 +91,19 @@ public class MapService : IMapService
             TileType.RumBarrel => -1,
             TileType.Coin => tile.CoinsCount(),
             TileType.BigCoin => tile.BigCoinsCount() * Constants.BigCoinValue,
-            TileType.RespawnFort => 3,
+            TileType.RespawnFort => 5,
             TileType.Friday => 3,
             TileType.Missioner => 3,
             TileType.Lighthouse => 3,
             TileType.BenGunn => 3,
             TileType.Hole => 3,
             TileType.Horse => 3,
-            TileType.Fort => 1,
-            TileType.RumBottle => 1,
-            TileType.Arrow => 1,
+            TileType.RumBottle => tile.RumBottlesCount(),
+            TileType.Arrow => tile.ArrowsCount() == 1 ? -1 : tile.ArrowsCount() - 1,
             TileType.Ice => 1,
             TileType.Airplane => 1,
             TileType.Quake => 1,
+            TileType.Fort => 0,
             TileType.Caramba => 0,
             TileType.Jungle => 0,
             TileType.Balloon => 0,

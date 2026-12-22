@@ -30,31 +30,31 @@ public class MapServiceTests
             },
             [7] = new List<CheckLandingResult>
             {
-                new(MapPositionId.Down) { Cannibals = 0, Coins = 0, Difficulty = DifficultyLevel.Medium, DifficultyPoints = -1 },
+                new(MapPositionId.Down) { Cannibals = 0, Coins = 0, Difficulty = DifficultyLevel.Medium, DifficultyPoints = -2 },
                 new(MapPositionId.Left) { Cannibals = 0, Coins = 0, Difficulty = DifficultyLevel.Medium, DifficultyPoints = 3 },
-                new(MapPositionId.Up) { Cannibals = 0, Coins = 4, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 2 },
-                new(MapPositionId.Right) { Cannibals = 0, Coins = 1, Difficulty = DifficultyLevel.Easy, DifficultyPoints = -1 }
+                new(MapPositionId.Up) { Cannibals = 0, Coins = 4, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 1 },
+                new(MapPositionId.Right) { Cannibals = 0, Coins = 1, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 1 }
             },
             [9] = new List<CheckLandingResult>
             {
-                new(MapPositionId.Down) { Cannibals = 0, Coins = 0, Difficulty = DifficultyLevel.Easy, DifficultyPoints = -6 },
-                new(MapPositionId.Left) { Cannibals = 0, Coins = 4, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 7 },
-                new(MapPositionId.Up) { Cannibals = 0, Coins = 3, Difficulty = DifficultyLevel.Easy, DifficultyPoints = -2 },
-                new(MapPositionId.Right) { Cannibals = 0, Coins = 5, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 1 }
+                new(MapPositionId.Down) { Cannibals = 0, Coins = 0, Difficulty = DifficultyLevel.Easy, DifficultyPoints = -4 },
+                new(MapPositionId.Left) { Cannibals = 0, Coins = 4, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 2 },
+                new(MapPositionId.Up) { Cannibals = 0, Coins = 3, Difficulty = DifficultyLevel.Easy, DifficultyPoints = -3 },
+                new(MapPositionId.Right) { Cannibals = 0, Coins = 5, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 6 }
             },
             [11] = new List<CheckLandingResult>
             {
-                new(MapPositionId.Down) { Cannibals = 0, Coins = 0, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 2 },
-                new(MapPositionId.Left) { Cannibals = 0, Coins = 0, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 4 },
-                new(MapPositionId.Up) { Cannibals = 0, Coins = 0, Difficulty = DifficultyLevel.Easy, DifficultyPoints = -5 },
-                new(MapPositionId.Right) { Cannibals = 0, Coins = 0, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 0 }
+                new(MapPositionId.Down) { Cannibals = 0, Coins = 0, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 4 },
+                new(MapPositionId.Left) { Cannibals = 0, Coins = 0, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 10 },
+                new(MapPositionId.Up) { Cannibals = 0, Coins = 3, Difficulty = DifficultyLevel.Easy, DifficultyPoints = -4 },
+                new(MapPositionId.Right) { Cannibals = 0, Coins = 0, Difficulty = DifficultyLevel.Easy, DifficultyPoints = -1 }
             },
             [13] = new List<CheckLandingResult>
             {
-                new(MapPositionId.Down) { Cannibals = 0, Coins = 2, Difficulty = DifficultyLevel.Easy, DifficultyPoints = -3 },
-                new(MapPositionId.Left) { Cannibals = 0, Coins = 4, Difficulty = DifficultyLevel.Easy, DifficultyPoints = -1 },
-                new(MapPositionId.Up) { Cannibals = 0, Coins = 7, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 13 },
-                new(MapPositionId.Right) { Cannibals = 1, Coins = 1, Difficulty = DifficultyLevel.Medium, DifficultyPoints = -2 }
+                new(MapPositionId.Down) { Cannibals = 0, Coins = 2, Difficulty = DifficultyLevel.Easy, DifficultyPoints = -1 },
+                new(MapPositionId.Left) { Cannibals = 0, Coins = 8, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 4 },
+                new(MapPositionId.Up) { Cannibals = 0, Coins = 10, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 18 },
+                new(MapPositionId.Right) { Cannibals = 1, Coins = 1, Difficulty = DifficultyLevel.Medium, DifficultyPoints = 4 }
             }
         };
 
@@ -70,52 +70,52 @@ public class MapServiceTests
         {
             [TilesPackFactory.Basic] = new List<CheckLandingResult>
             {
-                new(MapPositionId.Down) { Cannibals = 0, Coins = 4, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 6 },
-                new(MapPositionId.Left) { Cannibals = 0, Coins = 3, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 1 },
-                new(MapPositionId.Up) { Cannibals = 0, Coins = 5, Difficulty = DifficultyLevel.Easy, DifficultyPoints = -1 },
-                new(MapPositionId.Right) { Cannibals = 0, Coins = 0, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 3 }
+                new(MapPositionId.Down) { Cannibals = 0, Coins = 8, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 9 },
+                new(MapPositionId.Left) { Cannibals = 0, Coins = 3, Difficulty = DifficultyLevel.Easy, DifficultyPoints = -10 },
+                new(MapPositionId.Up) { Cannibals = 0, Coins = 5, Difficulty = DifficultyLevel.Easy, DifficultyPoints = -3 },
+                new(MapPositionId.Right) { Cannibals = 0, Coins = 1, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 5 }
             },
             [TilesPackFactory.BasicExpansion] = new List<CheckLandingResult>
             {
-                new(MapPositionId.Down) { Cannibals = 0, Coins = 0, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 1 },
+                new(MapPositionId.Down) { Cannibals = 0, Coins = 1, Difficulty = DifficultyLevel.Easy, DifficultyPoints = -4 },
                 new(MapPositionId.Left) { Cannibals = 0, Coins = 1, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 6 },
-                new(MapPositionId.Up) { Cannibals = 0, Coins = 9, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 13 },
-                new(MapPositionId.Right) { Cannibals = 0, Coins = 0, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 0 }
+                new(MapPositionId.Up) { Cannibals = 0, Coins = 9, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 16 },
+                new(MapPositionId.Right) { Cannibals = 0, Coins = 1, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 5 }
             },
             [TilesPackFactory.TreasuryIsland] = new List<CheckLandingResult>
             {
-                new(MapPositionId.Down) { Cannibals = 0, Coins = 2, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 2 },
-                new(MapPositionId.Left) { Cannibals = 0, Coins = 1, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 0 },
-                new(MapPositionId.Up) { Cannibals = 0, Coins = 3, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 4 },
-                new(MapPositionId.Right) { Cannibals = 0, Coins = 0, Difficulty = DifficultyLevel.Easy, DifficultyPoints = -4 }
+                new(MapPositionId.Down) { Cannibals = 0, Coins = 9, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 9 },
+                new(MapPositionId.Left) { Cannibals = 0, Coins = 1, Difficulty = DifficultyLevel.Easy, DifficultyPoints = -3 },
+                new(MapPositionId.Up) { Cannibals = 0, Coins = 3, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 0 },
+                new(MapPositionId.Right) { Cannibals = 0, Coins = 0, Difficulty = DifficultyLevel.Easy, DifficultyPoints = -5 }
             },
             [TilesPackFactory.Fast] = new List<CheckLandingResult>
             {
-                new(MapPositionId.Down) { Cannibals = 0, Coins = 3, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 11 },
-                new(MapPositionId.Left) { Cannibals = 0, Coins = 1, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 5 },
-                new(MapPositionId.Up) { Cannibals = 0, Coins = 4, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 0 },
-                new(MapPositionId.Right) { Cannibals = 0, Coins = 0, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 7 }
+                new(MapPositionId.Down) { Cannibals = 0, Coins = 4, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 13 },
+                new(MapPositionId.Left) { Cannibals = 0, Coins = 1, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 8 },
+                new(MapPositionId.Up) { Cannibals = 0, Coins = 4, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 6 },
+                new(MapPositionId.Right) { Cannibals = 0, Coins = 1, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 6 }
             },
             [TilesPackFactory.Imbalance] = new List<CheckLandingResult>
             {
-                new(MapPositionId.Down) { Cannibals = 0, Coins = 2, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 5 },
-                new(MapPositionId.Left) { Cannibals = 0, Coins = 1, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 9 },
-                new(MapPositionId.Up) { Cannibals = 0, Coins = 5, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 11 },
-                new(MapPositionId.Right) { Cannibals = 0, Coins = 0, Difficulty = DifficultyLevel.Easy, DifficultyPoints = -3 }
+                new(MapPositionId.Down) { Cannibals = 0, Coins = 3, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 10 },
+                new(MapPositionId.Left) { Cannibals = 0, Coins = 1, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 16 },
+                new(MapPositionId.Up) { Cannibals = 2, Coins = 5, Difficulty = DifficultyLevel.Hard, DifficultyPoints = -4 },
+                new(MapPositionId.Right) { Cannibals = 0, Coins = 0, Difficulty = DifficultyLevel.Easy, DifficultyPoints = -2 }
             },
             [TilesPackFactory.AllGold] = new List<CheckLandingResult>
             {
-                new(MapPositionId.Down) { Cannibals = 0, Coins = 9, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 9 },
-                new(MapPositionId.Left) { Cannibals = 0, Coins = 11, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 11 },
-                new(MapPositionId.Up) { Cannibals = 0, Coins = 7, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 7 },
-                new(MapPositionId.Right) { Cannibals = 0, Coins = 13, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 13 }
+                new(MapPositionId.Down) { Cannibals = 0, Coins = 16, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 16 },
+                new(MapPositionId.Left) { Cannibals = 0, Coins = 16, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 16 },
+                new(MapPositionId.Up) { Cannibals = 0, Coins = 14, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 14 },
+                new(MapPositionId.Right) { Cannibals = 0, Coins = 18, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 18 }
             },
             [TilesPackFactory.Testing] = new List<CheckLandingResult>
             {
-                new(MapPositionId.Down) { Cannibals = 0, Coins = 4, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 8 },
-                new(MapPositionId.Left) { Cannibals = 0, Coins = 1, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 5 },
-                new(MapPositionId.Up) { Cannibals = 0, Coins = 4, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 10 },
-                new(MapPositionId.Right) { Cannibals = 0, Coins = 0, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 2 }
+                new(MapPositionId.Down) { Cannibals = 0, Coins = 5, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 15 },
+                new(MapPositionId.Left) { Cannibals = 0, Coins = 1, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 2 },
+                new(MapPositionId.Up) { Cannibals = 1, Coins = 6, Difficulty = DifficultyLevel.Medium, DifficultyPoints = 10 },
+                new(MapPositionId.Right) { Cannibals = 0, Coins = 1, Difficulty = DifficultyLevel.Easy, DifficultyPoints = 3 }
             }
         };
 
@@ -130,7 +130,7 @@ public class MapServiceTests
             AssertLandingMatchesMap(levels, 1, 9, pack, packExpectations[pack]);
         }
 
-        Assert.Equal(new[] { DifficultyLevel.Easy, DifficultyLevel.Medium }, levels.Order());
+        Assert.Equal(new[] { DifficultyLevel.Easy, DifficultyLevel.Medium, DifficultyLevel.Hard }, levels.Order());
     }
 
     [Fact]
