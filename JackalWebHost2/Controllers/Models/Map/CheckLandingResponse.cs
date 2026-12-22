@@ -16,4 +16,9 @@ public class CheckLandingResponse
     /// Сложность
     /// </summary>
     public DifficultyLevel Difficulty { get; set; }
+    
+    /// <summary>
+    /// Очки сложности
+    /// </summary>
+    public int DifficultyPoints { get; set; }
 }

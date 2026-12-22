@@ -73,7 +73,38 @@ public class MapService : IMapService
         landing.Coins += tile.CoinsCount();
         landing.Coins += tile.BigCoinsCount() * Constants.BigCoinValue;
         landing.Cannibals += tile.Type == TileType.Cannibal ? 1 : 0;
+        landing.DifficultyPoints += CalcDifficultyPoints(tile);
     }
+    private static int CalcDifficultyPoints(Tile tile) =>
+        tile.Type switch
+        {
+            TileType.Spinning => -tile.SpinningCount,
+            TileType.Cannibal => -5,
+            TileType.Cannon => -5,
+            TileType.Crocodile => -1,
+            TileType.Trap => -1,
+            TileType.RumBarrel => -1,
+            TileType.Coin => tile.CoinsCount(),
+            TileType.BigCoin => tile.BigCoinsCount() * Constants.BigCoinValue,
+            TileType.RespawnFort => 3,
+            TileType.Friday => 3,
+            TileType.Missioner => 3,
+            TileType.Lighthouse => 3,
+            TileType.BenGunn => 3,
+            TileType.Hole => 3,
+            TileType.Horse => 3,
+            TileType.Fort => 1,
+            TileType.RumBottle => 1,
+            TileType.Arrow => 1,
+            TileType.Ice => 1,
+            TileType.Airplane => 1,
+            TileType.Quake => 1,
+            TileType.Caramba => 0,
+            TileType.Jungle => 0,
+            TileType.Balloon => 0,
+            TileType.Cannabis => 0,
+            _ => 0
+        };
 
     private static void SetLandingDifficulty(CheckLandingResult landing, int landSize)
     {
