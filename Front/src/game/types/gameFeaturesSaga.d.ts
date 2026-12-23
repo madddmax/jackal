@@ -8,4 +8,5 @@ export interface CheckMapRequest {
 export interface CheckMapResponse {
     direction: string;
     difficulty: string;
+    difficultyPoints: number;
 }

@@ -24,4 +24,9 @@ public class CheckLandingResult(MapPositionId position)
     /// Людоеды
     /// </summary>
     public int Cannibals { get; set; }
+    
+    /// <summary>
+    /// Очки сложности
+    /// </summary>
+    public int DifficultyPoints { get; set; }
 }

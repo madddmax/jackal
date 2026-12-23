@@ -52,6 +52,7 @@ public class MapController(IMapService mapService, IConfiguration configuration)
         new()
         {
             Position = landing.Position,
-            Difficulty = landing.Difficulty
+            Difficulty = landing.Difficulty,
+            DifficultyPoints = landing.DifficultyPoints
         };
 }

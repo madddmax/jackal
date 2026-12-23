@@ -23,6 +23,7 @@
 
     <ItemGroup>
       <ProjectReference Include="..\Jackal.Core\Jackal.Core.csproj" />
+      <ProjectReference Include="..\JackalWebHost2\JackalWebHost2.csproj" />
     </ItemGroup>
 
 </Project>
