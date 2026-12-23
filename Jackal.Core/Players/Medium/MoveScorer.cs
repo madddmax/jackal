@@ -551,6 +551,7 @@ internal sealed class MoveScorer(TurnAnalysis analysis, Position? quakeFirstCell
 
     private readonly Dictionary<Position, double> _zoneGains = [];
     private Position? _ownLanding;
+    private Position? _allyLanding;
     private List<Position>? _enemyLandings;
     private List<Position>? _enemyShips;
     private bool _landingsReady;
@@ -563,6 +564,9 @@ internal sealed class MoveScorer(TurnAnalysis analysis, Position? quakeFirstCell
         }
 
         _ownLanding = _board.GetShipLanding(_analysis.Team.ShipPosition);
+        _allyLanding = _analysis.Team.AllyTeamId.HasValue
+            ? _board.GetShipLanding(_board.Teams[_analysis.Team.AllyTeamId.Value].ShipPosition)
+            : null;
         _enemyLandings = _analysis.EnemyTeamIds
             .Select(id => _board.GetShipLanding(_board.Teams[id].ShipPosition))
             .ToList();
@@ -586,6 +590,13 @@ internal sealed class MoveScorer(TurnAnalysis analysis, Position? quakeFirstCell
         EnsureLandings();
 
         double own = 1.0 / (1 + Board.Distance(cell, _ownLanding));
+
+        // высадка союзника (2x2) - вторая своя зона с половинным весом
+        if (_allyLanding != null)
+        {
+            own += 0.5 / (1 + Board.Distance(cell, _allyLanding));
+        }
+
         double enemy = _enemyLandings.Count > 0
             ? _enemyLandings.Max(landing => 1.0 / (1 + Board.Distance(cell, landing)))
             : 0;
@@ -610,9 +621,6 @@ internal sealed class MoveScorer(TurnAnalysis analysis, Position? quakeFirstCell
 
     private readonly Dictionary<Position, double> _tileQualities = [];
 
-    /// <summary>
-    /// Полезность клетки тому, кто на неё высадится:
-    /// конь и стрелки дают мобильность, герои - лишнего пирата,
     /// <summary>
     /// Полезность клетки тому, кто на неё высадится:
     /// конь даёт мобильность, герои - лишнего пирата,
