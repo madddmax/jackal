@@ -14,9 +14,17 @@ namespace Jackal.BotArena;
 
 /// <summary>
 /// Консольное приложение для оценки силы игроков ботов.
-/// Аргументы командной строки: [бот1] [бот2] [число игр] [число потоков], например: medium easy 500 4.
-/// Боты: easy, medium, hard. Без аргументов играют easy и medium.
-/// Каждая карта играется дважды - боты меняются местами.
+/// Аргументы командной строки:
+///   [бот1] [бот2] [число игр] [число потоков]                 - игра один на один (по умолчанию);
+///   [бот1] [бот2] [бот3] [бот4] [число игр] [число потоков] [режим] - игра на четыре игрока.
+/// Боты: easy, medium, hard, oldhard. Без аргументов играют easy и medium.
+/// Число ботов: 2 или 4. Режим: ffa - каждый сам за себя (по умолчанию), 2x2 - пары 1+3 и 2+4
+/// (для пары против пары указывайте боты чересчур: 1-й и 3-й - одна пара, 2-й и 4-й - другая).
+/// Примеры:
+///   dotnet run --project Jackal.BotArena -- medium easy 500 4
+///   dotnet run --project Jackal.BotArena -- hard hard medium medium 200 8 2x2
+///   dotnet run --project Jackal.BotArena -- hard medium medium medium 100 8 ffa
+/// Каждая карта играется дважды - боты меняются местами (для игры на четверых карта одна).
 /// </summary>
 internal static class Program
 {
@@ -85,47 +93,79 @@ internal static class Program
 
     private static void Main(string[] args)
     {
-        string firstBot = args.Length > 0 ? args[0] : "easy";
-        string secondBot = args.Length > 1 ? args[1] : "medium";
-        int gamesCount = args.Length > 2 && int.TryParse(args[2], out int games) && games > 0
-            ? games
-            : DefaultGamesCount;
-        int threads = args.Length > 3 && int.TryParse(args[3], out int count) && count > 0
-            ? count
-            : DefaultThreads;
-
-        if (Bots.ContainsKey(firstBot) == false || Bots.ContainsKey(secondBot) == false)
+        // имена ботов - первые аргументы, распознаваемые как имена ботов (2 или 4 имени)
+        var botNames = new List<string>();
+        int argIndex = 0;
+        while (argIndex < args.Length && Bots.ContainsKey(args[argIndex]))
         {
-            Console.WriteLine($"Unknown bot name. Known bots: {string.Join(", ", Bots.Keys)}");
-            Console.WriteLine("Usage: Jackal.BotArena [bot1] [bot2] [games] [threads]");
+            botNames.Add(args[argIndex]);
+            argIndex++;
+        }
+
+        if (botNames.Count is not (2 or 4))
+        {
+            Console.WriteLine("Usage: Jackal.BotArena [бот1] [бот2] [игр] [потоков] [режим]");
+            Console.WriteLine("       или четыре имени бота - игра на четверых (режим: ffa или 2x2)");
+            Console.WriteLine($"       боты: {string.Join(", ", Bots.Keys)}");
+            Console.WriteLine("Пример: Jackal.BotArena hard hard medium medium 200 8 2x2");
             return;
         }
 
+        int gamesCount = args.Length > argIndex && int.TryParse(args[argIndex], out int games) && games > 0
+            ? games
+            : DefaultGamesCount;
+        argIndex++;
+
+        int threads = args.Length > argIndex && int.TryParse(args[argIndex], out int count) && count > 0
+            ? count
+            : DefaultThreads;
+        argIndex++;
+
+        // режим игры: ffa - каждый сам за себя (по умолчанию), 2x2 - пары 1+3 и 2+4
+        var gameMode = GameModeType.FreeForAll;
+        if (args.Length > argIndex)
+        {
+            gameMode = args[argIndex].Equals("2x2", StringComparison.OrdinalIgnoreCase)
+                ? GameModeType.TwoPlayersInTeam
+                : gameMode;
+        }
+
         Console.WriteLine(
-            $"Players: {firstBot} vs {secondBot} | Games = {gamesCount} | Threads = {threads}"
-        );
+            $"Players: {string.Join(", ", botNames)} | Mode = {gameMode} | " +
+            $"Games = {gamesCount} | Threads = {threads}");
 
         var parallelOptions = new ParallelOptions { MaxDegreeOfParallelism = threads };
         var timeElapsed = StopwatchMeter.GetElapsed(() =>
         {
-            Parallel.For(0, gamesCount / 2, parallelOptions, mapIndex =>
+            if (botNames.Count == 2)
             {
                 // каждая карта играется дважды: боты меняются местами
-                PlayGame(mapIndex + 1, firstBot, secondBot);
-                PlayGame(mapIndex + 1, secondBot, firstBot);
-                Interlocked.Add(ref _games, 2);
-            });
+                Parallel.For(0, gamesCount / 2, parallelOptions, mapIndex =>
+                {
+                    PlayGame(mapIndex + 1, gameMode, botNames[0], botNames[1]);
+                    PlayGame(mapIndex + 1, gameMode, botNames[1], botNames[0]);
+                    Interlocked.Add(ref _games, 2);
+                });
+            }
+            else
+            {
+                Parallel.For(0, gamesCount, parallelOptions, mapIndex =>
+                {
+                    PlayGame(mapIndex + 1, gameMode, botNames.ToArray());
+                    Interlocked.Increment(ref _games);
+                });
+            }
         });
 
         ShowStat(_games, timeElapsed);
     }
 
-    private static void PlayGame(int mapId, string firstBot, string secondBot)
+    private static void PlayGame(int mapId, GameModeType gameMode, params string[] botNames)
     {
         // на каждую игру свои боты: один и тот же бот не приспособлен ходить в нескольких играх сразу
-        IPlayer[] players = [Bots[firstBot](), Bots[secondBot]()];
+        IPlayer[] players = botNames.Select(name => Bots[name]()).ToArray();
         var randomMap = new RandomMapGenerator(mapId, MapSize, TilesPackFactory.Extended);
-        var gameRequest = new GameRequest(MapSize, randomMap, players);
+        var gameRequest = new GameRequest(MapSize, randomMap, players, gameMode);
         var game = new Game(gameRequest);
 
         while (game.IsGameOver == false)

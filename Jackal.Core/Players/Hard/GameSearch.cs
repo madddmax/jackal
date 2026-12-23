@@ -132,6 +132,8 @@ internal static class GameSearch
         public required PolicyPlayer Enemy;
         public required int CandidateNum;
         public required int TeamId;
+        public required int AllyTeamId;
+        public required int TeamsCount;
         public int OurTurnNumber;
         public int Played;
         public double Value;
@@ -146,7 +148,7 @@ internal static class GameSearch
         // игроки подставляются по индексу команды: наш - за нашу команду, политика противника - за остальные
         var players = new IPlayer[state.Board.Teams.Length];
         var us = new PolicyPlayer();
-        us.ScriptFirstMove(candidateNum);
+        us.ScriptFirstMove(candidateNum, state.SearchInfo.TurnNumber);
         var enemy = new PolicyPlayer();
         for (int team = 0; team < players.Length; team++)
         {
@@ -172,7 +174,7 @@ internal static class GameSearch
         double value = rootScore;
         if (clone.IsGameOver)
         {
-            value += TerminalValue(clone.Board, state.TeamId);
+            value += TerminalValue(clone.Board, state.TeamId, state.Board.Teams[state.TeamId].AllyTeamId ?? -1);
         }
 
         return new Sim
@@ -182,6 +184,8 @@ internal static class GameSearch
             Enemy = enemy,
             CandidateNum = candidateNum,
             TeamId = state.TeamId,
+            AllyTeamId = state.Board.Teams[state.TeamId].AllyTeamId ?? -1,
+            TeamsCount = state.Board.Teams.Length,
             OurTurnNumber = turnNumber,
             Played = played,
             Value = value,
@@ -190,21 +194,22 @@ internal static class GameSearch
     }
 
     /// <summary>
-    /// Волна полуходов: нечётная фаза - ходы противника, чётная - наши;
-    /// ценность ветки меняется со знаком и уменьшается вдвое за пару полуходов
+    /// Волна полуходов: за волну каждая живая ветка играет один командный ход.
+    /// Ходит команда с номером (своя + номер фазы) по кругу: за наш ход и ход союзника
+    /// ценность ветки растёт, за ход противника - падает; вес падает вдвое за пару полуходов
     /// </summary>
     private static void AdvanceWave(List<Sim> sims, int phase)
     {
-        bool enemyMoves = phase % 2 == 1;
-        int phaseTurnOffset = phase;
         double weight = 1.0 / (1 << ((phase - 1) / 2));
 
         foreach (var sim in sims.Where(sim => sim.Finished == false))
         {
-            var recorder = enemyMoves ? sim.Enemy : sim.Us;
+            int moverTeam = (sim.TeamId + phase) % sim.TeamsCount;
+            bool moverIsEnemy = moverTeam != sim.TeamId && moverTeam != sim.AllyTeamId;
+            var recorder = moverIsEnemy ? sim.Enemy : sim.Us;
             recorder.ResetRecording();
 
-            int phaseTurnNumber = sim.OurTurnNumber + phaseTurnOffset;
+            int phaseTurnNumber = sim.OurTurnNumber + phase;
             while (sim.Clone.IsGameOver == false &&
                    sim.Clone.TurnNumber == phaseTurnNumber &&
                    sim.Played < MaxSimTurns)
@@ -214,11 +219,15 @@ internal static class GameSearch
             }
 
             double gain = TakeScore(recorder);
-            sim.Value += (enemyMoves ? -1 : 1) * weight * gain;
+
+            // вес хода противника делится на число противников: в 4-игровой партии
+            // ходы соперников ослабляют не только нас, но и друг друга
+            double enemyFactor = sim.TeamsCount > 2 ? 1.0 / (sim.TeamsCount - 1) : 1.0;
+            sim.Value += (moverIsEnemy ? -1 : 1) * weight * enemyFactor * gain;
 
             if (sim.Clone.IsGameOver)
             {
-                sim.Value += TerminalValue(sim.Clone.Board, sim.TeamId);
+                sim.Value += TerminalValue(sim.Clone.Board, sim.TeamId, sim.AllyTeamId);
                 sim.Finished = true;
             }
         }
@@ -244,17 +253,28 @@ internal static class GameSearch
         double.IsNegativeInfinity(player.BestChosenScore) ? 0 : player.BestChosenScore;
 
     /// <summary>
-    /// Цена конца партии: победа или ничья стоят всех монет, поражение - тоже
+    /// Цена конца партии: победа или ничья стоят всех монет, поражение - тоже.
+    /// В режиме 2x2 монеты синхронизированы в паре - сравниваем суммарные монеты пар
     /// </summary>
-    private static double TerminalValue(Board board, int ourTeamId)
+    private static double TerminalValue(Board board, int ourTeamId, int allyTeamId)
     {
-        int maxCoins = board.Teams.Max(team => team.Coins);
-        if (board.Teams[ourTeamId].Coins < maxCoins)
+        int ourPairCoins = board.Teams[ourTeamId].Coins +
+                           (allyTeamId >= 0 ? board.Teams[allyTeamId].Coins : 0);
+
+        var otherPairCoins = board.Teams
+            .Where(team => team.Id != ourTeamId && team.Id != allyTeamId)
+            .GroupBy(team => team.AllyTeamId.HasValue ? Math.Min(team.Id, team.AllyTeamId.Value) : team.Id)
+            .Select(group => group.Sum(team => team.Coins))
+            .ToList();
+
+        int maxOtherPairCoins = otherPairCoins.Count > 0 ? otherPairCoins.Max() : 0;
+
+        if (ourPairCoins < maxOtherPairCoins)
         {
             return -WinScore;
         }
 
-        bool isTie = board.Teams.Count(team => team.Coins == maxCoins) > 1;
+        bool isTie = ourPairCoins == maxOtherPairCoins;
         return isTie ? 0 : WinScore;
     }
 }

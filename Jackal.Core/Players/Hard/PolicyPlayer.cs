@@ -1,5 +1,6 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using Jackal.Core.Domain;
 
 namespace Jackal.Core.Players.Hard;
@@ -19,6 +20,11 @@ internal sealed class PolicyPlayer : IPlayer
     private int? _scriptedMoveNum;
 
     /// <summary>
+    /// Номер хода, на который запланирован кандидат
+    /// </summary>
+    private int _scriptedTurnNumber = -1;
+
+    /// <summary>
     /// Лучшая ценность выбранного хода с момента последней записи
     /// </summary>
     public double BestChosenScore { get; private set; }
@@ -26,9 +32,10 @@ internal sealed class PolicyPlayer : IPlayer
     /// <summary>
     /// Задать первый ход симуляции - кандидата поиска
     /// </summary>
-    public void ScriptFirstMove(int moveNum)
+    public void ScriptFirstMove(int moveNum, int turnNumber)
     {
         _scriptedMoveNum = moveNum;
+        _scriptedTurnNumber = turnNumber;
     }
 
     /// <summary>
@@ -48,8 +55,13 @@ internal sealed class PolicyPlayer : IPlayer
     public (int moveNum, Guid? pirateId) OnMove(GameState gameState)
     {
         Move[] moves = gameState.AvailableMoves;
+        int currentTurn = gameState.SearchInfo?.TurnNumber ?? -1;
 
-        if (_scriptedMoveNum.HasValue)
+        // scripted ход применяется только на запланированном ходу и в границах списка;
+        // если симуляция разошлась с реальной партией (составной ход, хи-хи) - ходим политикой
+        if (_scriptedMoveNum.HasValue &&
+            _scriptedTurnNumber == currentTurn &&
+            _scriptedMoveNum.Value < moves.Length)
         {
             int scripted = _scriptedMoveNum.Value;
             _scriptedMoveNum = null;
@@ -61,6 +73,9 @@ internal sealed class PolicyPlayer : IPlayer
 
             return (scripted, null);
         }
+
+        // запланированный ход не спросили (состояние разошлось) - сбрасываем
+        _scriptedMoveNum = null;
 
         var (scores, bestMoveNum) = GreedyChooser.ScoreMoves(gameState, _rnd, _quakeFirstCell);
         double chosenScore = scores[bestMoveNum];
