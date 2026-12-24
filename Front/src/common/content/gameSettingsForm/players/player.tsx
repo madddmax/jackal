@@ -17,7 +17,7 @@ interface PlayerProps {
     type: string;
     userName?: string;
     imageGroupId: ImageGroupsIds;
-    posInfo?: string;
+    posInfo?: GameForecast;
     changePlayer: (pos: number) => void;
     changeGroup: (grpId: ImageGroupsIds) => void;
     allowedGamers: PlayerInfo[];
@@ -131,7 +131,11 @@ const Player = ({
                     onClick={showGroupModal}
                 />
                 {userName && <div className={classes.userName}>{userName}</div>}
-                {posInfo && <div>{posInfo}</div>}
+                {posInfo && (
+                    <div className={classes.forecast}>
+                        {posInfo.description} ({posInfo.score})
+                    </div>
+                )}
             </div>
             <Tooltip
                 ref={actionsTooltip}

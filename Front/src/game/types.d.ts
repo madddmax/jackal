@@ -4,7 +4,7 @@ import { GameLevel } from '/game/types/gameContent';
 export interface GameState {
     stat?: GameStat;
     teamScores?: GameScore[];
-    mapForecasts?: string[];
+    mapForecasts?: GameForecast[];
     hasPirateAutoChange: boolean;
     includeMovesWithRum: boolean;
     buyTileForCoin: boolean;

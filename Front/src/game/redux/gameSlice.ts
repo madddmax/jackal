@@ -708,7 +708,7 @@ export const gameSlice = createSlice({
         setTilesPackNames: (state, action: PayloadAction<string[]>) => {
             state.gameSettings.tilesPackNames = action.payload;
         },
-        setMapForecasts: (state, action: PayloadAction<string[] | undefined>) => {
+        setMapForecasts: (state, action: PayloadAction<GameForecast[] | undefined>) => {
             state.mapForecasts = action.payload;
         },
     },
@@ -743,7 +743,7 @@ export const gameSlice = createSlice({
         getUserSettings: (state): BrowserStorage => state.userSettings,
         getGameSettings: (state): GameStateSettings => state.gameSettings,
         getGameField: (state, row: number, col: number): FieldState => state.fields[row][col],
-        getMapForecasts: (state): string[] | undefined => state.mapForecasts,
+        getMapForecasts: (state): GameForecast[] | undefined => state.mapForecasts,
         getPirateAutoChange: (state): boolean => state.hasPirateAutoChange,
         getIncludeMovesWithRum: (state): boolean => state.includeMovesWithRum,
         getGameStatistics: (state): GameStat | undefined => state.stat,

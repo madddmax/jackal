@@ -13,3 +13,8 @@ interface GameScore {
     rumBottles: number;
     wasteTime: number;
 }
+
+interface GameForecast {
+    description: string;
+    score: number;
+}
