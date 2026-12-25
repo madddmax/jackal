@@ -26,9 +26,8 @@ internal static class GreedyChooser
     /// <param name="gameState">Состояние игры</param>
     /// <param name="rnd">Рандом для розыгрыша равных ходов</param>
     /// <param name="quakeFirstCell">Первая клетка разлома: нужна, пока выбирается вторая</param>
-    /// <param name="useZoneQuakeModel">Модель разлома: зональная или старая</param>
     public static (double[] Scores, int BestMoveNum) ScoreMoves(
-        GameState gameState, Random rnd, Position? quakeFirstCell, bool useZoneQuakeModel = true)
+        GameState gameState, Random rnd, Position? quakeFirstCell)
     {
         Move[] moves = gameState.AvailableMoves;
         var scores = new double[moves.Length];
@@ -39,7 +38,7 @@ internal static class GreedyChooser
 
         // первая клетка разлома нужна, только пока выбирается вторая - тогда все ходы за неё
         Position? quakeFirst = moves[0].WithQuakeLast ? quakeFirstCell : null;
-        var scorer = new MoveScorer(analysis, quakeFirst, useZoneQuakeModel, ScoutOpenBonus);
+        var scorer = new MoveScorer(analysis, quakeFirst, ScoutOpenBonus);
 
         // при хи-хи траве ход команды делает соперник: выбираем ход, который ей вреден
         bool sabotage = board.Teams[gameState.TeamId].PlayerName != gameState.PlayerName;
