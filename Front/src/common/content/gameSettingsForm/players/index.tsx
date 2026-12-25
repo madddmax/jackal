@@ -10,7 +10,7 @@ export interface PlayersProps {
     players: PlayersInfo;
     allowedGamers: PlayerInfo[];
     setPlayers: (data: PlayersInfo) => void;
-    mapInfo?: string[];
+    mapInfo?: GameForecast[];
     isPublic: boolean;
 }
 

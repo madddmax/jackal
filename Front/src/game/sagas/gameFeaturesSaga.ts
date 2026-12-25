@@ -25,7 +25,14 @@ export function* checkMap(action: PayloadAction<CheckMapRequest>) {
                 params: action.payload,
             }),
     );
-    yield put(setMapForecasts(result.data.map((it) => it.difficulty)));
+    yield put(
+        setMapForecasts(
+            result.data.map((it) => ({
+                description: it.difficulty,
+                score: it.difficultyPoints,
+            })),
+        ),
+    );
 }
 
 export default function* rootSaga() {
