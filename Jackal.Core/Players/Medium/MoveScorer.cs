@@ -7,16 +7,12 @@ namespace Jackal.Core.Players.Medium;
 
 /// <param name="analysis">Разбор позиции</param>
 /// <param name="quakeFirstCell">Первая клетка разлома, когда выбирается вторая</param>
-/// <param name="useZoneQuakeModel">Модель разлома: true - зональная (полезная клетка в свою зону,
-/// вредная - в зону противника), false - старая (уносим вредную клетку подальше от своих)</param>
 /// <param name="scoutOpenBonus">Бонус за открытие закрытой клетки, 0 - не учитывать:
 /// без бонуса высадка на закрытую клетку высадки соперничает с перестановками корабля на равных</param>
-internal sealed class MoveScorer(TurnAnalysis analysis, Position? quakeFirstCell, bool useZoneQuakeModel = true,
-    double scoutOpenBonus = 0)
+internal sealed class MoveScorer(TurnAnalysis analysis, Position? quakeFirstCell, double scoutOpenBonus = 0)
 {
     private readonly TurnAnalysis _analysis = analysis;
     private readonly Board _board = analysis.Board;
-    private readonly bool _useZoneQuakeModel = useZoneQuakeModel;
     private readonly double _scoutOpenBonus = scoutOpenBonus;
 
     /// <summary>
@@ -348,9 +344,7 @@ internal sealed class MoveScorer(TurnAnalysis analysis, Position? quakeFirstCell
     {
         if (quakeFirstCell != null)
         {
-            return _useZoneQuakeModel
-                ? SwapGain(quakeFirstCell, cell)
-                : LegacySwapHarm(quakeFirstCell, cell);
+            return SwapGain(quakeFirstCell, cell);
         }
 
         double bestGain = 0;
@@ -363,55 +357,11 @@ internal sealed class MoveScorer(TurnAnalysis analysis, Position? quakeFirstCell
                 continue;
             }
 
-            double gain = _useZoneQuakeModel ? SwapGain(cell, new Position(x, y)) : HarmAt(new Position(x, y));
+            double gain = SwapGain(cell, new Position(x, y));
             bestGain = Math.Max(bestGain, gain);
         }
 
         return bestGain;
-    }
-
-    /// <summary>
-    /// Старая модель разлома: уносим вредную клетку подальше от наших пиратов и монет
-    /// </summary>
-    private double LegacySwapHarm(Position first, Position second)
-    {
-        return HarmAt(first) + HarmAt(second)
-               - HarmOf(_board.Map[second.X, second.Y].Type, first)
-               - HarmOf(_board.Map[first.X, first.Y].Type, second);
-    }
-
-    /// <summary>
-    /// Вред клетки для нашей команды: опасный тип рядом с нашими пиратами и монетами
-    /// </summary>
-    private double HarmAt(Position cell) => HarmOf(_board.Map[cell.X, cell.Y].Type, cell);
-
-    private double HarmOf(TileType type, Position cell)
-    {
-        double harm = type switch
-        {
-            TileType.Cannibal => 3,
-            TileType.Trap => 2,
-            TileType.Hole => 2,
-            TileType.RumBarrel => 1,
-            TileType.Cannon => 1,
-            TileType.Crocodile => 1,
-            TileType.Ice => 0.5,
-            TileType.Spinning => 0.5,
-            TileType.Arrow => 0.2,
-            _ => 0
-        };
-        if (harm == 0)
-        {
-            return 0;
-        }
-
-        int distance = _analysis.OwnPirates.Select(pirate => Board.Distance(pirate.Position.Position, cell)).Min();
-        foreach (var coin in _analysis.AvailableCoins())
-        {
-            distance = Math.Min(distance, Board.Distance(coin.Position, cell));
-        }
-
-        return harm / (1 + distance);
     }
 
     private static readonly (int X, int Y)[] QuakeNeighborDeltas =
