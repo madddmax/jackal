@@ -1145,24 +1145,24 @@ describe('InitPirates tests', () => {
         });
     });
 
-    test('спившийся Миссионер получает тот же рисунок с бутылкой рома', () => {
+    test('спившийся Миссионер получает тот же рисунок с бутылкой рома и своё описание', () => {
         jest.spyOn(Math, 'random').mockReturnValue(0.1);
         const first = initHero(Constants.pirateTypes.Missioner, true);
         jest.spyOn(Math, 'random').mockReturnValue(0.9);
         const second = initHero(Constants.pirateTypes.Missioner, true);
 
-        // Миссионер Жёлудь с бутылкой рома и спившийся Миссионер - с прежними именем и описанием
+        // Миссионер Жёлудь с бутылкой рома и спившийся Миссионер - с прежним именем и описанием спившегося
         expect(first).toEqual({
             photo: 'common_missioners/missioner_1_fallen.jpg',
             photoId: 1,
             name: 'Миссионер Жёлудь',
-            description: Constants.missionerPhotos[0].description,
+            description: Constants.missionerFallenPhotos[0].description,
         });
         expect(second).toEqual({
             photo: 'common_missioners/missioner_2_fallen.jpg',
             photoId: 2,
             name: 'Миссионер',
-            description: Constants.missionerPhotos[1].description,
+            description: Constants.missionerFallenPhotos[1].description,
         });
     });
 });

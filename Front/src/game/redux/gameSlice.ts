@@ -532,11 +532,11 @@ export const gameSlice = createSlice({
                     pirate.isInHole = it.isInHole;
                     pirate.isActive = it.id === team.activePirate;
 
-                    // миссионер спился - меняем фото на жёлудь с бутылкой рома;
+                    // миссионер спился - меняем фото на жёлудь с бутылкой рома и описание;
                     // приходит только в момент изменения, поэтому храним состояние в пирате
                     if (it.isFallen && pirate.isFallen !== true) {
                         pirate.isFallen = true;
-                        pirate.photo = InitPirate({
+                        const fallenGirl = InitPirate({
                             girlType: pirate.type,
                             pirateId: pirate.id,
                             allGirls: state.pirates,
@@ -544,7 +544,9 @@ export const gameSlice = createSlice({
                             imageGroupId: team.imageGroupId,
                             teamGroup: Constants.imageGroups[team.imageGroupId],
                             isFallen: true,
-                        }).photo;
+                        });
+                        pirate.photo = fallenGirl.photo;
+                        pirate.description = fallenGirl.description;
                     }
 
                     // Пятница может перейти на сторону врага - меняем команду и цвет рамки

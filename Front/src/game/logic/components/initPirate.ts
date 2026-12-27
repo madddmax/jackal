@@ -91,13 +91,16 @@ export const InitPirate = ({
     } else if (girlType == Constants.pirateTypes.Missioner) {
         const pnumber = getPiratePhoto(pirateId, undefined, Constants.missionerPhotos, [], getHeroPhoto);
         const girl = Constants.missionerPhotos[pnumber.type - 1] as PirateIdentity;
-        // спившийся миссионер - тот же рисунок с бутылкой рома: missioner_N_fallen.jpg
+        // спившийся миссионер - тот же рисунок с бутылкой рома: missioner_N_fallen.jpg;
+        // имя остаётся прежним, описание берём из missionerFallenPhotos по номеру рисунка
         return {
             photo: `common_missioners/missioner_${pnumber.origin}${isFallen ? '_fallen' : ''}.jpg`,
             photoId: pnumber.type,
             name: girl.name,
             sized: calcSized(girl, pnumber.subtype),
-            description: girl.description,
+            description: isFallen
+                ? Constants.missionerFallenPhotos[pnumber.type - 1].description
+                : girl.description,
         };
     } else {
         const pnumber = getPiratePhoto(
