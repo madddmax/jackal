@@ -941,6 +941,10 @@ describe('redux logic tests', () => {
         );
         expect(fallen.pirates?.find((it) => it.id == '600')?.isFallen).toEqual(true);
         expect(fallen.pirates?.find((it) => it.id == '600')?.photo).toEqual('common_missioners/missioner_1_fallen.jpg');
+        // описание меняется на описание спившегося миссионера
+        expect(fallen.pirates?.find((it) => it.id == '600')?.description).toEqual(
+            Constants.missionerFallenPhotos[0].description,
+        );
 
         // спившийся миссионер ходит как обычный пират - фото остаётся
         const moved = reducer(

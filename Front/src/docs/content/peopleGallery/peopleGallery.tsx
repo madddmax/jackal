@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import cn from 'classnames';
 import { Constants } from '/app/constants';
 import Image from 'react-bootstrap/Image';
@@ -12,6 +13,7 @@ const PeopleGallery = () => {
   const gannGroups: Photo[] = Constants.gannPhotos;
   const fridayGroups: Photo[] = Constants.fridayPhotos;
   const missionerGroups: Photo[] = Constants.missionerPhotos;
+  const missionerFallenGroups: Photo[] = Constants.missionerFallenPhotos;
 
   return (
       <div style={styles.mainContainer}>
@@ -57,8 +59,10 @@ const PeopleGallery = () => {
               </div>
           ))}
 
+          {/* миссионер идёт в паре со спившимся: рисунок миссионера, сразу за ним - он же с бутылкой рома */}
           {missionerGroups.map((group, index) => (
-              <div key={`missioner_${index}`} style={styles.pirateCard}>
+              <Fragment key={`missioner_${index}`}>
+              <div style={styles.pirateCard}>
               <div style={styles.cardTop}>
                   <div style={styles.imageContainer}>
                   <Image
@@ -74,6 +78,23 @@ const PeopleGallery = () => {
               </div>
               <p style={styles.pirateDescription}>{group.description}</p>
               </div>
+              <div style={styles.pirateCard}>
+              <div style={styles.cardTop}>
+                  <div style={styles.imageContainer}>
+                  <Image
+                      src={`/pictures/common_missioners/missioner_${index + 1}_fallen.jpg`}
+                      roundedCircle
+                      className={cn('photo', {
+                      'photo-active': true,
+                      })}
+                      style={styles.pirateImage}
+                  />
+                  </div>
+                  <h3 style={styles.pirateName}>{missionerFallenGroups[index].name}</h3>
+              </div>
+              <p style={styles.pirateDescription}>{missionerFallenGroups[index].description}</p>
+              </div>
+              </Fragment>
           ))}
           
           </div>

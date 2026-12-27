@@ -17,7 +17,7 @@ namespace Jackal.BotArena;
 /// Аргументы командной строки:
 ///   [бот1] [бот2] [число игр] [число потоков]                 - игра один на один (по умолчанию);
 ///   [бот1] [бот2] [бот3] [бот4] [число игр] [число потоков] [режим] - игра на четыре игрока.
-/// Боты: easy, medium, hard, oldhard. Без аргументов играют easy и medium.
+/// Боты: easy, medium, hard. Без аргументов играют easy и medium.
 /// Число ботов: 2 или 4. Режим: ffa - каждый сам за себя (по умолчанию), 2x2 - пары 1+3 и 2+4
 /// (для пары против пары указывайте боты чересчур: 1-й и 3-й - одна пара, 2-й и 4-й - другая).
 /// Примеры:
@@ -53,8 +53,6 @@ internal static class Program
         ["easy"] = () => new TimedEasyPlayer(new EasyPlayer()),
         ["medium"] = () => new TimedMediumPlayer(new MediumPlayer()),
         ["hard"] = () => new TimedHardPlayer(new HardPlayer()),
-        // сильный бот со старой моделью разлома - для прямого сравнения моделей
-        ["oldhard"] = () => new TimedOldHardPlayer(HardPlayer.CreateLegacyQuakeModel()),
     };
 
     /// <summary>
@@ -282,8 +280,6 @@ internal static class Program
             }
         }
     }
-
-    private sealed class TimedOldHardPlayer(IPlayer player) : TimedPlayer(player);
 
     /// <summary>
     /// Игрок бот с замером времени выбора хода

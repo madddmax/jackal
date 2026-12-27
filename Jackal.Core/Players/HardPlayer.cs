@@ -24,11 +24,6 @@ public class HardPlayer : IPlayer
     private Position? _quakeFirstCell;
 
     /// <summary>
-    /// Сам бот ищет вперёд: кандидаты проверяются партией на копии игры
-    /// </summary>
-    private readonly bool _searchEnabled;
-
-    /// <summary>
     /// Особые решения текущей партии: разломы и покупки - телеметрия арены
     /// </summary>
     private readonly List<HardDecision> _decisions = [];
@@ -37,27 +32,6 @@ public class HardPlayer : IPlayer
     /// Особые решения текущей партии: разломы и покупки
     /// </summary>
     public IReadOnlyList<HardDecision> Decisions => _decisions;
-
-    /// <summary>
-    /// Модель разлома: зональная (по умолчанию) или старая - для прямого сравнения моделей на арене
-    /// </summary>
-    private readonly bool _useZoneQuakeModel;
-
-    public HardPlayer()
-        : this(searchEnabled: true, useZoneQuakeModel: true)
-    {
-    }
-
-    private HardPlayer(bool searchEnabled, bool useZoneQuakeModel)
-    {
-        _searchEnabled = searchEnabled;
-        _useZoneQuakeModel = useZoneQuakeModel;
-    }
-
-    /// <summary>
-    /// Бот со старой моделью разлома - для прямого сравнения моделей на арене
-    /// </summary>
-    public static HardPlayer CreateLegacyQuakeModel() => new(searchEnabled: true, useZoneQuakeModel: false);
 
     /// <summary>
     /// Выбрать разведчика для хода на закрытую клетку:
@@ -92,12 +66,12 @@ public class HardPlayer : IPlayer
             return (0, null);
         }
 
-        var (scores, bestMoveNum) = GreedyChooser.ScoreMoves(gameState, _rnd, _quakeFirstCell, _useZoneQuakeModel);
+        var (scores, bestMoveNum) = GreedyChooser.ScoreMoves(gameState, _rnd, _quakeFirstCell);
         int moveNum = bestMoveNum;
 
         // при хи-хи траве ход команды делает соперник: его выбор в поиск не моделируем
         bool sabotage = gameState.Board.Teams[gameState.TeamId].PlayerName != gameState.PlayerName;
-        if (_searchEnabled && sabotage == false)
+        if (sabotage == false)
         {
             int? searched = GameSearch.Choose(gameState, scores, _rnd)?.MoveNum;
             if (searched.HasValue)
