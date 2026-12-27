@@ -85,12 +85,13 @@ describe('getTileImage tests', () => {
     test.each(Object.values(ImagesPacksIds))(
         'В оформлении %s пустая клетка получает одну из четырёх картинок',
         (pack) => {
+            const packTiles: AppTilesSettings = Constants.imagesPackTiles[pack];
+            const ext = packTiles['empty']?.extension ?? Constants.defaultImageExtension;
+
             const images = emptyImages(pack).flat();
 
             expect([...new Set(images)].sort()).toEqual(
-                ['empty_1.png', 'empty_2.png', 'empty_3.png', 'empty_4.png']
-                    .map((it) => Constants.imagesPacks[pack] + it)
-                    .sort(),
+                ['empty_1', 'empty_2', 'empty_3', 'empty_4'].map((it) => Constants.imagesPacks[pack] + it + ext).sort(),
             );
         },
     );
@@ -117,8 +118,10 @@ describe('getTileImage tests', () => {
 
     // смена формулы перерисовала бы карты во всех партиях
     test('Формула закреплена: партия 1, клетка (0, 10) и клетка (3, 0)', () => {
-        expect(getTileImage(ImagesPacksIds.classic, 'empty', 0, 10, 1)).toEqual('/fields/empty_4.png');
-        expect(getTileImage(ImagesPacksIds.classic, 'empty', 3, 0, 1)).toEqual('/fields/empty_2.png');
+        const packTiles = Constants.imagesPackTiles[ImagesPacksIds.classic];
+        const ext = packTiles['empty']?.extension ?? Constants.defaultImageExtension;
+        expect(getTileImage(ImagesPacksIds.classic, 'empty', 0, 10, 1)).toEqual('/fields/empty_4' + ext);
+        expect(getTileImage(ImagesPacksIds.classic, 'empty', 3, 0, 1)).toEqual('/fields/empty_2' + ext);
     });
 
     test('Клетка без вариантов - одна картинка', () => {

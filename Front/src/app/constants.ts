@@ -37,9 +37,10 @@ export const Constants = {
     // файлы с такими именами есть во всех оформлениях
     imagesPackTiles: {
         [ImagesPacksIds.classic]: {
-            empty: { variantsCount: 4 },
+            empty: { variantsCount: 4, extension: '.jpg' },
             ship: { variantsCount: 4, extension: '.jpg' },
             cannon: { variantsCount: 2, extension: '.jpg' },
+            cannibal: { variantsCount: 2, extension: '.jpg' },
         },
         [ImagesPacksIds.space]: {
             empty: { variantsCount: 4 },
