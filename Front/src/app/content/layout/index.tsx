@@ -4,7 +4,6 @@ import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 
 import Rating from '../../../rating/content';
 import GameDocuments from '../../../docs/content';
-import useClientMethod from '../../hubs/useClientMethod';
 import useHub from '../../hubs/useHub';
 import MessageNotifier from './messNotifier';
 import Newgame from './newgame';
@@ -14,7 +13,7 @@ import { hubConnection } from '/app/global';
 import useClientMethods from '/app/hubs/useClientMethods';
 import Login from '/auth/content/login';
 import { getAuth } from '/auth/redux/authSlice';
-import { getEnableSockets, showMessage } from '/common/redux/commonSlice';
+import { getEnableSockets } from '/common/redux/commonSlice';
 import { sagaActions } from '/common/sagas';
 import Playground from '/game/content/playground';
 import gameHub from '/game/hub/gameHub';
@@ -41,15 +40,6 @@ const Layout = () => {
     const enableSockets = useSelector(getEnableSockets);
     const auth = useSelector(getAuth);
 
-    useClientMethod(enableSockets, hubConnection, 'Notify', (text) => {
-        dispatch(
-            showMessage({
-                isError: false,
-                errorCode: 'success',
-                messageText: JSON.stringify(text),
-            }),
-        );
-    });
     useClientMethods(enableSockets, hubConnection, dispatch, gameHub.getEventHandlers);
     useHub(enableSockets && auth.isAuthorised === true, hubConnection);
 

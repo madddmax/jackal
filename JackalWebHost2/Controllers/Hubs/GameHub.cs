@@ -18,7 +18,6 @@ namespace JackalWebHost2.Controllers.Hubs;
 [FastAuth]
 public class GameHub : Hub
 {
-    private const string CALLBACK_NOTIFY = "Notify";
     private const string CALLBACK_LOAD_GAME_DATA = "LoadGameData";
     private const string CALLBACK_GET_START_DATA = "GetStartData";
     private const string CALLBACK_GET_MOVE_CHANGES = "GetMoveChanges";
@@ -55,7 +54,6 @@ public class GameHub : Hub
     public override async Task OnConnectedAsync()
     {
         var user = FastAuthJwtBearerHelper.ExtractUser(Context.User);
-        await Clients.Caller.SendAsync(CALLBACK_NOTIFY, $"{user.Login} вошел в игру");
         await Clients.Caller.SendAsync(CALLBACK_GET_ACTIVE_GAMES, new AllActiveGamesResponse
         {
             GamesEntries = _gameStateRepository.GetEntries().Select(ToActiveGame).ToList()
@@ -73,7 +71,6 @@ public class GameHub : Hub
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
         var user = FastAuthJwtBearerHelper.ExtractUser(Context.User);
-        await Clients.Others.SendAsync(CALLBACK_NOTIFY, $"{user.Login} покинул игру");
         await Clients.All.SendAsync(CALLBACK_GET_USERS_ONLINE, new UsersOnlineResponse(
             Users: _usersOnlineService.RemoveUser(user.Id)
         ));
