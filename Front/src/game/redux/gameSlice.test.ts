@@ -1,5 +1,5 @@
-import { girlsMap, hasFreeMoney } from '../logic/gameLogic';
 import { pirateIdentities } from '../logic/components/pirateIdentities';
+import { girlsMap, hasFreeMoney } from '../logic/gameLogic';
 import { GameState, TeamState } from '../types';
 import { GameMapResponse, GameStartResponse, GameTeamResponse, GameTurnResponse } from '../types/gameSaga';
 import reducer, {
@@ -1244,10 +1244,7 @@ describe('переключатель рома', () => {
         // активный пират 200, ходы есть только у пирата 300
         const initialState = reducer(getInitialState(), chooseHumanPirate({ pirate: '200' }));
 
-        const withoutRum = reducer(
-            initialState,
-            highlightHumanMoves({ moves: [getMove(1, '300', { x: 2, y: 3 })] }),
-        );
+        const withoutRum = reducer(initialState, highlightHumanMoves({ moves: [getMove(1, '300', { x: 2, y: 3 })] }));
 
         expect(getActivePirateId(withoutRum)).toEqual('300');
         expect(withoutRum.includeMovesWithRum).toBeFalsy();
@@ -1270,10 +1267,7 @@ describe('переключатель рома', () => {
         const result = reducer(
             withRumPirate,
             highlightHumanMoves({
-                moves: [
-                    getMove(1, '200', { x: 1, y: 2 }, { withRumBottle: true }),
-                    getMove(2, '300', { x: 2, y: 3 }),
-                ],
+                moves: [getMove(1, '200', { x: 1, y: 2 }, { withRumBottle: true }), getMove(2, '300', { x: 2, y: 3 })],
             }),
         );
 
@@ -1292,10 +1286,7 @@ describe('переключатель рома', () => {
         const result = reducer(
             initialState,
             highlightHumanMoves({
-                moves: [
-                    getMove(1, '300', { x: 2, y: 3 }, { withRumBottle: true }),
-                    getMove(2, '400', { x: 1, y: 2 }),
-                ],
+                moves: [getMove(1, '300', { x: 2, y: 3 }, { withRumBottle: true }), getMove(2, '400', { x: 1, y: 2 })],
             }),
         );
 
@@ -1349,10 +1340,7 @@ describe('переключатель рома', () => {
         const initialState = reducer(
             getInitialState(),
             highlightHumanMoves({
-                moves: [
-                    getMove(1, '200', { x: 2, y: 3 }),
-                    getMove(2, '300', { x: 1, y: 2 }, { withRumBottle: true }),
-                ],
+                moves: [getMove(1, '200', { x: 2, y: 3 }), getMove(2, '300', { x: 1, y: 2 }, { withRumBottle: true })],
             }),
         );
 
@@ -1402,10 +1390,7 @@ describe('переключатель рома', () => {
         const result = reducer(
             initialState,
             highlightHumanMoves({
-                moves: [
-                    getMove(1, '200', { x: 1, y: 2 }, { withRumBottle: true }),
-                    getMove(2, '300', { x: 2, y: 3 }),
-                ],
+                moves: [getMove(1, '200', { x: 1, y: 2 }, { withRumBottle: true }), getMove(2, '300', { x: 2, y: 3 })],
             }),
         );
 
@@ -1450,9 +1435,7 @@ describe('переключатель рома', () => {
         expect(result.fields[3][2].availableMoves).toEqual([
             expect.objectContaining({ level: 2, isShipMoving: false }),
         ]);
-        expect(result.fields[4][2].availableMoves).toEqual([
-            expect.objectContaining({ level: 0, isShipMoving: true }),
-        ]);
+        expect(result.fields[4][2].availableMoves).toEqual([expect.objectContaining({ level: 0, isShipMoving: true })]);
     });
 });
 
@@ -2025,7 +2008,9 @@ describe('рисунки клеток', () => {
         );
 
         expect(imagesOf(switched)).toEqual(
-            imagesOf(state).map((row) => row.map((it) => it!.replace('/fields/', '/fields_space/'))),
+            imagesOf(state).map((row) =>
+                row.map((it) => it!.replace('/fields/', '/fields_space/').replace('.jpg', '.png')),
+            ),
         );
     });
 });
