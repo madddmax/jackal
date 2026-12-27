@@ -249,7 +249,7 @@ describe('redux init tests', () => {
         expect(result.pirates![1].backgroundColor).toEqual('DarkBlue');
     });
 
-    test('Спившийся миссионер при загрузке игры сразу получает фото жёлудя с бутылкой рома', () => {
+    test('Спившийся миссионер при загрузке игры сразу получает имя и фото жёлудя с бутылкой рома', () => {
         // выпадает первый рисунок героя
         jest.spyOn(Math, 'random').mockReturnValue(0.1);
         // при перезагрузке игры миссионер приходит спившимся, фото пиратов ещё не определены
@@ -266,7 +266,7 @@ describe('redux init tests', () => {
         result = reducer(result, initPhotos());
 
         expect(result.pirates?.find((it) => it.id == '600')?.photo).toEqual('common_missioners/missioner_1_fallen.jpg');
-        expect(result.pirates?.find((it) => it.id == '600')?.name).toEqual('Миссионер Жёлудь');
+        expect(result.pirates?.find((it) => it.id == '600')?.name).toEqual(Constants.missionerFallenPhotos[0].name);
 
         // смена набора картинок команды фото спившегося миссионера не сбрасывает
         result = reducer(result, changeTeamImageGroup({ teamId: testTeamId, imageGroupId: ImageGroupsIds.anime }));
@@ -941,12 +941,13 @@ describe('redux logic tests', () => {
         );
         expect(fallen.pirates?.find((it) => it.id == '600')?.isFallen).toEqual(true);
         expect(fallen.pirates?.find((it) => it.id == '600')?.photo).toEqual('common_missioners/missioner_1_fallen.jpg');
-        // описание меняется на описание спившегося миссионера
+        // имя и описание меняются на имя и описание спившегося миссионера
+        expect(fallen.pirates?.find((it) => it.id == '600')?.name).toEqual(Constants.missionerFallenPhotos[0].name);
         expect(fallen.pirates?.find((it) => it.id == '600')?.description).toEqual(
             Constants.missionerFallenPhotos[0].description,
         );
 
-        // спившийся миссионер ходит как обычный пират - фото остаётся
+        // спившийся миссионер ходит как обычный пират - фото и имя остаются
         const moved = reducer(
             fallen,
             applyPirateChanges({
@@ -963,6 +964,7 @@ describe('redux logic tests', () => {
         );
         expect(moved.pirates?.find((it) => it.id == '600')?.position).toEqual({ level: 0, x: 2, y: 2 });
         expect(moved.pirates?.find((it) => it.id == '600')?.photo).toEqual('common_missioners/missioner_1_fallen.jpg');
+        expect(moved.pirates?.find((it) => it.id == '600')?.name).toEqual(Constants.missionerFallenPhotos[0].name);
     });
 
     test('Пятница переходит на сторону врага', () => {
@@ -1931,6 +1933,7 @@ describe('загрузка партии', () => {
         );
 
         expect(photoOf(fallen, '600')).toEqual('common_missioners/missioner_2_fallen.jpg');
+        expect(fallen.pirates?.find((it) => it.id == '600')?.name).toEqual(Constants.missionerFallenPhotos[1].name);
     });
 });
 
