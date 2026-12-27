@@ -532,7 +532,7 @@ export const gameSlice = createSlice({
                     pirate.isInHole = it.isInHole;
                     pirate.isActive = it.id === team.activePirate;
 
-                    // миссионер спился - меняем фото на жёлудь с бутылкой рома и описание;
+                    // миссионер спился - меняем фото на жёлудь с бутылкой рома, имя и описание;
                     // приходит только в момент изменения, поэтому храним состояние в пирате
                     if (it.isFallen && pirate.isFallen !== true) {
                         pirate.isFallen = true;
@@ -546,6 +546,7 @@ export const gameSlice = createSlice({
                             isFallen: true,
                         });
                         pirate.photo = fallenGirl.photo;
+                        pirate.name = fallenGirl.name;
                         pirate.description = fallenGirl.description;
                     }
 
