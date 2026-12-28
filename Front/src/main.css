@@ -31,6 +31,13 @@
     --modals-bg: white;
 }
 
+:root[data-color-scheme='winter'] {
+    --scheme-bg: #eef6fd;
+    --panels-bg: #d9e9f7;
+    --panels-font: #4d6a87;
+    --modals-bg: #eef6fd;
+}
+
 a {
     font-weight: 500;
     color: #646cff;

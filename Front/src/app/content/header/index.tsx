@@ -6,6 +6,7 @@ import { IconType } from 'react-icons';
 import { FaBookSkull, FaGamepad, FaNetworkWired, FaSkull, FaStar } from 'react-icons/fa6';
 import { GiWingfoot } from 'react-icons/gi';
 import { HiLogin, HiLogout } from 'react-icons/hi';
+import { PiSnowflakeDuotone } from 'react-icons/pi';
 import { PiSunLight } from 'react-icons/pi';
 import { PiSunHorizonDuotone } from 'react-icons/pi';
 import { useDispatch, useSelector } from 'react-redux';
@@ -21,10 +22,12 @@ import { sagaActions } from '/common/sagas';
 const colorSchemesIcons: Record<ColorScheme, IconType> = {
     lightgray: PiSunHorizonDuotone,
     linen: PiSunLight,
+    winter: PiSnowflakeDuotone,
 };
 const colorSchemeTitles: Record<ColorScheme, string> = {
     lightgray: 'Классическая цветовая схема',
     linen: 'Солнечная цветовая схема',
+    winter: 'Зимняя цветовая схема',
 };
 
 const Header = () => {

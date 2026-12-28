@@ -2,10 +2,13 @@ import { PayloadAction, createSlice } from '@reduxjs/toolkit';
 
 import { ColorScheme, CommonState, MessageInfo } from '../types/common';
 
-const getStoredColorScheme = (): ColorScheme =>
-    typeof localStorage !== 'undefined' && localStorage.colorScheme === 'lightgray' ? 'lightgray' : 'linen';
+// порядок переключения схем кнопкой в шапке: классическая, солнечная, зимняя
+const colorSchemeArray: ColorScheme[] = ['lightgray', 'linen', 'winter'];
 
-const colorSchemeArray: ColorScheme[] = ['lightgray', 'linen'];
+const getStoredColorScheme = (): ColorScheme =>
+    typeof localStorage !== 'undefined' && colorSchemeArray.includes(localStorage.colorScheme as ColorScheme)
+        ? (localStorage.colorScheme as ColorScheme)
+        : 'linen';
 
 export const commonSlice = createSlice({
     name: 'common',
