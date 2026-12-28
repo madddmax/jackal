@@ -10,6 +10,7 @@
     --panels-bg: white;
     --panels-font: #959595;
     --modals-bg: white;
+    --header-bg: #f8f9fa;
 
     font-synthesis: none;
     text-rendering: optimizeLegibility;
@@ -22,6 +23,7 @@
     --panels-bg: wheat;
     --panels-font: dimgray;
     --modals-bg: linen;
+    --header-bg: #f3e6cc;
 }
 
 :root[data-color-scheme='lightgray'] {
@@ -36,6 +38,7 @@
     --panels-bg: #d9e9f7;
     --panels-font: #4d6a87;
     --modals-bg: #eef6fd;
+    --header-bg: #e2effa;
 }
 
 a {

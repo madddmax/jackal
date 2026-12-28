@@ -44,13 +44,7 @@ const Header = () => {
         });
 
     return (
-        <Navbar
-            bg="light"
-            data-bs-theme="light"
-            className="header p-0 justify-content-between"
-            expand="lg"
-            collapseOnSelect
-        >
+        <Navbar data-bs-theme="light" className="header p-0 justify-content-between" expand="lg" collapseOnSelect>
             <Container>
                 <Navbar.Toggle aria-controls="basic-navbar-nav" className="me-3" />
                 <Navbar.Brand className="flex-grow-0 d-none d-md-inline">
