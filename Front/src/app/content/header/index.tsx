@@ -21,16 +21,16 @@ import { getAuth } from '/auth/redux/authSlice';
 import { sagaActions } from '/common/sagas';
 
 const colorSchemesIcons: Record<ColorScheme, IconType> = {
-    lightgray: PiSunHorizonDuotone,
+    light: PiSunHorizonDuotone,
     warm: PiSunLight,
     cold: PiSnowflakeDuotone,
     dark: PiMoonStarsDuotone,
 };
 const colorSchemeTitles: Record<ColorScheme, string> = {
-    lightgray: 'Классическая цветовая схема',
-    warm: 'Тёплая цветовая схема',
-    cold: 'Холодная цветовая схема',
-    dark: 'Тёмная цветовая схема',
+    light: 'Светлая тема',
+    warm: 'Тёплая тема',
+    cold: 'Холодная тема',
+    dark: 'Тёмная тема',
 };
 
 const Header = () => {

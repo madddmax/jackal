@@ -26,7 +26,7 @@
     --header-bg: #f3e6cc;
 }
 
-:root[data-color-scheme='lightgray'] {
+:root[data-color-scheme='light'] {
     --scheme-bg: lightgray;
     --panels-bg: white;
     --panels-font: #959595;
@@ -49,8 +49,8 @@
     --header-bg: #2b3035;
 }
 
-/* собственные цветовые режимы bootstrap для тёплой и холодной схем:
-   формы, модалки и текст перекрашиваются сами, как в родной тёмной схеме */
+/* собственные цветовые режимы bootstrap для тёплой и холодной тем:
+   формы, модалки и текст перекрашиваются сами, как в родной тёмной теме */
 [data-bs-theme='warm'] {
     color-scheme: light;
     --bs-body-color: #4a3b2a;
