@@ -21,13 +21,16 @@ describe('commonSlice', () => {
             expect(getColorScheme({ common: state })).toBe('warm');
         });
 
-        // классическая, тёплая, холодная - и по кругу обратно в классическую
-        it('setNextColorScheme переключает схемы по кругу: warm, cold, lightgray, warm', () => {
+        // классическая, тёплая, холодная, тёмная - и по кругу обратно в классическую
+        it('setNextColorScheme переключает схемы по кругу: warm, cold, dark, lightgray, warm', () => {
             let state = getInitialState().common;
             expect(getColorScheme({ common: state })).toBe('warm');
 
             state = reducer(state, setNextColorScheme());
             expect(getColorScheme({ common: state })).toBe('cold');
+
+            state = reducer(state, setNextColorScheme());
+            expect(getColorScheme({ common: state })).toBe('dark');
 
             state = reducer(state, setNextColorScheme());
             expect(getColorScheme({ common: state })).toBe('lightgray');

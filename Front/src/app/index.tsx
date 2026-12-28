@@ -15,6 +15,8 @@ const ColorSchemeApplier = () => {
 
     useEffect(() => {
         document.documentElement.dataset.colorScheme = colorScheme;
+        // тёмная схема включается родным режимом bootstrap - компоненты перекрашиваются сами
+        document.documentElement.dataset.bsTheme = colorScheme === 'dark' ? 'dark' : 'light';
         localStorage.colorScheme = colorScheme;
     }, [colorScheme]);
 

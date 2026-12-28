@@ -6,6 +6,7 @@ import { IconType } from 'react-icons';
 import { FaBookSkull, FaGamepad, FaNetworkWired, FaSkull, FaStar } from 'react-icons/fa6';
 import { GiWingfoot } from 'react-icons/gi';
 import { HiLogin, HiLogout } from 'react-icons/hi';
+import { PiMoonStarsDuotone } from 'react-icons/pi';
 import { PiSnowflakeDuotone } from 'react-icons/pi';
 import { PiSunLight } from 'react-icons/pi';
 import { PiSunHorizonDuotone } from 'react-icons/pi';
@@ -23,11 +24,13 @@ const colorSchemesIcons: Record<ColorScheme, IconType> = {
     lightgray: PiSunHorizonDuotone,
     warm: PiSunLight,
     cold: PiSnowflakeDuotone,
+    dark: PiMoonStarsDuotone,
 };
 const colorSchemeTitles: Record<ColorScheme, string> = {
     lightgray: 'Классическая цветовая схема',
     warm: 'Тёплая цветовая схема',
     cold: 'Холодная цветовая схема',
+    dark: 'Тёмная цветовая схема',
 };
 
 const Header = () => {
@@ -44,7 +47,7 @@ const Header = () => {
         });
 
     return (
-        <Navbar data-bs-theme="light" className="header p-0 justify-content-between" expand="lg" collapseOnSelect>
+        <Navbar className="header p-0 justify-content-between" expand="lg" collapseOnSelect>
             <Container>
                 <Navbar.Toggle aria-controls="basic-navbar-nav" className="me-3" />
                 <Navbar.Brand className="flex-grow-0 d-none d-md-inline">

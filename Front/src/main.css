@@ -41,6 +41,14 @@
     --header-bg: #e2effa;
 }
 
+:root[data-color-scheme='dark'] {
+    --scheme-bg: #212529;
+    --panels-bg: #2b3035;
+    --panels-font: #a7acb1;
+    --modals-bg: #2b3035;
+    --header-bg: #2b3035;
+}
+
 a {
     font-weight: 500;
     color: #646cff;
