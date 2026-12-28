@@ -2,22 +2,25 @@ import { PayloadAction, createSlice } from '@reduxjs/toolkit';
 
 import { ColorScheme, CommonState, MessageInfo } from '../types/common';
 
-const getStoredColorScheme = (): ColorScheme =>
-    typeof localStorage !== 'undefined' && localStorage.colorScheme === 'lightgray' ? 'lightgray' : 'linen';
+// порядок переключения тем кнопкой в шапке: светлая, тёплая, холодная, тёмная
+const colorSchemeArray: ColorScheme[] = ['light', 'warm', 'cold', 'dark'];
 
-const colorSchemeArray: ColorScheme[] = ['lightgray', 'linen'];
+const getStoredColorScheme = (): ColorScheme => {
+    // lightgray - прежнее имя светлой темы, старые сохранённые значения мигрируют в light
+    let stored: ColorScheme | undefined;
+    if (typeof localStorage !== 'undefined') {
+        stored = localStorage.colorScheme === 'lightgray' ? 'light' : (localStorage.colorScheme as ColorScheme);
+    }
+    return stored && colorSchemeArray.includes(stored) ? stored : 'warm';
+};
 
 export const commonSlice = createSlice({
     name: 'common',
     initialState: {
-        enableSockets: true,
         messageQueue: [],
         colorScheme: getStoredColorScheme(),
     } satisfies CommonState as CommonState,
     reducers: {
-        activateSockets: (state, action: PayloadAction<boolean>) => {
-            state.enableSockets = action.payload;
-        },
         setNextColorScheme: (state) => {
             const idx = colorSchemeArray.findIndex((it) => it == state.colorScheme);
             state.colorScheme =
@@ -42,14 +45,12 @@ export const commonSlice = createSlice({
     },
     selectors: {
         getMessage: (state) => state.message,
-        getEnableSockets: (state) => state.enableSockets,
         getColorScheme: (state) => state.colorScheme,
     },
 });
 
-export const { activateSockets, showMessage, processError, hideError, setColorScheme, setNextColorScheme } =
-    commonSlice.actions;
+export const { showMessage, processError, hideError, setColorScheme, setNextColorScheme } = commonSlice.actions;
 
-export const { getMessage, getEnableSockets, getColorScheme } = commonSlice.selectors;
+export const { getMessage, getColorScheme } = commonSlice.selectors;
 
 export default commonSlice.reducer;

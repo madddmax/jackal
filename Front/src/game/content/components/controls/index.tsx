@@ -1,6 +1,6 @@
 import cn from 'classnames';
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { Alert, Image } from 'react-bootstrap';
+import { Image } from 'react-bootstrap';
 import { PiBeerBottleThin, PiCoinsLight, PiTimer } from 'react-icons/pi';
 import { useDispatch, useSelector } from 'react-redux';
 import { Tooltip, TooltipRefProps } from 'react-tooltip';
@@ -322,9 +322,13 @@ function Controls() {
             </div>
 
             {stat?.gameMessage != undefined && (
-                <Alert variant={stat?.isGameOver ? 'success' : 'primary'} className="my-2">
+                // при победе - зелёное сообщение bootstrap (alert-success), иначе - цвет по цветовой схеме
+                <div
+                    role="alert"
+                    className={cn(stat?.isGameOver ? 'alert alert-success' : classes.gameMessage, 'my-2')}
+                >
                     {stat?.gameMessage}
-                </Alert>
+                </div>
             )}
 
             <Tooltip

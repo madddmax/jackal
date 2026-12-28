@@ -5,7 +5,6 @@ import { Dispatch, useEffect } from 'react';
 import { debugLog } from '/app/global';
 
 const useClientMethod = (
-    enableSockets: boolean,
     hubConnection: HubConnection | undefined,
     dispatch: Dispatch<UnknownAction>,
     methods: {
@@ -30,22 +29,16 @@ const useClientMethod = (
             },
         }));
 
-        if (enableSockets) {
-            handlers.forEach((it) => {
-                hubConnection.on(it.name, it.action);
-            });
+        handlers.forEach((it) => {
+            hubConnection.on(it.name, it.action);
+        });
 
-            return () => {
-                handlers.forEach((it) => {
-                    hubConnection.off(it.name, it.action);
-                });
-            };
-        } else {
+        return () => {
             handlers.forEach((it) => {
                 hubConnection.off(it.name, it.action);
             });
-        }
-    }, [hubConnection, enableSockets, dispatch, methods]);
+        };
+    }, [hubConnection, dispatch, methods]);
 };
 
 export default useClientMethod;

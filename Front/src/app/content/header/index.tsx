@@ -6,19 +6,14 @@ import { IconType } from 'react-icons';
 import { FaBookSkull, FaGamepad, FaNetworkWired, FaSkull, FaStar } from 'react-icons/fa6';
 import { GiWingfoot } from 'react-icons/gi';
 import { HiLogin, HiLogout } from 'react-icons/hi';
-import { ImFire } from 'react-icons/im';
-import { MdWaterDrop } from 'react-icons/md';
+import { PiMoonStarsDuotone } from 'react-icons/pi';
+import { PiSnowflakeDuotone } from 'react-icons/pi';
 import { PiSunLight } from 'react-icons/pi';
 import { PiSunHorizonDuotone } from 'react-icons/pi';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
 
-import {
-    activateSockets,
-    getColorScheme,
-    getEnableSockets,
-    setNextColorScheme,
-} from '../../../common/redux/commonSlice';
+import { getColorScheme, setNextColorScheme } from '../../../common/redux/commonSlice';
 import { ColorScheme } from '../../../common/types/common';
 import './header.less';
 import config from '/app/config';
@@ -26,19 +21,22 @@ import { getAuth } from '/auth/redux/authSlice';
 import { sagaActions } from '/common/sagas';
 
 const colorSchemesIcons: Record<ColorScheme, IconType> = {
-    lightgray: PiSunHorizonDuotone,
-    linen: PiSunLight,
+    light: PiSunHorizonDuotone,
+    warm: PiSunLight,
+    cold: PiSnowflakeDuotone,
+    dark: PiMoonStarsDuotone,
 };
 const colorSchemeTitles: Record<ColorScheme, string> = {
-    lightgray: 'Классическая цветовая схема',
-    linen: 'Солнечная цветовая схема',
+    light: 'Светлая тема',
+    warm: 'Тёплая тема',
+    cold: 'Холодная тема',
+    dark: 'Тёмная тема',
 };
 
 const Header = () => {
     const dispatch = useDispatch();
 
     const authInfo = useSelector(getAuth);
-    const enableSockets = useSelector(getEnableSockets);
     const colorScheme = useSelector(getColorScheme);
     const ColorSchemeIcon = colorSchemesIcons[colorScheme];
 
@@ -48,16 +46,8 @@ const Header = () => {
             payload: {},
         });
 
-    const useSocketsToggle = () => dispatch(activateSockets(!enableSockets));
-
     return (
-        <Navbar
-            bg="light"
-            data-bs-theme="light"
-            className="header p-0 justify-content-between"
-            expand="lg"
-            collapseOnSelect
-        >
+        <Navbar className="header p-0 justify-content-between" expand="lg" collapseOnSelect>
             <Container>
                 <Navbar.Toggle aria-controls="basic-navbar-nav" className="me-3" />
                 <Navbar.Brand className="flex-grow-0 d-none d-md-inline">
@@ -125,20 +115,16 @@ const Header = () => {
                 )}
                 <Nav className="me-auto flex-grow-1 align-items-center d-none d-md-inline">
                     <Nav.Item>
-                        <Nav.Link as={Link} to="/" onClick={useSocketsToggle}>
-                            {enableSockets ? <ImFire /> : <MdWaterDrop />}
-                        </Nav.Link>
-                    </Nav.Item>
-                </Nav>
-                <Nav className="me-auto flex-grow-1 align-items-center d-none d-md-inline">
-                    <Nav.Item>
+                        {/* схема переключается на текущей странице - без перехода в корень */}
                         <Nav.Link
-                            as={Link}
-                            to="/"
+                            href="#"
                             key={colorScheme}
                             title={colorSchemeTitles[colorScheme]}
                             aria-label={colorSchemeTitles[colorScheme]}
-                            onClick={() => dispatch(setNextColorScheme())}
+                            onClick={(e) => {
+                                e.preventDefault();
+                                dispatch(setNextColorScheme());
+                            }}
                         >
                             <ColorSchemeIcon />
                         </Nav.Link>

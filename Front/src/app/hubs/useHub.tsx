@@ -9,16 +9,12 @@ import { sagaActions } from '/common/sagas';
 // пауза перед повторной попыткой поднять соединение, когда автопереподключение не удалось
 const RESTART_DELAY_MS = 5000;
 
-const useHub = (enableSockets: boolean, hubConnection?: HubConnection) => {
+const useHub = (enabled: boolean, hubConnection?: HubConnection) => {
     const [hubConnectionState, setHubConnectionState] = useState<HubConnectionState>(
         hubConnection?.state ?? HubConnectionState.Disconnected,
     );
     const dispatch = useDispatch();
     const restartTimer = useRef<ReturnType<typeof setTimeout>>();
-    // обработчики соединения регистрируются один раз, а сокеты могут выключить позже -
-    // проверяем актуальную настройку
-    const socketsEnabled = useRef(enableSockets);
-    socketsEnabled.current = enableSockets;
 
     useEffect(() => {
         debugLog('useHub', hubConnection, hubConnection?.state);
@@ -27,7 +23,7 @@ const useHub = (enableSockets: boolean, hubConnection?: HubConnection) => {
             setHubConnectionState(HubConnectionState.Disconnected);
             return;
         }
-        if (!enableSockets) {
+        if (!enabled) {
             hubConnection.stop();
             return;
         }
@@ -52,7 +48,7 @@ const useHub = (enableSockets: boolean, hubConnection?: HubConnection) => {
         return () => {
             hubConnection.stop();
         };
-    }, [hubConnection, enableSockets, dispatch]);
+    }, [hubConnection, enabled, dispatch]);
 
     // сервер не возвращает подписку на партию после переподключения: восстановив соединение,
     // загружаем текущую партию заново; об утрате связи сообщаем - иначе ходы молча не уходят
@@ -63,7 +59,7 @@ const useHub = (enableSockets: boolean, hubConnection?: HubConnection) => {
 
         // автопереподключение исчерпано - само соединение уже не поднимется
         const restart = () => {
-            if (!socketsEnabled.current || hubConnection.state !== HubConnectionState.Disconnected) {
+            if (!enabled || hubConnection.state !== HubConnectionState.Disconnected) {
                 return;
             }
             hubConnection
@@ -78,7 +74,7 @@ const useHub = (enableSockets: boolean, hubConnection?: HubConnection) => {
         };
 
         hubConnection.onreconnecting(() => {
-            if (!socketsEnabled.current) return;
+            if (!enabled) return;
             dispatch(
                 showMessage({
                     isError: true,
@@ -88,11 +84,11 @@ const useHub = (enableSockets: boolean, hubConnection?: HubConnection) => {
             );
         });
         hubConnection.onreconnected(() => {
-            if (!socketsEnabled.current) return;
+            if (!enabled) return;
             dispatch({ type: sagaActions.GAME_RECONNECTED });
         });
         hubConnection.onclose(() => {
-            if (!socketsEnabled.current) return;
+            if (!enabled) return;
             dispatch(
                 showMessage({
                     isError: true,
@@ -106,7 +102,7 @@ const useHub = (enableSockets: boolean, hubConnection?: HubConnection) => {
         return () => {
             clearTimeout(restartTimer.current);
         };
-    }, [hubConnection, dispatch]);
+    }, [hubConnection, dispatch, enabled]);
 
     return { hubConnectionState };
 };
