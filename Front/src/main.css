@@ -49,6 +49,38 @@
     --header-bg: #2b3035;
 }
 
+/* собственные цветовые режимы bootstrap для тёплой и холодной схем:
+   формы, модалки и текст перекрашиваются сами, как в родной тёмной схеме */
+[data-bs-theme='warm'] {
+    color-scheme: light;
+    --bs-body-color: #4a3b2a;
+    --bs-body-bg: linen;
+    --bs-secondary-bg: #f0e2c8;
+    --bs-secondary-bg-rgb: 240, 226, 200;
+    --bs-tertiary-bg: #f7ecd9;
+    --bs-tertiary-bg-rgb: 247, 236, 217;
+    --bs-emphasis-color: #3b2f1e;
+    --bs-emphasis-color-rgb: 59, 47, 30;
+    --bs-secondary-color: rgba(59, 47, 30, 0.75);
+    --bs-tertiary-color: rgba(59, 47, 30, 0.5);
+    --bs-border-color: #d9c7a3;
+}
+
+[data-bs-theme='cold'] {
+    color-scheme: light;
+    --bs-body-color: #2c3e50;
+    --bs-body-bg: #eef6fd;
+    --bs-secondary-bg: #dfeefb;
+    --bs-secondary-bg-rgb: 223, 238, 251;
+    --bs-tertiary-bg: #e6f1fb;
+    --bs-tertiary-bg-rgb: 230, 241, 251;
+    --bs-emphasis-color: #1e3a52;
+    --bs-emphasis-color-rgb: 30, 58, 82;
+    --bs-secondary-color: rgba(30, 58, 82, 0.75);
+    --bs-tertiary-color: rgba(30, 58, 82, 0.5);
+    --bs-border-color: #b8d4ea;
+}
+
 a {
     font-weight: 500;
     color: #646cff;
