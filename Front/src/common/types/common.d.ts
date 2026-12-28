@@ -1,7 +1,6 @@
 export type ColorScheme = 'linen' | 'lightgray';
 
 export interface CommonState {
-    enableSockets: boolean;
     message?: MessageInfo;
     messageQueue: MessageInfo[];
     colorScheme: ColorScheme;

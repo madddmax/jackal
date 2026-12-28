@@ -13,7 +13,6 @@ import { hubConnection } from '/app/global';
 import useClientMethods from '/app/hubs/useClientMethods';
 import Login from '/auth/content/login';
 import { getAuth } from '/auth/redux/authSlice';
-import { getEnableSockets } from '/common/redux/commonSlice';
 import { sagaActions } from '/common/sagas';
 import Playground from '/game/content/playground';
 import gameHub from '/game/hub/gameHub';
@@ -37,11 +36,10 @@ const ProtectedRoute = () => {
 
 const Layout = () => {
     const dispatch = useDispatch();
-    const enableSockets = useSelector(getEnableSockets);
     const auth = useSelector(getAuth);
 
-    useClientMethods(enableSockets, hubConnection, dispatch, gameHub.getEventHandlers);
-    useHub(enableSockets && auth.isAuthorised === true, hubConnection);
+    useClientMethods(hubConnection, dispatch, gameHub.getEventHandlers);
+    useHub(auth.isAuthorised === true, hubConnection);
 
     useEffect(() => {
         const myStateStr = localStorage.getItem('state');

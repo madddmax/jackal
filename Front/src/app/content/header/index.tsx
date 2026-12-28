@@ -6,19 +6,12 @@ import { IconType } from 'react-icons';
 import { FaBookSkull, FaGamepad, FaNetworkWired, FaSkull, FaStar } from 'react-icons/fa6';
 import { GiWingfoot } from 'react-icons/gi';
 import { HiLogin, HiLogout } from 'react-icons/hi';
-import { ImFire } from 'react-icons/im';
-import { MdWaterDrop } from 'react-icons/md';
 import { PiSunLight } from 'react-icons/pi';
 import { PiSunHorizonDuotone } from 'react-icons/pi';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
 
-import {
-    activateSockets,
-    getColorScheme,
-    getEnableSockets,
-    setNextColorScheme,
-} from '../../../common/redux/commonSlice';
+import { getColorScheme, setNextColorScheme } from '../../../common/redux/commonSlice';
 import { ColorScheme } from '../../../common/types/common';
 import './header.less';
 import config from '/app/config';
@@ -38,7 +31,6 @@ const Header = () => {
     const dispatch = useDispatch();
 
     const authInfo = useSelector(getAuth);
-    const enableSockets = useSelector(getEnableSockets);
     const colorScheme = useSelector(getColorScheme);
     const ColorSchemeIcon = colorSchemesIcons[colorScheme];
 
@@ -47,8 +39,6 @@ const Header = () => {
             type: sagaActions.AUTH_LOGOUT,
             payload: {},
         });
-
-    const useSocketsToggle = () => dispatch(activateSockets(!enableSockets));
 
     return (
         <Navbar
@@ -123,13 +113,6 @@ const Header = () => {
                         </Nav.Link>
                     </Nav>
                 )}
-                <Nav className="me-auto flex-grow-1 align-items-center d-none d-md-inline">
-                    <Nav.Item>
-                        <Nav.Link as={Link} to="/" onClick={useSocketsToggle}>
-                            {enableSockets ? <ImFire /> : <MdWaterDrop />}
-                        </Nav.Link>
-                    </Nav.Item>
-                </Nav>
                 <Nav className="me-auto flex-grow-1 align-items-center d-none d-md-inline">
                     <Nav.Item>
                         <Nav.Link

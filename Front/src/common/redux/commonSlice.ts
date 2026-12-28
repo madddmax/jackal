@@ -10,14 +10,10 @@ const colorSchemeArray: ColorScheme[] = ['lightgray', 'linen'];
 export const commonSlice = createSlice({
     name: 'common',
     initialState: {
-        enableSockets: true,
         messageQueue: [],
         colorScheme: getStoredColorScheme(),
     } satisfies CommonState as CommonState,
     reducers: {
-        activateSockets: (state, action: PayloadAction<boolean>) => {
-            state.enableSockets = action.payload;
-        },
         setNextColorScheme: (state) => {
             const idx = colorSchemeArray.findIndex((it) => it == state.colorScheme);
             state.colorScheme =
@@ -42,14 +38,12 @@ export const commonSlice = createSlice({
     },
     selectors: {
         getMessage: (state) => state.message,
-        getEnableSockets: (state) => state.enableSockets,
         getColorScheme: (state) => state.colorScheme,
     },
 });
 
-export const { activateSockets, showMessage, processError, hideError, setColorScheme, setNextColorScheme } =
-    commonSlice.actions;
+export const { showMessage, processError, hideError, setColorScheme, setNextColorScheme } = commonSlice.actions;
 
-export const { getMessage, getEnableSockets, getColorScheme } = commonSlice.selectors;
+export const { getMessage, getColorScheme } = commonSlice.selectors;
 
 export default commonSlice.reducer;
