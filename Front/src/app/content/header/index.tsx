@@ -21,13 +21,13 @@ import { sagaActions } from '/common/sagas';
 
 const colorSchemesIcons: Record<ColorScheme, IconType> = {
     lightgray: PiSunHorizonDuotone,
-    linen: PiSunLight,
-    winter: PiSnowflakeDuotone,
+    warm: PiSunLight,
+    cold: PiSnowflakeDuotone,
 };
 const colorSchemeTitles: Record<ColorScheme, string> = {
     lightgray: 'Классическая цветовая схема',
-    linen: 'Солнечная цветовая схема',
-    winter: 'Зимняя цветовая схема',
+    warm: 'Тёплая цветовая схема',
+    cold: 'Холодная цветовая схема',
 };
 
 const Header = () => {

@@ -1,4 +1,4 @@
-export type ColorScheme = 'linen' | 'lightgray' | 'winter';
+export type ColorScheme = 'lightgray' | 'warm' | 'cold';
 
 export interface CommonState {
     message?: MessageInfo;

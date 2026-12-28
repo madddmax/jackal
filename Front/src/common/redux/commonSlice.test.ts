@@ -4,8 +4,8 @@ const getInitialState = () => ({ common: reducer(undefined, { type: 'unknown' })
 
 describe('commonSlice', () => {
     describe('colorScheme', () => {
-        it('по умолчанию используется схема linen', () => {
-            expect(getColorScheme(getInitialState())).toBe('linen');
+        it('по умолчанию используется схема warm', () => {
+            expect(getColorScheme(getInitialState())).toBe('warm');
         });
 
         it('setColorScheme переключает схему на lightgray', () => {
@@ -14,26 +14,26 @@ describe('commonSlice', () => {
             expect(getColorScheme({ common: state })).toBe('lightgray');
         });
 
-        it('setColorScheme возвращает схему linen', () => {
+        it('setColorScheme возвращает схему warm', () => {
             const lightgrayState = reducer(getInitialState().common, setColorScheme('lightgray'));
-            const state = reducer(lightgrayState, setColorScheme('linen'));
+            const state = reducer(lightgrayState, setColorScheme('warm'));
 
-            expect(getColorScheme({ common: state })).toBe('linen');
+            expect(getColorScheme({ common: state })).toBe('warm');
         });
 
-        // классическая, солнечная, зимняя - и по кругу обратно в классическую
-        it('setNextColorScheme переключает схемы по кругу: linen, winter, lightgray, linen', () => {
+        // классическая, тёплая, холодная - и по кругу обратно в классическую
+        it('setNextColorScheme переключает схемы по кругу: warm, cold, lightgray, warm', () => {
             let state = getInitialState().common;
-            expect(getColorScheme({ common: state })).toBe('linen');
+            expect(getColorScheme({ common: state })).toBe('warm');
 
             state = reducer(state, setNextColorScheme());
-            expect(getColorScheme({ common: state })).toBe('winter');
+            expect(getColorScheme({ common: state })).toBe('cold');
 
             state = reducer(state, setNextColorScheme());
             expect(getColorScheme({ common: state })).toBe('lightgray');
 
             state = reducer(state, setNextColorScheme());
-            expect(getColorScheme({ common: state })).toBe('linen');
+            expect(getColorScheme({ common: state })).toBe('warm');
         });
     });
 });

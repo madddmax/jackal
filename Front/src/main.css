@@ -17,7 +17,7 @@
     -moz-osx-font-smoothing: grayscale;
 }
 
-:root[data-color-scheme='linen'] {
+:root[data-color-scheme='warm'] {
     --scheme-bg: linen;
     --panels-bg: wheat;
     --panels-font: dimgray;
@@ -31,7 +31,7 @@
     --modals-bg: white;
 }
 
-:root[data-color-scheme='winter'] {
+:root[data-color-scheme='cold'] {
     --scheme-bg: #eef6fd;
     --panels-bg: #d9e9f7;
     --panels-font: #4d6a87;
