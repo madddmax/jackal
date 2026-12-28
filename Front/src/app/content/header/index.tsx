@@ -118,13 +118,16 @@ const Header = () => {
                 )}
                 <Nav className="me-auto flex-grow-1 align-items-center d-none d-md-inline">
                     <Nav.Item>
+                        {/* схема переключается на текущей странице - без перехода в корень */}
                         <Nav.Link
-                            as={Link}
-                            to="/"
+                            href="#"
                             key={colorScheme}
                             title={colorSchemeTitles[colorScheme]}
                             aria-label={colorSchemeTitles[colorScheme]}
-                            onClick={() => dispatch(setNextColorScheme())}
+                            onClick={(e) => {
+                                e.preventDefault();
+                                dispatch(setNextColorScheme());
+                            }}
                         >
                             <ColorSchemeIcon />
                         </Nav.Link>
