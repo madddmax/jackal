@@ -113,7 +113,7 @@ const Header = () => {
                         </Nav.Link>
                     </Nav>
                 )}
-                <Nav className="me-auto flex-grow-1 align-items-center d-none d-md-inline">
+                <Nav className="me-auto flex-grow-1 align-items-center">
                     <Nav.Item>
                         {/* схема переключается на текущей странице - без перехода в корень */}
                         <Nav.Link
